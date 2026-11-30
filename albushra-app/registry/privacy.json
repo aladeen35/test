@@ -556,6 +556,63 @@
           "Google Fonts"
         ]
       }
+    },
+    "asmar": {
+      "data": {
+        "ar": [
+          "لا حساب ولا نموذج: الموقع يعرض الفيديوهات فقط ولا يحفظ عنك شيئًا."
+        ],
+        "en": [
+          "No account and no forms: the site only shows videos and keeps nothing about you."
+        ]
+      },
+      "where": {
+        "ar": "لا شيء يُحفظ. قائمة الفيديوهات ملف عام يُجلب من GitHub.",
+        "en": "Nothing is stored. The video list is a public file fetched from GitHub."
+      },
+      "third": {
+        "ar": [
+          "YouTube عبر youtube-nocookie.com (عند تشغيل فيديو)، وصور المعاينة من ytimg.com",
+          "GitHub (ملف قائمة الفيديوهات العام)",
+          "Google Fonts (تحميل الخطوط)"
+        ],
+        "en": [
+          "YouTube via youtube-nocookie.com (when you play a video), and preview images from ytimg.com",
+          "GitHub (the public video list file)",
+          "Google Fonts (loading fonts)"
+        ]
+      }
+    },
+    "ghidha": {
+      "account": true,
+      "data": {
+        "ar": [
+          "لا حساب للقرّاء، والقراءة لا ترسل بيانات شخصية.",
+          "للكتّاب: الاسم الظاهر والبريد الإلكتروني وكلمة السر (تُدار عبر خدمة الدخول ولا نطّلع عليها)، والمقالات التي ترسلها للمراجعة.",
+          "جلسة الدخول تُحفظ في متصفحك حتى تسجّل الخروج."
+        ],
+        "en": [
+          "Readers have no account, and reading sends no personal data.",
+          "Writers: display name, email and password (handled by the sign-in service; we never see it), and the articles you submit for review.",
+          "Your sign-in session is kept in your browser until you sign out."
+        ]
+      },
+      "where": {
+        "ar": "خدمة Supabase لحسابات الكتّاب والمقالات. الأخبار روابط إلى مصادرها الرسمية الأصلية.",
+        "en": "Supabase for writer accounts and articles. News items link to their original official sources."
+      },
+      "third": {
+        "ar": [
+          "Supabase (حسابات الكتّاب والمقالات)",
+          "YouTube عبر youtube-nocookie.com (عند تشغيل حلقة)",
+          "مواقع المصادر الأصلية للأخبار (عند فتح الرابط)"
+        ],
+        "en": [
+          "Supabase (writer accounts and articles)",
+          "YouTube via youtube-nocookie.com (when you play an episode)",
+          "Original news source sites (when you open a link)"
+        ]
+      }
     }
   }
 }

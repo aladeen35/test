@@ -1,6 +1,6 @@
 {
   "apex": "albushra.app",
-  "generated": "2026-11-27T12:09:27.768Z",
+  "generated": "2026-11-30T13:15:22.010Z",
   "appIds": [
     "bushra",
     "khulood",
@@ -15,8 +15,10 @@
     "fazatdam",
     "quality",
     "foodguard",
+    "ghidha",
     "news",
     "video",
+    "asmar",
     "amir",
     "store",
     "jenan",
@@ -141,6 +143,11 @@
       "target": "https://albushra.app/apps/foodguard/",
       "keepPath": false
     },
+    "ghidha": {
+      "id": "ghidha",
+      "mode": "proxy",
+      "target": "https://ghidha.pages.dev/"
+    },
     "news": {
       "id": "news",
       "mode": "proxy",
@@ -157,6 +164,12 @@
       "rootPrefixes": [
         "/Games/"
       ]
+    },
+    "asmar": {
+      "id": "asmar",
+      "mode": "proxy",
+      "target": "https://asmar-tv.pages.dev/",
+      "homeButton": "middle-left"
     },
     "amir": {
       "id": "amir",
