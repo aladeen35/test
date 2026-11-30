@@ -693,34 +693,55 @@
         "en": "Hangul and pronunciation first, then vocabulary and grammar"
       },
       "description": {
-        "ar": "أكاديمية مستقلة للكورية: كل حرف من الهانغول بدرس تفاعلي (نطق بطيء وعادي، تقريب عربي، كتابة متحركة)، ثم قواعد النطق والباتشيم والمفردات والقواعد والمحادثات وفق تسلسل معهد الملك سيجونغ. قيد البناء.",
-        "en": "An independent Korean academy: every Hangul letter as an interactive lesson (slow and normal audio, Arabic approximation, animated writing), then batchim and sound changes, vocabulary, grammar and conversations following the King Sejong beginner sequence. In development."
+        "ar": "أكاديمية مستقلة لتعلّم الكورية من الصفر وفق تسلسل معهد الملك سيجونغ: درس تفاعلي لكل حرف من حروف الهانغول الأربعين (نطق بطيء وعادي، تقريب عربي، كتابة متحركة، لوحة تدريب)، بناء المقاطع والباتشيم، قواعد النطق والتغيّرات الصوتية، مفردات في ١٢ فئة، قواعد ومحادثات، استوديو نطق، معلّم ذكي، واختبارات بشهادات إتمام.",
+        "en": "An independent academy for learning Korean from zero along the King Sejong beginner sequence: an interactive lesson for each of the 40 Hangul letters (slow and normal audio, Arabic approximation, animated writing, tracing pad), syllable blocks and batchim, pronunciation rules and sound changes, vocabulary in 12 categories, grammar and conversations, a pronunciation studio, an AI tutor, and tests with completion certificates."
       },
       "category": "languages",
-      "status": "soon",
+      "status": "beta",
       "platforms": [
         "Web"
       ],
       "icon": "korean.webp",
       "color": "#8e0d14",
       "version": {
-        "current": "0.1"
+        "current": "1.0"
       },
-      "links": {},
+      "links": {
+        "web": "https://aladeen35.github.io/bushra-academy-demo/academies/korean/"
+      },
       "hosting": {
-        "provider": "GitHub Pages (planned)",
+        "provider": "GitHub Pages",
         "repo": "aladeen35/bushra-academy-demo (academies/korean/)"
       },
       "route": {
-        "mode": "redirect",
-        "target": "https://albushra.app/apps/korean/",
-        "keepPath": false
+        "mode": "proxy",
+        "target": "https://aladeen35.github.io/bushra-academy-demo/academies/korean/",
+        "expect": "Albushra Korean Academy",
+        "homeButton": "middle-left"
       },
-      "backend": "Shared Firebase project albushra-academies (planned)",
+      "backend": "Device storage; optional shared Firebase project albushra-academies (accounts, per-academy progress, CMS, video queue, AI tutor)",
       "envVars": [],
       "notes": {
         "ar": "كل أكاديمية تطبيق مستقل (منهج وتقدّم ولوحة ومعلّم ذكي خاص بها) مبني على أساس مشترك في academies/kit من مستودع bushra-academy-demo، بتصميم «البشرى للأدب». حساب واحد عبر مشروع Firebase المشترك albushra-academies.",
         "en": "Each academy is an independent app (own curriculum, progress, dashboard and AI tutor) built on the shared foundation in academies/kit of bushra-academy-demo, using the Albushra Literature design. One account through the shared Firebase project albushra-academies."
+      },
+      "features": {
+        "ar": [
+          "درس لكل حرف من الهانغول مع كتابة متحركة ولوحة تدريب",
+          "نطق بطيء وعادي وتقريب بالحروف العربية",
+          "بناء المقاطع والباتشيم وقواعد التغيّر الصوتي",
+          "مفردات وقواعد ومحادثات بتمارين تفاعلية",
+          "استوديو نطق: تقطيع المقاطع، قارن نطقك",
+          "معلّم ذكي واختبارات وشهادات"
+        ],
+        "en": [
+          "A lesson per Hangul letter with animated writing and a tracing pad",
+          "Slow and normal audio with Arabic-script approximations",
+          "Syllable blocks, batchim and sound-change rules",
+          "Vocabulary, grammar and conversations with interactive exercises",
+          "Pronunciation studio: syllables, compare yourself",
+          "AI tutor, tests and certificates"
+        ]
       }
     },
     {

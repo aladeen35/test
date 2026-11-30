@@ -1,6 +1,6 @@
 {
   "apex": "albushra.app",
-  "generated": "2026-11-27T12:09:27.768Z",
+  "generated": "2026-11-30T13:17:07.331Z",
   "appIds": [
     "bushra",
     "khulood",
@@ -99,9 +99,12 @@
     },
     "korean": {
       "id": "korean",
-      "mode": "redirect",
-      "target": "https://albushra.app/apps/korean/",
-      "keepPath": false
+      "mode": "proxy",
+      "target": "https://aladeen35.github.io/bushra-academy-demo/academies/korean/",
+      "homeButton": "middle-left",
+      "rootPrefixes": [
+        "/bushra-academy-demo/"
+      ]
     },
     "japanese": {
       "id": "japanese",
