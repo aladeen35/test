@@ -1,6 +1,6 @@
 {
   "apex": "albushra.app",
-  "generated": "2026-11-30T23:22:52.673Z",
+  "generated": "2026-11-30T23:38:07.893Z",
   "appIds": [
     "bushra",
     "khulood",
@@ -241,11 +241,8 @@
     "tree": {
       "id": "tree",
       "mode": "proxy",
-      "target": "https://aladeen35.github.io/test/tree/",
-      "homeButton": false,
-      "rootPrefixes": [
-        "/test/"
-      ]
+      "target": "https://albushra-app.pages.dev/play/tree/",
+      "homeButton": false
     },
     "hamli": {
       "id": "hamli",

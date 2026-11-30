@@ -125,6 +125,14 @@ function routes() {
 await rm(join(ROOT, "dist"), { recursive: true, force: true });
 await mkdir(OUT, { recursive: true });
 await cp(join(ROOT, "site"), OUT, { recursive: true });
+// Apps kept in this repo outside albushra-app/ and published with the hub
+// (Cloudflare Pages) under /play/<id>/; their subdomain routes point there.
+const BUNDLED = { tree: join(ROOT, "..", "tree") };
+const SKIP = new Set(["tools", "supabase", "README.md"]);
+for (const [id, dir] of Object.entries(BUNDLED)) {
+  if (!existsSync(dir)) continue;
+  await cp(dir, join(OUT, "play", id), { recursive: true, filter: (src) => !SKIP.has(src.slice(dir.length + 1).split(/[\\/]/)[0]) });
+}
 await cp(join(ROOT, "dash"), join(OUT, "dash"), { recursive: true });
 
 await writeFile(join(OUT, "index.html"), home());

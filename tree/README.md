@@ -1,8 +1,9 @@
 # شجرة العائلة — tree.albushra.app
 
-Interactive family tree (Arabic, RTL, mobile-first). Static files served by GitHub Pages at
-`aladeen35.github.io/test/tree/` and routed to **https://tree.albushra.app** by the albushra.app
-edge router (`albushra-app/registry/apps.json`, entry `tree`, `listed: false` so it stays off the public catalog).
+Interactive family tree (Arabic, RTL, mobile-first). The albushra.app build copies this folder
+(minus `tools/`, `supabase/`, this README) to the hub's Cloudflare Pages site at `/play/tree/`
+(deployed on every merge to `main` that touches `tree/**`), and the albushra.app edge router serves it at
+**https://tree.albushra.app** (`albushra-app/registry/apps.json`, entry `tree`, `listed: false` so it stays off the public catalog).
 
 | File | What |
 |---|---|
