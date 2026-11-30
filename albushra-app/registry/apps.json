@@ -1771,6 +1771,53 @@
       }
     },
     {
+      "id": "tree",
+      "subdomain": "tree",
+      "name": {
+        "ar": "شجرة العائلة",
+        "en": "Family Tree"
+      },
+      "tagline": {
+        "ar": "شجرة عائلة البشري وعثمان: الصور والذكريات وأعياد الميلاد وذكرى الوفاة",
+        "en": "The Albushri & Othman family tree: photos, memories, birthdays and remembrance days"
+      },
+      "description": {
+        "ar": "شجرة عائلية تفاعلية خاصة بالعائلة، تُفتح بالرابط ولا تظهر في قائمة التطبيقات العامة. التعديل برمز العائلة.",
+        "en": "A private interactive family tree, opened by link and not listed on the public site. Editing needs the family PIN."
+      },
+      "category": "tools",
+      "status": "live",
+      "listed": false,
+      "platforms": [
+        "Web"
+      ],
+      "icon": "tree.webp",
+      "color": "#2f6b3a",
+      "version": {
+        "current": "2.0.0"
+      },
+      "links": {
+        "web": "https://aladeen35.github.io/test/tree/"
+      },
+      "hosting": {
+        "provider": "GitHub Pages",
+        "repo": "aladeen35/test (tree/)",
+        "consoles": [
+          {
+            "label": "Supabase",
+            "url": "https://supabase.com/dashboard/project/vptpkjlxgrwzajrcyxfn"
+          }
+        ]
+      },
+      "route": {
+        "mode": "proxy",
+        "target": "https://aladeen35.github.io/test/tree/",
+        "homeButton": false
+      },
+      "backend": "Supabase (fazat-dam project, tables tree_*; writes via PIN-checked RPCs)",
+      "envVars": []
+    },
+    {
       "id": "hamli",
       "subdomain": "hamli",
       "name": {

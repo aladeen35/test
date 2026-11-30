@@ -28,7 +28,9 @@ const registry = JSON.parse(await readFile(join(ROOT, "registry", "apps.json"), 
 const { company, categories } = registry;
 const APEX = company.domain;
 const HUB_ORIGIN_FINAL = HUB || registry.hub.pagesOrigin;
-const apps = registry.apps.filter((a) => a.status !== "hidden");
+// "listed": false keeps an app routed on its subdomain but off the public site
+// (cards, app pages, sitemap, registry.json). The dashboard still lists it.
+const apps = registry.apps.filter((a) => a.status !== "hidden" && a.listed !== false);
 
 // ---------- versions ----------
 async function resolveVersion(app) {

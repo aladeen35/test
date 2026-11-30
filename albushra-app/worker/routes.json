@@ -1,6 +1,6 @@
 {
   "apex": "albushra.app",
-  "generated": "2026-11-30T13:47:34.719Z",
+  "generated": "2026-11-30T23:22:52.673Z",
   "appIds": [
     "bushra",
     "khulood",
@@ -234,6 +234,15 @@
       "id": "tools",
       "mode": "proxy",
       "target": "https://aladeen35.github.io/test/",
+      "rootPrefixes": [
+        "/test/"
+      ]
+    },
+    "tree": {
+      "id": "tree",
+      "mode": "proxy",
+      "target": "https://aladeen35.github.io/test/tree/",
+      "homeButton": false,
       "rootPrefixes": [
         "/test/"
       ]

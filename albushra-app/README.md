@@ -4,7 +4,7 @@ The main site, the apps dashboard, the Application Registry and the edge router 
 
 | Path | What |
 |---|---|
-| `registry/apps.json` | **Application Registry**: every app, its subdomain, routing, version source, hosting, backend, env var names. Single source of truth. |
+| `registry/apps.json` | **Application Registry**: every app, its subdomain, routing, version source, hosting, backend, env var names. Single source of truth. `"listed": false` routes an app on its subdomain but keeps it off the public site. |
 | `scripts/build.mjs` | Builds `dist/site` (albushra.app + `/apps/<id>/` pages + `/dash/`), `registry.json`, sitemap, and `worker/routes.json`. Fetches live versions. |
 | `worker/router.js` | Cloudflare Worker on `albushra.app/*` and `*.albushra.app/*`: proxies each subdomain to the app's current host, or redirects. |
 | `scripts/dns-sync.mjs` | Adds the apex, wildcard and `www` records (and per-app records for `mode: "dns"`) and sets SSL Full-strict. Never deletes. |
