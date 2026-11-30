@@ -131,6 +131,8 @@
         "news"
       ],
       "fresh": [
+        "asmar",
+        "ghidha",
         "literature",
         "rug-empire",
         "kids-games",
@@ -1042,6 +1044,74 @@
       }
     },
     {
+      "id": "ghidha",
+      "subdomain": "ghidha",
+      "name": {
+        "ar": "غذاء — مجلة الغذاء العربية",
+        "en": "Ghidha — The Arabic Food Magazine"
+      },
+      "tagline": {
+        "ar": "الغذاء والتغذية والأمن الغذائي بالعربية",
+        "en": "Food, nutrition and food security in Arabic"
+      },
+      "description": {
+        "ar": "مجلة عربية عن الغذاء والتغذية وسلامة الغذاء والأمن الغذائي: أخبار مختارة من مصادر رسمية مفتوحة مع رابط المصدر الأصلي، ومقالات الكتّاب بعد مراجعة المحرر، وحلقات بودكاست الجودة.",
+        "en": "An Arabic magazine on food, nutrition, food safety and food security: news selected from open official sources with a link to each original, writers' articles after editorial review, and quality podcast episodes."
+      },
+      "features": {
+        "ar": [
+          "أخبار موثّقة برابط مصدرها الأصلي",
+          "مقالات كتّاب بعد مراجعة المحرر",
+          "أقسام للتغذية وسلامة الغذاء والأمن الغذائي",
+          "حلقات بودكاست الجودة"
+        ],
+        "en": [
+          "News with a link to each original source",
+          "Writers' articles after editorial review",
+          "Sections on nutrition, food safety and food security",
+          "Quality podcast episodes"
+        ]
+      },
+      "category": "quality",
+      "status": "live",
+      "platforms": [
+        "Web"
+      ],
+      "icon": "ghidha.webp",
+      "color": "#e8452c",
+      "schemaCategory": "NewsApplication",
+      "screenshots": [
+        "ghidha-1.webp"
+      ],
+      "version": {
+        "current": "1.0"
+      },
+      "links": {
+        "web": "https://ghidha.pages.dev/"
+      },
+      "hosting": {
+        "provider": "Cloudflare Pages (ghidha) + Pages Function /api/yt",
+        "repo": "—",
+        "consoles": [
+          {
+            "label": "Cloudflare Pages",
+            "url": "https://dash.cloudflare.com/?to=/:account/pages"
+          },
+          {
+            "label": "Supabase",
+            "url": "https://supabase.com/dashboard"
+          }
+        ]
+      },
+      "route": {
+        "mode": "proxy",
+        "target": "https://ghidha.pages.dev/",
+        "expect": "غذاء"
+      },
+      "backend": "Supabase (writer accounts and articles); Cloudflare Pages Function for the YouTube feed",
+      "envVars": []
+    },
+    {
       "id": "news",
       "subdomain": "news",
       "name": {
@@ -1154,6 +1224,71 @@
       "screenshots": [
         "video-1.webp"
       ]
+    },
+    {
+      "id": "asmar",
+      "subdomain": "asmar",
+      "name": {
+        "ar": "أسمر",
+        "en": "Asmar"
+      },
+      "tagline": {
+        "ar": "كل إنتاجات قناة أسمر في مكان واحد",
+        "en": "Every Asmar channel production in one place"
+      },
+      "description": {
+        "ar": "منصة مشاهدة لكل إنتاجات قناة أسمر على يوتيوب: حكاياتنا السودانية، وتخيّل، والقرآن الكريم، وأدب البشرى، ومسلسلات وبرامج أخرى، مرتّبة في قوائم وحلقات تشاهدها مباشرة.",
+        "en": "A viewing hub for every production of the Asmar YouTube channel: Sudanese tales, Takhayyal, the Holy Quran, Albushra Literature and more series and programmes, organised into playlists and episodes you watch directly."
+      },
+      "features": {
+        "ar": [
+          "كل المسلسلات والبرامج في مكان واحد",
+          "مشاهدة مباشرة دون مغادرة الصفحة",
+          "أحدث الحلقات أولًا",
+          "اشتراك سريع في القناة"
+        ],
+        "en": [
+          "Every series and programme in one place",
+          "Watch without leaving the page",
+          "Newest episodes first",
+          "Quick subscribe to the channel"
+        ]
+      },
+      "category": "media",
+      "status": "live",
+      "platforms": [
+        "Web"
+      ],
+      "icon": "asmar.webp",
+      "color": "#9c3b2a",
+      "schemaCategory": "MultimediaApplication",
+      "screenshots": [
+        "asmar-1.webp"
+      ],
+      "version": {
+        "current": "1.0"
+      },
+      "links": {
+        "web": "https://asmar-tv.pages.dev/"
+      },
+      "hosting": {
+        "provider": "Cloudflare Pages (asmar-tv)",
+        "repo": "content: amir-alaeldeen/asmar-tv-data",
+        "consoles": [
+          {
+            "label": "Cloudflare Pages",
+            "url": "https://dash.cloudflare.com/?to=/:account/pages"
+          }
+        ]
+      },
+      "route": {
+        "mode": "proxy",
+        "target": "https://asmar-tv.pages.dev/",
+        "homeButton": "middle-left",
+        "expect": "أسمر"
+      },
+      "backend": "None (video list from a public data.json; videos embedded from YouTube)",
+      "envVars": []
     },
     {
       "id": "amir",
