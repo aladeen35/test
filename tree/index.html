@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+<meta name="theme-color" content="#10261a" />
+<meta name="color-scheme" content="light dark" />
+<title>شجرة العائلة</title>
+<meta name="description" content="شجرة عائلة البشري وعثمان التفاعلية: الصور والذكريات وأعياد الميلاد وذكرى من رحلوا." />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="شجرة العائلة — من الجذر إلى الثمرة" />
+<meta property="og:description" content="اضغط على أي فرد لترى صورته وذكرياته ومناسباته." />
+<meta property="og:image" content="https://tree.albushra.app/og.jpg" />
+<meta property="og:url" content="https://tree.albushra.app/" />
+<meta name="robots" content="noindex" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" href="icon-192.png" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+<link rel="preload" as="image" href="bg.webp" />
+<link rel="stylesheet" href="tree.css?v=1" />
+</head>
+<body>
+
+<div class="splash" id="splash"><img src="icon-192.png" alt="" /><h1>شجرة العائلة</h1></div>
+
+<header class="top">
+  <div class="brand">
+    <img src="icon-192.png" alt="" />
+    <div><h1>شجرة العائلة</h1><small id="subtitle">من الجذر إلى الثمرة</small></div>
+  </div>
+  <span class="editpill">وضع التعديل</span>
+  <button class="iconbtn" id="lockBtn" type="button" aria-label="وضع التعديل"><svg class="ico"><use href="#i-lock" /></svg></button>
+</header>
+
+<nav class="tabs" aria-label="الأقسام">
+  <button type="button" class="on" data-view="tree"><svg class="ico"><use href="#i-tree" /></svg><span>الشجرة</span></button>
+  <button type="button" data-view="events"><svg class="ico"><use href="#i-cake" /></svg><span>المناسبات</span><span class="dot" id="evDot"></span></button>
+  <button type="button" data-view="people"><svg class="ico"><use href="#i-users" /></svg><span>العائلة</span></button>
+</nav>
+
+<main>
+  <section class="view on" id="view-tree" aria-label="الشجرة">
+    <div class="stage" id="stage">
+      <div id="world">
+        <img class="bg" src="bg.webp" alt="" draggable="false" />
+        <div class="grade"></div>
+        <div class="sunrays"></div>
+        <svg id="links" viewBox="0 0 1600 1080" aria-hidden="true">
+          <defs>
+            <linearGradient id="goldGrad" x1="0" y1="1" x2="0" y2="0">
+              <stop offset="0" stop-color="#b8862a" />
+              <stop offset="0.5" stop-color="#f6dc8f" />
+              <stop offset="1" stop-color="#e9c46a" />
+            </linearGradient>
+          </defs>
+          <g id="linkLayer"></g>
+        </svg>
+        <div class="zone-label" style="left:24%;top:5%">الأحفاد — <b>ثمار الشجرة</b></div>
+        <div class="zone-label" style="left:50%;top:44%">الجذع — <b>علاء الدين وماب</b></div>
+        <div class="zone-label" style="left:50%;top:70%">الجذور — <b>الأبوان المؤسِّسان</b></div>
+        <div id="nodes"></div>
+      </div>
+      <canvas id="sparkles" aria-hidden="true"></canvas>
+      <div id="leaves" aria-hidden="true"></div>
+      <div class="todaybar" id="todayBar" role="status"></div>
+      <div class="netbar" id="netBar" role="status"></div>
+      <div class="stagectl">
+        <button type="button" id="zin" aria-label="تكبير"><svg class="ico"><use href="#i-plus" /></svg></button>
+        <button type="button" id="zout" aria-label="تصغير"><svg class="ico"><use href="#i-minus" /></svg></button>
+        <button type="button" id="zhome" aria-label="إعادة الضبط"><svg class="ico"><use href="#i-home" /></svg></button>
+      </div>
+      <button type="button" class="fab" id="addBtn"><svg class="ico"><use href="#i-plus" /></svg>إضافة فرد</button>
+      <div class="scalebadge" id="scaleBadge">100%</div>
+    </div>
+  </section>
+
+  <section class="view scroll" id="view-events" aria-label="المناسبات">
+    <div class="page">
+      <h2>المناسبات</h2>
+      <p class="sub">أعياد ميلاد الأحبة وذكرى من رحلوا عنّا — مرتّبة من الأقرب. أضفها إلى تقويم جوالك ليذكّرك بها كل عام.</p>
+      <div class="chips" id="evFilter">
+        <button type="button" class="chip on" data-f="all">الكل</button>
+        <button type="button" class="chip" data-f="birth">🎂 أعياد الميلاد</button>
+        <button type="button" class="chip" data-f="death">🕊 ذكرى الوفاة</button>
+      </div>
+      <div class="row" style="margin-bottom:4px">
+        <button type="button" class="btn gold sm" id="icsAll"><svg class="ico"><use href="#i-cal" /></svg>أضف كل المناسبات إلى التقويم</button>
+      </div>
+      <div id="evList"></div>
+      <div id="evMissing"></div>
+    </div>
+  </section>
+
+  <section class="view scroll" id="view-people" aria-label="أفراد العائلة">
+    <div class="page">
+      <h2>أفراد العائلة</h2>
+      <p class="sub" id="peopleSub"></p>
+      <div class="searchwrap">
+        <svg class="ico"><use href="#i-search" /></svg>
+        <input id="q" type="search" placeholder="ابحث عن اسم… مثل: جنان" aria-label="بحث عن اسم" />
+      </div>
+      <div class="chips" id="kindFilter">
+        <button type="button" class="chip on" data-k="all">الكل</button>
+        <button type="button" class="chip" data-k="root">الجذور</button>
+        <button type="button" class="chip" data-k="center">الجذع</button>
+        <button type="button" class="chip" data-k="branch">الأغصان</button>
+        <button type="button" class="chip" data-k="fruit">الثمار</button>
+      </div>
+      <div class="grid" id="peopleGrid"></div>
+      <div class="about">
+        <h3>شجرة تجمعنا من الجذر إلى الثمرة</h3>
+        جذورنا أربعة: <b>البشري وخالدة</b> من جهة، و<b>إلهام وعثمان</b> من جهة أخرى. ومن الجذع — علاء الدين وماب — تتفرّع الأغصان بالإخوة والأخوات،
+        حتى تصل الفروع إلى ثمارها: الأحفاد. اضغط على أي فرد لترى صورته وذكرياته ومناسباته، وتتبّع الخيوط الذهبية لترى نسبه في الشجرة.
+        <br /><b>التنقّل:</b> اسحب الشجرة بإصبعك، وكبّر بإصبعين أو بالنقر المزدوج، وزر البيت يعيدها لوضعها الأول.
+        <br /><b>التعديل:</b> زر القفل في الأعلى يفتح وضع التعديل برمز العائلة، فتضيف الصور والأفراد والتواريخ، ويراها الجميع فورًا.
+      </div>
+      <p class="quote">«العائلة التي تُحفَظ جذورها… لا تضيع فروعها»</p>
+    </div>
+  </section>
+</main>
+
+<div class="scrim" id="scrim"></div>
+<aside class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sName">
+  <div class="grip"></div>
+  <button type="button" class="close" id="sClose" aria-label="إغلاق"><svg class="ico"><use href="#i-x" /></svg></button>
+  <div class="body" id="sBody"></div>
+</aside>
+
+<div class="modal" id="pinModal" role="dialog" aria-modal="true" aria-labelledby="pinTitle">
+  <div class="card" id="pinCard"></div>
+</div>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="عارض الصور">
+  <div class="lb-top">
+    <button type="button" class="iconbtn" id="lbClose" aria-label="إغلاق"><svg class="ico"><use href="#i-x" /></svg></button>
+    <div class="row">
+      <button type="button" class="iconbtn editonly" id="lbMain" aria-label="اجعلها الصورة الرئيسية"><svg class="ico"><use href="#i-star" /></svg></button>
+      <button type="button" class="iconbtn editonly" id="lbCap" aria-label="تعديل الوصف"><svg class="ico"><use href="#i-edit" /></svg></button>
+      <button type="button" class="iconbtn editonly" id="lbDel" aria-label="حذف الصورة"><svg class="ico"><use href="#i-trash" /></svg></button>
+    </div>
+  </div>
+  <div class="lb-img" id="lbImgWrap"><img id="lbImg" alt="" /></div>
+  <div class="lb-bar">
+    <button type="button" class="iconbtn" id="lbNext" aria-label="التالية"><svg class="ico"><use href="#i-right" /></svg></button>
+    <div class="lb-cap" id="lbCaption"></div>
+    <button type="button" class="iconbtn" id="lbPrev" aria-label="السابقة"><svg class="ico"><use href="#i-left" /></svg></button>
+  </div>
+</div>
+
+<input type="file" id="fileMain" accept="image/*" hidden />
+<input type="file" id="fileAlbum" accept="image/*" multiple hidden />
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-tree" viewBox="0 0 24 24"><path d="M12 22v-7" /><path d="M9 22h6" /><path d="M12 15c-4.5 0-7-2.4-7-5.4 0-2.2 1.5-3.6 3-4.1C8.6 3.4 10.1 2 12 2s3.4 1.4 4 3.5c1.5.5 3 1.9 3 4.1 0 3-2.5 5.4-7 5.4z" /><path d="M12 15l-3-3M12 13l3-3" /></symbol>
+  <symbol id="i-cake" viewBox="0 0 24 24"><path d="M4 21h16" /><path d="M5 21v-7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7" /><path d="M5 16c1.2 1 2.3 1 3.5 0s2.3-1 3.5 0 2.3 1 3.5 0 2.3-1 3.5 0" /><path d="M12 12V8" /><path d="M12 5.5c.8-.7.8-1.8 0-2.5-.8.7-.8 1.8 0 2.5z" /></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5" /><circle cx="17" cy="9" r="2.6" /><path d="M16.5 14.6c2.6.2 4.4 1.9 5 4.9" /></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10.5" rx="2.5" /><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" /><circle cx="12" cy="15.7" r="1.4" /></symbol>
+  <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10.5" rx="2.5" /><path d="M8 10.5V7.5a4 4 0 0 1 7.6-1.7" /><circle cx="12" cy="15.7" r="1.4" /></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7" /><path d="M5.5 9.5V20h13V9.5" /><path d="M10 20v-5h4v5" /></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4" /><path d="M12 13v4M10 15h4" /></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8.5A2 2 0 0 1 6 6.5h2l1.5-2h5l1.5 2h2a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" /><circle cx="12" cy="13" r="3.6" /></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" /><circle cx="9" cy="10" r="1.8" /><path d="m20.5 16-5-5-9 8.5" /></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13" /><path d="M10 11v5.5M14 11v5.5" /></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z" /><path d="m13.5 6.5 4 4" /></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z" /></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5.5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="18.5" r="2.5" /><path d="m8.2 10.8 7.6-4M8.2 13.2l7.6 4" /></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7" /></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20z" /></symbol>
+  <symbol id="i-dove" viewBox="0 0 24 24"><path d="M3 13c3 0 5-1 6.5-3.5C11 7 13 5.5 15.5 5.5c1.6 0 2.7.8 3.2 2l2.3.8-2.2 1c0 5-3.6 9.2-9.8 9.2-2.8 0-5-1.8-6-5.5z" /><path d="M9 18.5 7 21M12 18.3l-1 2.7" /></symbol>
+  <symbol id="i-ring" viewBox="0 0 24 24"><circle cx="12" cy="14.5" r="6" /><path d="m9.5 4 2.5 3 2.5-3-1-1.5h-3z" /></symbol>
+  <symbol id="i-family" viewBox="0 0 24 24"><circle cx="7" cy="6" r="2.4" /><circle cx="17" cy="6" r="2.4" /><circle cx="12" cy="13" r="2" /><path d="M3.5 21v-5.5A3.5 3.5 0 0 1 7 12M20.5 21v-5.5A3.5 3.5 0 0 0 17 12M9 21v-2.5a3 3 0 0 1 6 0V21" /></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24"><path d="M6 3.5h9l3.5 3.5v13.5H6z" /><path d="M9 11h6M9 14.5h6M9 18h4" /></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.3" /></symbol>
+  <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 19c0-8 5.5-13 15-14-1 9.5-6 15-14 15" /><path d="M5 19 14 10" /></symbol>
+</svg>
+
+<script src="data.js?v=1"></script>
+<script src="tree.js?v=1"></script>
+</body>
+</html>

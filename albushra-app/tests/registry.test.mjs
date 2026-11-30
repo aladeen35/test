@@ -23,6 +23,7 @@ test("every app is well formed", () => {
     assert.ok(cats.has(a.category), `${a.id}: unknown category ${a.category}`);
     assert.ok(STATUSES.has(a.status), `${a.id}: unknown status ${a.status}`);
     assert.ok(a.name?.ar && a.name?.en, `${a.id}: name needs ar + en`);
+    if ("listed" in a) assert.equal(typeof a.listed, "boolean", `${a.id}: listed must be true or false`);
     if (a.status !== "hidden") assert.ok(a.tagline?.ar && a.tagline?.en, `${a.id}: tagline needs ar + en`);
     if (a.subdomain && a.status !== "hidden") {
       assert.ok(a.route, `${a.id}: has a subdomain but no route`);
@@ -43,7 +44,7 @@ test("no secrets in the registry", () => {
 test("every public app has privacy facts", async () => {
   const priv = JSON.parse(await readFile(new URL("../registry/privacy.json", import.meta.url), "utf8"));
   for (const a of reg.apps) {
-    if (a.status === "hidden") continue;
+    if (a.status === "hidden" || a.listed === false) continue;
     const p = priv.apps[a.id];
     assert.ok(p, `${a.id}: missing in registry/privacy.json`);
     if (!p.existing) {
