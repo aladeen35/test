@@ -7,7 +7,8 @@
   var SB_KEY = "sb_publishable_NBuP5FEB426TS4OlKRWycw_RnLi52X4";
   var CACHE_KEY = "tree.cache.v1";
   var PIN_KEY = "tree.pin";
-  var WORLD_W = 1600, WORLD_H = 1080;
+  // World: 3600 x 1080. The tree photo sits at x 1000..2600; person x/y are % of the photo.
+  var WORLD_W = 3600, WORLD_H = 1080, IMG_X = 1000, IMG_W = 1600;
   var MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
   var KIND_NAMES = { root: "الجذور", center: "الجذع", branch: "الأغصان", fruit: "الثمار" };
   var KIND_ONE = { root: "جذر", center: "الجذع", branch: "غصن", fruit: "ثمرة" };
@@ -208,7 +209,7 @@
 
   /* ================= Tree rendering ================= */
   var nodesEl = $("nodes"), linkLayer = $("linkLayer");
-  function px(p) { return { x: (p.x || 50) / 100 * WORLD_W, y: (p.y || 50) / 100 * WORLD_H }; }
+  function px(p) { return { x: IMG_X + (p.x == null ? 50 : p.x) / 100 * IMG_W, y: (p.y == null ? 50 : p.y) / 100 * WORLD_H }; }
   function renderNodes() {
     var todays = {};
     events().forEach(function (e) { if (e.days === 0) todays[e.p.id] = e.type === "birth" ? "🎂" : "🕯️"; });
@@ -273,10 +274,13 @@
   /* ================= Pan / zoom / drag ================= */
   var stage = $("stage"), world = $("world");
   var scale = 0.6, tx = 0, ty = 0;
+  // The world always covers the whole stage: no empty colour at any zoom.
   function clampView() {
-    var r = stage.getBoundingClientRect(), w = WORLD_W * scale, h = WORLD_H * scale, m = 60;
-    tx = w + 2 * m < r.width ? (r.width - w) / 2 : Math.min(m, Math.max(r.width - w - m, tx));
-    ty = h + 2 * m < r.height ? (r.height - h) / 2 : Math.min(m, Math.max(r.height - h - m, ty));
+    var r = stage.getBoundingClientRect();
+    if (scale < minScale()) scale = minScale();
+    var w = WORLD_W * scale, h = WORLD_H * scale;
+    tx = Math.min(0, Math.max(r.width - w, tx));
+    ty = Math.min(0, Math.max(r.height - h, ty));
   }
   function apply(animate) {
     clampView();
@@ -284,15 +288,14 @@
     world.style.transform = "translate3d(" + tx + "px," + ty + "px,0) scale(" + scale + ")";
     $("scaleBadge").textContent = Math.round(scale * 100) + "%";
   }
-  function minScale() { var r = stage.getBoundingClientRect(); return Math.min(r.width / WORLD_W, r.height / WORLD_H) * 0.9; }
+  function minScale() { var r = stage.getBoundingClientRect(); return Math.max(r.width / WORLD_W, r.height / WORLD_H) || 0.3; }
   function home(animate) {
     var r = stage.getBoundingClientRect();
     if (!r.width) return;
-    var contain = Math.min(r.width / WORLD_W, r.height / WORLD_H);
-    var cover = Math.max(r.width / WORLD_W, r.height / WORLD_H);
-    // Phones (portrait): fill the height so faces stay readable; pan sideways.
-    scale = r.width < r.height ? Math.min(cover, 0.75) : contain;
-    tx = (r.width - WORLD_W * scale) / 2; ty = (r.height - WORLD_H * scale) / 2;
+    // Fit the family tree (the photo) when possible; never smaller than the world cover.
+    var fitTree = Math.min(r.width / (IMG_W + 120), r.height / WORLD_H);
+    scale = Math.max(minScale(), fitTree);
+    tx = r.width / 2 - (IMG_X + IMG_W / 2) * scale; ty = (r.height - WORLD_H * scale) / 2;
     apply(animate);
   }
   function zoomAt(cx, cy, f, animate) {
@@ -317,7 +320,7 @@
   var pointers = {}, gesture = null, moved = false, lastTap = 0, nodeDrag = null;
   function pts() { return Object.keys(pointers).map(function (k) { return pointers[k]; }); }
   stage.addEventListener("pointerdown", function (e) {
-    if (e.target.closest(".stagectl, .fab, .todaybar")) return;
+    if (e.target.closest(".stagectl, .fab, .todaybar, .wxchip, .netbar")) return;
     var nodeEl = e.target.closest(".node");
     if (editing && nodeEl && e.isPrimary) {
       var p = byId[nodeEl.dataset.id];
@@ -339,8 +342,8 @@
       var dx = (e.clientX - nodeDrag.sx) / scale, dy = (e.clientY - nodeDrag.sy) / scale;
       if (!nodeDrag.moved && Math.abs(dx) + Math.abs(dy) < 6 / scale) return;
       nodeDrag.moved = true; nodeDrag.el.classList.add("dragging");
-      var nx = Math.min(WORLD_W - 30, Math.max(30, nodeDrag.ox + dx)), ny = Math.min(WORLD_H - 30, Math.max(30, nodeDrag.oy + dy));
-      nodeDrag.p.x = +(nx / WORLD_W * 100).toFixed(2); nodeDrag.p.y = +(ny / WORLD_H * 100).toFixed(2);
+      var nx = Math.min(WORLD_W - 70, Math.max(70, nodeDrag.ox + dx)), ny = Math.min(WORLD_H - 40, Math.max(40, nodeDrag.oy + dy));
+      nodeDrag.p.x = +((nx - IMG_X) / IMG_W * 100).toFixed(2); nodeDrag.p.y = +(ny / WORLD_H * 100).toFixed(2);
       nodeDrag.el.style.left = nx + "px"; nodeDrag.el.style.top = ny + "px";
       renderLinks(); applyHighlight();
       return;
@@ -369,12 +372,14 @@
       }
       return;
     }
+    var wasStage = !!pointers[e.pointerId];
+    if (!wasStage && !pts().length) return;
     delete pointers[e.pointerId];
     var ps = pts();
     if (ps.length === 1) { gesture = { type: "pan", sx: ps[0].x, sy: ps[0].y, tx: tx, ty: ty }; }
     if (!ps.length) {
       gesture = null; stage.classList.remove("grabbing");
-      if (!moved && e.type === "pointerup" && !e.target.closest(".node")) {
+      if (!moved && e.type === "pointerup" && wasStage && !e.target.closest(".node")) {
         var now = Date.now();
         if (hlSet && !$("sheet").classList.contains("show")) { hlSet = null; currentId = null; applyHighlight(); }
         if (now - lastTap < 300) { var r = stage.getBoundingClientRect(); zoomAt(e.clientX - r.left, e.clientY - r.top, 1.6, true); lastTap = 0; }
@@ -390,41 +395,7 @@
     if (!el || moved) return;
     openPerson(el.dataset.id);
   });
-  window.addEventListener("resize", function () { apply(); sizeSparkles(); });
-
-  /* ================= Ambient effects ================= */
-  var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var cv = $("sparkles"), ctx = cv.getContext("2d"), motes = [], dpr = Math.min(1.5, window.devicePixelRatio || 1);
-  function sizeSparkles() {
-    var r = stage.getBoundingClientRect();
-    cv.width = Math.max(1, r.width * dpr); cv.height = Math.max(1, r.height * dpr);
-  }
-  function initMotes() {
-    motes = [];
-    for (var i = 0; i < 26; i++) motes.push({ x: Math.random(), y: 0.25 + Math.random() * 0.75, r: 1 + Math.random() * 2.2, vx: (Math.random() - 0.5) * 0.00025, vy: -0.0001 - Math.random() * 0.00025, ph: Math.random() * 6.28 });
-  }
-  function tick(t) {
-    if (!document.hidden && $("view-tree").classList.contains("on")) {
-      var w = cv.width, h = cv.height;
-      ctx.clearRect(0, 0, w, h);
-      motes.forEach(function (m) {
-        m.x += m.vx + Math.sin(t / 1800 + m.ph) * 0.00015; m.y += m.vy;
-        if (m.y < 0.05) { m.y = 1; m.x = Math.random(); }
-        var a = 0.35 + 0.45 * Math.sin(t / 600 + m.ph);
-        var g = ctx.createRadialGradient(m.x * w, m.y * h, 0, m.x * w, m.y * h, m.r * 5 * dpr);
-        g.addColorStop(0, "rgba(255,236,170," + Math.max(0, a) + ")"); g.addColorStop(1, "rgba(255,220,120,0)");
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(m.x * w, m.y * h, m.r * 5 * dpr, 0, 6.283); ctx.fill();
-      });
-    }
-    requestAnimationFrame(tick);
-  }
-  function initLeaves() {
-    var box = $("leaves"), colors = ["#7fae4c", "#a9c45a", "#d9a63e", "#5f8f3a"], h = "";
-    for (var i = 0; i < 7; i++) {
-      h += '<svg class="leaf" viewBox="0 0 24 24" style="left:' + (5 + Math.random() * 90).toFixed(1) + "%;animation-duration:" + (14 + Math.random() * 12).toFixed(1) + "s;animation-delay:-" + (Math.random() * 20).toFixed(1) + 's"><path d="M5 19c0-8 5.5-13 15-14-1 9.5-6 15-14 15z" fill="' + colors[i % 4] + '" opacity=".9"/><path d="M5 19 14 10" stroke="#3d5a1f" stroke-width="1.2" fill="none"/></svg>';
-    }
-    box.innerHTML = h;
-  }
+  window.addEventListener("resize", function () { apply(); });
 
   /* ================= Views ================= */
   var currentView = "tree";
@@ -432,7 +403,8 @@
     currentView = v;
     document.querySelectorAll(".view").forEach(function (s) { s.classList.toggle("on", s.id === "view-" + v); });
     document.querySelectorAll(".tabs button").forEach(function (b) { b.classList.toggle("on", b.dataset.view === v); });
-    if (v === "tree") { sizeSparkles(); apply(); }
+    if (window.Ambience) { Ambience.setActive(v === "tree"); if (v === "tree") Ambience.resize(); }
+    if (v === "tree") apply();
   }
   document.querySelectorAll(".tabs button").forEach(function (b) { b.onclick = function () { showView(b.dataset.view); }; });
 
@@ -862,7 +834,7 @@
   function viewCenterPct() {
     var r = stage.getBoundingClientRect();
     var x = (r.width / 2 - tx) / scale, y = (r.height / 2 - ty) / scale;
-    return { x: +(Math.min(95, Math.max(5, x / WORLD_W * 100))).toFixed(1), y: +(Math.min(92, Math.max(6, y / WORLD_H * 100))).toFixed(1) };
+    return { x: +(Math.min(150, Math.max(-50, (x - IMG_X) / IMG_W * 100))).toFixed(1), y: +(Math.min(92, Math.max(6, y / WORLD_H * 100))).toFixed(1) };
   }
   function savePerson(p, msg) {
     rpc("tree_save_person", { p_id: p.id, p_data: toData(p), p_sort: p.sort }).then(function () { saveCache(); toast(msg); }).catch(function (err) { toast(failMsg(err)); loadAll(); });
@@ -951,8 +923,9 @@
     if (cached && cached.people && cached.people.length) { setPeople(cached.people); photoCounts = cached.photoCounts || {}; }
     else setPeople((window.TREE_SEED || []).map(function (p, i) { return Object.assign({ sort: i, parents: [] }, p); }));
     renderAll();
-    home(false); sizeSparkles();
-    if (!reduced) { initMotes(); requestAnimationFrame(tick); initLeaves(); }
+    home(false);
+    window.TreeToast = toast;
+    if (window.Ambience) Ambience.init();
     try {
       var saved = sessionStorage.getItem(PIN_KEY);
       if (saved) { pin = saved; setEditing(true); }

@@ -19,8 +19,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
-<link rel="preload" as="image" href="bg.webp" />
-<link rel="stylesheet" href="tree.css?v=1" />
+<link rel="preload" as="image" href="scene/tree.webp" />
+<link rel="stylesheet" href="tree.css?v=2" />
 </head>
 <body>
 
@@ -32,6 +32,7 @@
     <div><h1>شجرة العائلة</h1><small id="subtitle">من الجذر إلى الثمرة</small></div>
   </div>
   <span class="editpill">وضع التعديل</span>
+  <button class="iconbtn" id="soundBtn" type="button" aria-label="أصوات الغابة"><svg class="ico"><use href="#i-sound" /></svg></button>
   <button class="iconbtn" id="lockBtn" type="button" aria-label="وضع التعديل"><svg class="ico"><use href="#i-lock" /></svg></button>
 </header>
 
@@ -45,10 +46,18 @@
   <section class="view on" id="view-tree" aria-label="الشجرة">
     <div class="stage" id="stage">
       <div id="world">
-        <img class="bg" src="bg.webp" alt="" draggable="false" />
+        <div class="sky"></div>
+        <div id="stars" aria-hidden="true"></div>
+        <div class="moon" aria-hidden="true"></div>
+        <div id="clouds" aria-hidden="true"></div>
+        <img class="scene forest" src="scene/forest.webp" alt="" draggable="false" />
+        <img class="scene main" src="scene/tree.webp" alt="" draggable="false" />
+        <div class="tint"></div>
         <div class="grade"></div>
         <div class="sunrays"></div>
-        <svg id="links" viewBox="0 0 1600 1080" aria-hidden="true">
+        <div class="haze"></div>
+        <div id="fauna" aria-hidden="true"></div>
+        <svg id="links" viewBox="0 0 3600 1080" aria-hidden="true">
           <defs>
             <linearGradient id="goldGrad" x1="0" y1="1" x2="0" y2="0">
               <stop offset="0" stop-color="#b8862a" />
@@ -58,9 +67,9 @@
           </defs>
           <g id="linkLayer"></g>
         </svg>
-        <div class="zone-label" style="left:24%;top:5%">الأحفاد — <b>ثمار الشجرة</b></div>
-        <div class="zone-label" style="left:50%;top:44%">الجذع — <b>علاء الدين وماب</b></div>
-        <div class="zone-label" style="left:50%;top:70%">الجذور — <b>الأبوان المؤسِّسان</b></div>
+        <div class="zone-label" style="left:1384px;top:5%">الأحفاد — <b>ثمار الشجرة</b></div>
+        <div class="zone-label" style="left:1800px;top:44%">الجذع — <b>علاء الدين وماب</b></div>
+        <div class="zone-label" style="left:1800px;top:70%">الجذور — <b>الأبوان المؤسِّسان</b></div>
         <div id="nodes"></div>
       </div>
       <canvas id="sparkles" aria-hidden="true"></canvas>
@@ -73,7 +82,8 @@
         <button type="button" id="zhome" aria-label="إعادة الضبط"><svg class="ico"><use href="#i-home" /></svg></button>
       </div>
       <button type="button" class="fab" id="addBtn"><svg class="ico"><use href="#i-plus" /></svg>إضافة فرد</button>
-      <div class="scalebadge" id="scaleBadge">100%</div>
+      <div class="scalebadge" id="scaleBadge" hidden>100%</div>
+      <button type="button" class="wxchip" id="wxChip" aria-label="أجواء الغابة"></button>
     </div>
   </section>
 
@@ -180,10 +190,13 @@
   <symbol id="i-family" viewBox="0 0 24 24"><circle cx="7" cy="6" r="2.4" /><circle cx="17" cy="6" r="2.4" /><circle cx="12" cy="13" r="2" /><path d="M3.5 21v-5.5A3.5 3.5 0 0 1 7 12M20.5 21v-5.5A3.5 3.5 0 0 0 17 12M9 21v-2.5a3 3 0 0 1 6 0V21" /></symbol>
   <symbol id="i-note" viewBox="0 0 24 24"><path d="M6 3.5h9l3.5 3.5v13.5H6z" /><path d="M9 11h6M9 14.5h6M9 18h4" /></symbol>
   <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.3" /></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" /><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" /></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" /><path d="m16 9.5 5 5M21 9.5l-5 5" /></symbol>
   <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 19c0-8 5.5-13 15-14-1 9.5-6 15-14 15" /><path d="M5 19 14 10" /></symbol>
 </svg>
 
-<script src="data.js?v=1"></script>
-<script src="tree.js?v=1"></script>
+<script src="data.js?v=2"></script>
+<script src="ambience.js?v=2"></script>
+<script src="tree.js?v=2"></script>
 </body>
 </html>
