@@ -1797,10 +1797,10 @@
         "current": "2.0.0"
       },
       "links": {
-        "web": "https://aladeen35.github.io/test/tree/"
+        "web": "https://albushra-app.pages.dev/play/tree/"
       },
       "hosting": {
-        "provider": "GitHub Pages",
+        "provider": "Cloudflare Pages (albushra.app/play/tree/, copied from tree/ by the hub build)",
         "repo": "aladeen35/test (tree/)",
         "consoles": [
           {
@@ -1811,7 +1811,7 @@
       },
       "route": {
         "mode": "proxy",
-        "target": "https://aladeen35.github.io/test/tree/",
+        "target": "https://albushra-app.pages.dev/play/tree/",
         "homeButton": false
       },
       "backend": "Supabase (fazat-dam project, tables tree_*; writes via PIN-checked RPCs)",

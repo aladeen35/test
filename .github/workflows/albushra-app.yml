@@ -18,9 +18,9 @@ name: albushra.app
 on:
   push:
     branches: [main]
-    paths: ["albushra-app/**", ".github/workflows/albushra-app.yml"]
+    paths: ["albushra-app/**", "tree/**", ".github/workflows/albushra-app.yml"]
   pull_request:
-    paths: ["albushra-app/**", ".github/workflows/albushra-app.yml"]
+    paths: ["albushra-app/**", "tree/**", ".github/workflows/albushra-app.yml"]
   schedule:
     - cron: "17 */6 * * *"
   workflow_dispatch:
