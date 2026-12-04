@@ -2,3 +2,4 @@ node_modules/
 dist/
 .wrangler/
 worker/ameer-assets.js
+ameer/hq.js

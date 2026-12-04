@@ -14,7 +14,7 @@
     sessions: ["جلسات Claude", "Claude sessions"], timeline: ["كل ما أنجزه Claude", "Everything Claude did"],
     sites: ["التطبيقات والمواقع", "Apps & sites"], devices: ["أجهزتي", "My devices"], notes: ["ملاحظاتي", "My notes"],
     add: ["أضف", "Add"], overview: ["نظرة عامة", "Overview"], claude: ["Claude", "Claude"], apps: ["التطبيقات", "Apps"],
-    devicesTab: ["الأجهزة", "Devices"], notesTab: ["ملاحظات", "Notes"],
+    devicesTab: ["الأجهزة", "Devices"], notesTab: ["ملاحظات", "Notes"], hq: ["المقر ثلاثي الأبعاد", "3D HQ"],
     morning: ["صباح الخير يا أمير", "Good morning, Ameer"], evening: ["مساء الخير يا أمير", "Good evening, Ameer"],
     appsUp: ["التطبيقات", "Apps"], ci: ["النشر", "CI"], devs: ["الأجهزة", "Devices"], claude7: ["Claude ٧ أيام", "Claude 7d"],
     nowWorking: ["آخر ما يعمل عليه Claude", "Claude is working on"], security: ["الأمان", "Security"],
@@ -37,6 +37,9 @@
     deviceOf: ["جهاز", "device"], hours: ["ساعة", "h"], router: ["الموجّه", "Router"], hub: ["الموقع الرئيسي", "Main site"],
     sitesUp: ["المواقع تعمل", "Sites up"], weather: ["الطقس", "Weather"], loadErr: ["تعذّر تحميل البيانات", "Could not load data"],
     setupTitle: ["ربط الكمبيوتر باللوحة", "Connect a computer"],
+    agents: ["الوكلاء", "Agents"], agentsHint: ["اضغط «تحدّث» لتعطي أي وكيل تعليمات دائمة أو أمر عمل جديد. نفس المحادثة تظهر حين تجلس في كرسيّه في المقر ثلاثي الأبعاد.", "Tap “Talk” to give any agent standing instructions or a new work order. It is the same chat as sitting in its chair in the 3D HQ."],
+    talk: ["تحدّث", "Talk"], noChat: ["لم تبدأ محادثة بعد", "No chat yet"], hasRules: ["له تعليمات دائمة", "Has standing instructions"],
+    chatOff: ["الدردشة متوقفة حتى يُضاف مفتاح Claude API (انظر docs/AMEER-AR.md).", "Chat is off until a Claude API key is added (see docs/AMEER-AR.md)."],
   };
   function t(k) { var v = T[k]; return v ? v[lang === "en" ? 1 : 0] : k; }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -67,7 +70,7 @@
     commit: "M12 7a5 5 0 0 1 4.9 4H22v2h-5.1a5 5 0 0 1-9.8 0H2v-2h5.1A5 5 0 0 1 12 7zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
     pr: "M6 3a3 3 0 0 1 1 5.8v6.4A3 3 0 1 1 5 15.2V8.8A3 3 0 0 1 6 3zm12 12.2V9a2 2 0 0 0-2-2h-2v3L9 6l5-4v3h2a4 4 0 0 1 4 4v6.2a3 3 0 1 1-2 0z",
     spark: "M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z", globe: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm6.9 6h-3a15 15 0 0 0-1.4-3.9A8 8 0 0 1 18.9 8zM12 4c.8 1.2 1.5 2.5 1.9 4h-3.8c.4-1.5 1.1-2.8 1.9-4zM4.3 14a8 8 0 0 1 0-4h3.4a16 16 0 0 0 0 4zm.8 2h3a15 15 0 0 0 1.4 3.9A8 8 0 0 1 5.1 16zm3-8h-3a8 8 0 0 1 4.4-3.9A15 15 0 0 0 8.1 8zM12 20c-.8-1.2-1.5-2.5-1.9-4h3.8c-.4 1.5-1.1 2.8-1.9 4zm2.3-6H9.7a14 14 0 0 1 0-4h4.6a14 14 0 0 1 0 4zm.3 5.9a15 15 0 0 0 1.4-3.9h3a8 8 0 0 1-4.4 3.9zm1.7-5.9a16 16 0 0 0 0-4h3.4a8 8 0 0 1 0 4z",
-    grid: "M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z", note: "M5 3h10l4 4v14H5zm9 1.5V8h3.5zM8 12h8v2H8zm0 4h8v2H8z",
+    grid: "M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z", chat: "M4 4h16v12H8l-4 4zm4 5h8v2H8zm0-3h8v2H8z", note: "M5 3h10l4 4v14H5zm9 1.5V8h3.5zM8 12h8v2H8zm0 4h8v2H8z",
     home: "M12 3 2 12h3v9h6v-6h2v6h6v-9h3z", log: "M4 5h16v2H4zm0 6h16v2H4zm0 6h10v2H4z", gauge: "M12 4a10 10 0 0 0-8.7 15h17.4A10 10 0 0 0 12 4zm1 10.7a2 2 0 1 1-2-3.4L16 7z",
     sun: "M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0-5 1.5 3h-3zm0 20-1.5-3h3zM2 12l3-1.5v3zm20 0-3 1.5v-3z",
   };
@@ -336,12 +339,14 @@
   }
 
   // ---------- shell ----------
-  var TABS = [["overview", "home", "overview"], ["claude", "spark", "claude"], ["apps", "grid", "apps"], ["devices", "pc", "devicesTab"], ["notes", "note", "notesTab"]];
+  var TABS = [["overview", "home", "overview"], ["claude", "spark", "claude"], ["apps", "grid", "apps"], ["devices", "pc", "devicesTab"], ["agents", "chat", "agents"], ["notes", "note", "notesTab"]];
   function dock() {
-    $("dock").innerHTML = TABS.map(function (x) { return '<button type="button" data-go="' + x[0] + '"' + (view === x[0] ? ' aria-current="page"' : "") + ">" + ic(x[1]) + "<span>" + esc(t(x[2])) + "</span></button>"; }).join("");
+    $("dock").innerHTML = TABS.map(function (x) { return '<button type="button" data-go="' + x[0] + '"' + (view === x[0] ? ' aria-current="page"' : "") + ">" + ic(x[1]) + "<span>" + esc(t(x[2])) + "</span></button>"; }).join("") +
+      '<a class="hq-link" href="/hq.html">' + ic("grid") + "<span>" + esc(t("hq")) + "</span></a>";
   }
   function go(v) {
     view = v;
+    if (v === "agents") agents();
     document.querySelectorAll("[data-view]").forEach(function (s) { s.hidden = s.getAttribute("data-view") !== v; });
     try { history.replaceState(null, "", "#" + v); } catch (e) {}
     dock();
@@ -351,6 +356,20 @@
     root.lang = lang; root.dir = lang === "en" ? "ltr" : "rtl"; root.setAttribute("data-lang", lang);
     document.querySelectorAll("[data-t]").forEach(function (el) { el.textContent = t(el.getAttribute("data-t")); });
   }
+  // Agents tab: one card per department agent; the chat sheet is ameer/chat.js.
+  function agents() {
+    if (!window.AmeerChat) return;
+    window.AmeerChat.list().then(function (j) {
+      if (!j.ok) return;
+      $("agent-list").innerHTML = (j.configured ? "" : '<p class="banner">' + esc(t("chatOff")) + "</p>") + j.agents.map(function (a) {
+        var last = a.last ? (a.last.role === "me" ? "← " : "") + a.last.text : t("noChat");
+        return '<div class="card agent" style="--c:' + esc(a.color) + '"><span class="av">' + esc(a.name[lang].replace(/^ال/, "").charAt(0)) + '</span><div class="ag-t"><b>' + esc(a.name[lang]) + "</b><small>" + esc(last) + "</small>" +
+          (a.rules ? '<em class="ag-r">' + esc(t("hasRules")) + "</em>" : "") + '</div><button type="button" class="btn" data-chat="' + esc(a.id) + '">' + esc(t("talk")) + "</button></div>";
+      }).join("");
+      window.AmeerChat.orders($("work-orders"), load);
+    });
+  }
+
   function render() {
     applyLang(); tick(); dock();
     if (!state) return;
@@ -361,8 +380,9 @@
   }
 
   document.addEventListener("click", function (e) {
-    var el = e.target.closest("[data-go],[data-tl],[data-toggle],[data-del-note],[data-del-dev]");
+    var el = e.target.closest("[data-go],[data-tl],[data-toggle],[data-del-note],[data-del-dev],[data-chat]");
     if (!el) return;
+    if (el.dataset.chat) return window.AmeerChat && window.AmeerChat.open(el.dataset.chat, { onClose: agents, onChange: function () { load(); } });
     if (el.dataset.go) return go(el.dataset.go);
     if (el.dataset.tl) { tlFilter = el.dataset.tl; return timeline(); }
     if (el.dataset.toggle) return post("/api/notes", { op: "toggle", id: el.dataset.toggle }).then(function (j) { if (j.ok) { state.notes = j.notes; notes(); } });

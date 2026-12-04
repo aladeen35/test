@@ -11,6 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/ameer.css">
+<link rel="stylesheet" href="/chat.css">
 </head>
 <body>
 <div class="shell">
@@ -58,6 +59,13 @@
       <div class="card setup" id="setup"></div>
     </section>
 
+    <section data-view="agents" class="view" hidden>
+      <h2 class="sec"><span data-t="agents"></span></h2>
+      <p class="muted agents-hint" data-t="agentsHint"></p>
+      <div class="agents" id="agent-list"></div>
+      <div id="work-orders"></div>
+    </section>
+
     <section data-view="notes" class="view" hidden>
       <h2 class="sec"><span data-t="notes"></span></h2>
       <form class="note-form" id="note-form">
@@ -76,6 +84,7 @@
 </div>
 
 <nav class="dock" id="dock" aria-label="Sections"></nav>
+<script src="/chat.js" defer></script>
 <script src="/ameer.js" defer></script>
 </body>
 </html>

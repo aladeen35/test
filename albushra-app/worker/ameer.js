@@ -14,8 +14,10 @@
 //   device:<id>       one heartbeat per computer (scripts in ameer/agent/)
 //   log               newest-first list of work entries (max 200)
 //   notes             the owner's own notes from the dashboard (max 100)
+//   agent:* / orders  agent chats and work orders (worker/agents.js)
 
 import ASSETS from "./ameer-assets.js";
+import { agentsApi } from "./agents.js";
 
 export const AMEER_SUB = "ameer";
 const MAX_BODY = 2_000_000;
@@ -36,17 +38,19 @@ export async function ameerHost(request, env, url, accessIdentity) {
 
   const asset = ASSETS[p === "/" ? "/index.html" : p];
   if (!asset || request.method !== "GET") return text("Not found", 404);
-  return new Response(asset.body, {
+  const body = asset.b64 ? Uint8Array.from(atob(asset.b64), (c) => c.charCodeAt(0)) : asset.body;
+  return new Response(body, {
     headers: {
       "content-type": asset.type,
-      "cache-control": "private, no-cache",
+      "cache-control": asset.b64 ? "private, max-age=86400" : "private, no-cache",
       "x-robots-tag": "noindex, nofollow",
       "referrer-policy": "no-referrer",
       "x-content-type-options": "nosniff",
       "x-frame-options": "DENY",
       "content-security-policy":
-        "default-src 'self'; img-src 'self' data: https://albushra.app https://avatars.githubusercontent.com; " +
-        "style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self'; " +
+        "default-src 'self'; img-src 'self' data: blob: https://albushra.app https://avatars.githubusercontent.com; " +
+        // 'wasm-unsafe-eval': the meshopt decoder of the 3D HQ characters (no JS eval).
+        "style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' 'wasm-unsafe-eval'; " +
         "connect-src 'self' https://api.open-meteo.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     },
   });
@@ -83,6 +87,11 @@ async function api(request, env, p, who) {
     notes = notes.slice(0, 100);
     await env.AMEER.put("notes", JSON.stringify(notes));
     return json({ ok: true, notes });
+  }
+
+  if (p === "/api/agents" || p === "/api/orders" || p.startsWith("/api/agents/")) {
+    const res = await agentsApi(request, env, p, json);
+    if (res) return res;
   }
 
   if (p === "/api/device" && request.method === "DELETE") {

@@ -191,7 +191,25 @@ pre { background: #070912; border: 1px solid var(--line); border-radius: 10px; p
 .dock { position: fixed; inset-inline: 0; bottom: 0; z-index: 10; display: flex; justify-content: center; gap: 4px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: rgba(11, 13, 23, 0.86); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-top: 1px solid var(--line); overflow-x: auto; }
 .dock button { flex: 0 0 auto; min-width: 64px; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; background: none; border: 1px solid transparent; border-radius: 12px; cursor: pointer; font-size: 10.5px; color: var(--mut); padding: 4px 8px; }
 .dock svg { width: 19px; height: 19px; fill: currentColor; }
+.dock .hq-link { flex: 0 0 auto; min-width: 64px; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 12px; font-size: 10.5px; padding: 4px 10px; color: #f3dfaa; background: linear-gradient(135deg, rgba(201,162,75,.22), rgba(19,41,75,.6)); border: 1px solid rgba(201,162,75,.45); }
 .dock button[aria-current="page"] { color: var(--tx); background: var(--card2); border-color: var(--line2); }
+
+/* ---------- agents tab (chat sheet styles are in chat.css) ---------- */
+.agents-hint { margin: -4px 0 10px; font-size: 13px; }
+.agents { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.agents .banner { grid-column: 1 / -1; margin: 0; }
+.agent { display: flex; align-items: center; gap: 10px; border-inline-start: 3px solid var(--c); }
+.agent .av { width: 40px; height: 40px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--c); color: #fff; font: 800 17px var(--display, system-ui); }
+.ag-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ag-t b { font-size: 14px; }
+.ag-t small { color: var(--mut); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ag-r { font-style: normal; font-size: 11px; color: #f1d792; }
+.agent .btn { background: color-mix(in srgb, var(--c) 30%, transparent); border-color: color-mix(in srgb, var(--c) 60%, transparent); }
+
+@media (max-width: 520px) {
+  .dock { gap: 2px; padding-inline: 4px; }
+  .dock button, .dock .hq-link { flex: 1 1 0; min-width: 0; padding: 4px 2px; font-size: 10px; text-align: center; }
+}
 
 /* ---------- responsive ---------- */
 @media (max-width: 1100px) {

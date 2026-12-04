@@ -10,6 +10,7 @@
 #   CLOUDFLARE_ACCOUNT_ID - the account id shown on the Cloudflare dashboard
 # Optional, for the private dashboard ameer.albushra.app (docs/AMEER-AR.md):
 #   AMEER_OWNER_EMAILS, AMEER_INGEST_TOKEN
+#   ANTHROPIC_API_KEY  - Claude API key for the agent chat (server-side only)
 # Without them the workflow still builds and tests, and skips deployment.
 #
 # It runs every 6 hours too, so a new release of any app (its version.json)
@@ -114,6 +115,7 @@ jobs:
         env:
           AMEER_OWNER_EMAILS: ${{ secrets.AMEER_OWNER_EMAILS }}
           AMEER_INGEST_TOKEN: ${{ secrets.AMEER_INGEST_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           for name in AMEER_OWNER_EMAILS AMEER_INGEST_TOKEN; do
             if [ -n "${!name}" ]; then
@@ -122,6 +124,11 @@ jobs:
               echo "::warning::$name is not set; ameer.albushra.app stays locked / without data. See albushra-app/docs/AMEER-AR.md"
             fi
           done
+          if [ -n "$ANTHROPIC_API_KEY" ]; then
+            printf '%s' "$ANTHROPIC_API_KEY" | npx wrangler secret put ANTHROPIC_API_KEY >/dev/null && echo "set ANTHROPIC_API_KEY"
+          else
+            echo "::notice::ANTHROPIC_API_KEY is not set; the agent chat on ameer.albushra.app stays off. See albushra-app/docs/AMEER-AR.md"
+          fi
       - name: Verify every subdomain over HTTPS
         if: steps.gate.outputs.ok == 'true'
         run: |
