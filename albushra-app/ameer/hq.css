@@ -87,6 +87,8 @@ svg { width: 18px; height: 18px; fill: currentColor; flex: none; }
 .pbtn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 14px; border-radius: 10px; background: color-mix(in srgb, var(--c) 30%, #16182a); border: 1px solid color-mix(in srgb, var(--c) 60%, transparent); font-weight: 600; font-size: 13px; margin-top: 10px; }
 .pbtns .pbtn { margin-top: 0; }
 .pbtn.ghost { background: #16182a; border-color: var(--line); }
+.pbtn.sit { width: 100%; border: 0; cursor: pointer; background: linear-gradient(90deg, #A8832F, #C9A24B); color: #13294B; font-weight: 700; }
+.place.you { background: #13294B; border: 1px solid #C9A24B; }
 
 /* ---------- loader / footer ---------- */
 .loader { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; background: var(--bg); z-index: 6; transition: opacity 0.5s; font: 600 14px var(--display); color: #cfd3ee; }

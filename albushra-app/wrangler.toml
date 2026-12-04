@@ -24,6 +24,7 @@ binding = "AMEER"
 # Secrets (set by the workflow from GitHub secrets, never stored here):
 #   AMEER_OWNER_EMAILS  - the only email(s) allowed into ameer.albushra.app
 #   AMEER_INGEST_TOKEN  - bearer token for https://albushra.app/__ameer/ingest
+#   ANTHROPIC_API_KEY   - Claude API key for the agents chat (worker/agents.js)
 # ameer.albushra.app uses the same Access application as dash.albushra.app
 # (add it as a second hostname there), so ACCESS_AUD below covers both. If you
 # make a separate Access application instead, add AMEER_ACCESS_AUD here.

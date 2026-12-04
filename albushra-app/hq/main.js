@@ -40,6 +40,8 @@ const T = {
   hireMsg: ["مكتب فارغ: أضف منتجًا أو وكيلًا جديدًا هنا لاحقًا.", "Empty desk: a new product or agent can sit here."],
   summary: ["الملخص", "Summary"], needsYou: ["يحتاج قرارك", "Needs you"], allGood: ["كل شيء يعمل", "All good"], router: ["الموجّه", "Router"],
   lastSync: ["آخر مزامنة", "Last sync"], online: ["متصل", "Online"],
+  sit: ["اجلس وتحدّث مع الوكيل", "Sit and talk to the agent"], you: ["أنت", "You"], workOrders: ["أوامر العمل", "Work orders"],
+  sitHint: ["اجلس في الكرسي الذهبي بجانب أي وكيل لتعطيه تعليمات وأوامر جديدة.", "Sit in the gold chair next to any agent to give it new instructions and commands."],
 };
 const t = (k) => (T[k] ? T[k][lang === "en" ? 1 : 0] : k);
 const tx = (o) => (o && typeof o === "object" ? o[lang] || o.ar || o.en : o || "");
@@ -106,9 +108,21 @@ function resize() {
     if (!touched) { camera.position.copy(HOME.pos); controls.target.copy(HOME.target); camera.zoom = HOME.zoom; }
   }
   camera.left = -d * a; camera.right = d * a; camera.top = d; camera.bottom = -d;
-  camera.updateProjectionMatrix();
+  chatFrame();
   renderer.setSize(w, h);
   labels.setSize(w, h);
+}
+// On phones the chat sheet covers the bottom of the screen: while seated, shift
+// the projection so the two chairs sit in the middle of the strip above it.
+function chatFrame() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  const sheet = seated && window.innerWidth <= 820;
+  if (sheet) {
+    const top = stage.getBoundingClientRect().top;
+    const visible = Math.max(80, window.innerHeight * 0.36 - top);
+    camera.setViewOffset(w, h, 0, h / 2 - visible / 2, w, h);
+  } else camera.clearViewOffset();
+  camera.updateProjectionMatrix();
 }
 
 /* ---------- lights (day / night) ---------- */
@@ -130,6 +144,8 @@ const gold = new THREE.MeshStandardMaterial({ color: lin(C.gold), roughness: 0.3
 const std = (hex, o = {}) => new THREE.MeshStandardMaterial({ color: lin(hex), roughness: 0.8, metalness: 0, ...o });
 const navy = std(C.navy, { roughness: 0.6 });
 const white = std("#F7F5F0", { roughness: 0.35 });
+const cream = std("#EFE6D2", { roughness: 0.7 });
+const GUEST = { x: 1.62, z: 0.62 }; // guest chair, relative to its desk
 const black = std("#1A1B22", { roughness: 0.5 });
 function canvasTex(c, repeat) {
   const tex = new THREE.CanvasTexture(c);
@@ -327,7 +343,7 @@ function chandelier(x, y, z) {
 /* ---------- furniture ---------- */
 const deskGroups = [];
 const pickables = [];
-function deskMesh(color) {
+function deskMesh(color, guest = false) {
   const g = new THREE.Group();
   add(g, new THREE.BoxGeometry(2.3, 0.08, 1.15), white, 0, 1.02, 0);           // marble-white top
   add(g, new THREE.BoxGeometry(2.32, 0.03, 1.17), gold, 0, 0.97, 0, { cast: false }); // gold edge
@@ -355,7 +371,19 @@ function deskMesh(color) {
   add(ch, new THREE.CylinderGeometry(0.04, 0.04, 0.5, 8), gold, 0, 0.33, 0);
   add(ch, new THREE.CylinderGeometry(0.3, 0.3, 0.04, 16), gold, 0, 0.06, 0);
   g.add(ch);
-  return { g, screen, screenM };
+  // guest chair beside the desk, facing the employee: the owner sits here to chat
+  let gc = null;
+  if (guest) {
+    gc = new THREE.Group();
+    gc.position.set(GUEST.x, 0, GUEST.z);
+    gc.rotation.y = Math.PI / 2;
+    add(gc, new THREE.BoxGeometry(0.6, 0.1, 0.56), cream, 0, 0.6, 0);
+    add(gc, new THREE.BoxGeometry(0.6, 0.62, 0.08), cream, 0, 0.95, 0.27);
+    add(gc, new THREE.BoxGeometry(0.64, 0.05, 0.1), gold, 0, 1.28, 0.27, { cast: false });
+    [[-0.26, -0.24], [0.26, -0.24], [-0.26, 0.24], [0.26, 0.24]].forEach(([a, b]) => add(gc, new THREE.CylinderGeometry(0.025, 0.025, 0.56, 6), gold, a, 0.28, b));
+    g.add(gc);
+  }
+  return { g, screen, screenM, gc };
 }
 
 function managerRoom() {
@@ -462,7 +490,8 @@ function seat(rig) {
 }
 // Poses: typing (forearms on the keyboard), waving (needs you), sleeping (no activity), idle.
 function pose(e, tm) {
-  const r = e.rig, s = e.state, ph = e.phase;
+  const r = e.rig, s = e.talk ? e.talk : e.state, ph = e.phase;
+  if (e.talk) return talkPose(e, tm);
   const br = RM ? 0 : Math.sin(tm * 1.6 + ph) * 0.02;
   seat(r);
   if (s === "sleeping") {
@@ -483,6 +512,26 @@ function pose(e, tm) {
   r.set("UpperArmR", -0.95 + Math.sin(tm * 14 + ph + 1.7) * 0.05 * k, 0, 0.55);
   r.set("LowerArmL", -0.95, 0.5); r.set("LowerArmR", -0.95, -0.5);
   r.set("Head", 0.12 + br * 2, k ? Math.sin(tm * 0.5 + ph) * 0.15 : 0);
+}
+
+// Chatting: the employee turns its head to the guest chair; "thinking" = typing on
+// the keyboard while the reply is generated, "reply" = a short open-hand gesture.
+function talkPose(e, tm) {
+  const r = e.rig, ph = e.phase;
+  seat(r);
+  const br = RM ? 0 : Math.sin(tm * 1.6 + ph) * 0.02;
+  r.set("Torso", 0.05 + br); r.set("Chest", br);
+  const thinking = e.talk === "thinking";
+  const k = thinking && !RM ? 1 : 0;
+  r.set("UpperArmL", -0.95 + Math.sin(tm * 14 + ph) * 0.05 * k, 0, -0.55);
+  r.set("LowerArmL", -0.95, 0.5);
+  if (e.talk === "reply" && !RM && tm < e.gestureUntil) {
+    const w = Math.sin(tm * 3) * 0.15;
+    r.set("UpperArmR", -0.6, 0, 1.0 + w); r.set("LowerArmR", -0.8, -0.4);
+  } else {
+    r.set("UpperArmR", -0.95 + Math.sin(tm * 14 + ph + 1.7) * 0.05 * k, 0, 0.55); r.set("LowerArmR", -0.95, -0.5);
+  }
+  r.set("Head", thinking ? 0.18 : 0.02 + br, e.lookYaw ?? 0, 0);
 }
 
 async function spawn(dep, i, x, z) {
@@ -515,6 +564,86 @@ async function spawn(dep, i, x, z) {
   return e;
 }
 
+/* ---------- sitting with an agent (chat) ---------- */
+let guest = null, seated = null;
+async function guestAvatar() {
+  if (guest) return guest;
+  const gltf = await loadModel("man");
+  const obj = SkeletonUtils.clone(gltf.scene);
+  obj.traverse((o) => {
+    if (!o.isMesh) return;
+    o.castShadow = true;
+    o.frustumCulled = false;
+    const n = o.material.name;
+    o.material = o.material.clone();
+    if (/^Skin/.test(n)) o.material.color.set(SKIN[1]);
+    else if (/^(Suit|Black)$/.test(n)) o.material.color.set("#13294B");
+    else if (/Hair|Eyebrows/.test(n)) o.material.color.set("#1B1410");
+    else if (n === "Tie") o.material.color.set("#C9A24B");
+  });
+  obj.scale.setScalar(1.76 / 1.86);
+  obj.rotation.y = -Math.PI / 2; // face -x, towards the employee
+  const holder = new THREE.Group();
+  holder.add(obj);
+  holder.visible = false;
+  office.add(holder);
+  const el = document.createElement("span");
+  el.className = "place you";
+  el.style.setProperty("--c", "#C9A24B");
+  el.textContent = t("you");
+  const lab = new CSS2DObject(el);
+  lab.position.set(0, 2.05, 0);
+  holder.add(lab);
+  guest = { holder, rig: makeRig(obj), label: el };
+  return guest;
+}
+async function sit(id) {
+  const d = deskById[id];
+  if (!d || !window.AmeerChat) return;
+  if (seated && seated !== id) standUp(false);
+  closePanel();
+  const g = await guestAvatar();
+  g.holder.position.set(d.x + GUEST.x + 0.03, 0.12, d.z + GUEST.z);
+  g.holder.visible = true;
+  g.label.textContent = t("you");
+  seated = id;
+  if (d.emp) { d.emp.talk = "idle"; d.emp.lookYaw = -0.75; }
+  const phone = window.innerWidth <= 820;
+  chatFrame();
+  // look from the front-right corner (as on desktop) so both chairs are visible
+  const iso = HOME_WIDE.pos.clone().sub(HOME_WIDE.target);
+  flyTo(new THREE.Vector3(d.x + 0.8, 1.15, d.z + 0.8), phone ? (HOME === HOME_TALL ? 4.2 : 3.4) : 3.1, true, iso);
+  window.AmeerChat.open(id, { seated: true, onClose: () => standUp(true) });
+}
+function standUp(goHome) {
+  const d = seated && deskById[seated];
+  if (d && d.emp) { d.emp.talk = null; d.emp.lookYaw = 0; }
+  if (guest) guest.holder.visible = false;
+  seated = null;
+  chatFrame();
+  if (goHome) home();
+}
+window.addEventListener("ameer-chat", (ev) => {
+  const d = deskById[ev.detail.id];
+  if (!d || !d.emp || seated !== ev.detail.id) return;
+  if (ev.detail.type === "thinking") d.emp.talk = "thinking";
+  if (ev.detail.type === "reply") { d.emp.talk = "reply"; d.emp.gestureUntil = clock.elapsedTime + 2.5; apply(); load(); }
+});
+function guestPose(tm) {
+  if (!guest || !guest.holder.visible) return;
+  const r = guest.rig;
+  seat(r);
+  const br = RM ? 0 : Math.sin(tm * 1.4) * 0.02;
+  r.set("Torso", 0.04 + br); r.set("Chest", br);
+  r.set("UpperArmL", -0.55, 0, -0.35); r.set("LowerArmL", -1.1, 0.4);
+  r.set("UpperArmR", -0.55, 0, 0.35); r.set("LowerArmR", -1.1, -0.4);
+  r.set("Head", 0.05, 0, 0);
+}
+function openOrders() {
+  info(t("workOrders"), `<p class="muted">${esc(t("sitHint"))}</p><div id="orders-box"></div>`, "#C9A24B");
+  if (window.AmeerChat) window.AmeerChat.orders($("orders-box"));
+}
+
 function tag(dep, x, z) {
   const el = document.createElement("button");
   el.type = "button";
@@ -534,7 +663,7 @@ async function buildDesks() {
   DESKS.forEach((dep, i) => {
     const col = i % 5, row = Math.floor(i / 5);
     const x = -10.2 + col * 3.45, z = -4.3 + row * 5.3;
-    const d = deskMesh(dep ? dep.color : "#2a2f45");
+    const d = deskMesh(dep ? dep.color : "#2a2f45", !!dep);
     d.g.position.set(x, 0, z);
     d.g.userData.dep = dep ? dep.id : "hire";
     office.add(d.g);
@@ -542,6 +671,8 @@ async function buildDesks() {
     const label = tag(dep, x, z);
     if (dep) {
       deskById[dep.id] = { dep, x, z, label, screenM: d.screenM };
+      d.gc.userData.sit = dep.id;
+      pickables.push(d.gc);
       jobs.push(spawn(dep, i, x, z).then((e) => { deskById[dep.id].emp = e; e.holder.userData.dep = dep.id; pickables.push(e.holder); }));
     } else d.screenM.emissiveIntensity = 0.15;
   });
@@ -570,12 +701,14 @@ function setDay(day) {
 
 /* ---------- camera moves ---------- */
 let fly = null;
-function flyTo(target, zoom = 2.1) {
-  if (HOME === HOME_TALL) { zoom *= 0.8; target = target.clone().add(new THREE.Vector3(0, -1.6, 0)); }
+function flyTo(target, zoom = 2.1, raw = false, dir = null) {
+  if (HOME === HOME_TALL && !raw) { zoom *= 0.8; target = target.clone().add(new THREE.Vector3(0, -1.6, 0)); }
   const off = camera.position.clone().sub(controls.target);
+  if (dir) off.copy(dir).setLength(off.length());
   fly = { t: 0, from: controls.target.clone(), fromPos: camera.position.clone(), to: target.clone(), toPos: target.clone().add(off), z0: camera.zoom, z1: zoom };
 }
 function home() {
+  if (seated && window.AmeerChat) window.AmeerChat.close();
   fly = { t: 0, from: controls.target.clone(), fromPos: camera.position.clone(), to: HOME.target.clone(), toPos: HOME.pos.clone(), z0: camera.zoom, z1: HOME.zoom };
   closePanel();
 }
@@ -709,6 +842,7 @@ function openDesk(id) {
     if (!site && !repo) html += `<p class="muted">${esc(t("noData"))}</p>`;
     html += `<div class="pbtns">${site ? `<a class="pbtn" href="${esc(site.url)}" target="_blank" rel="noopener">${esc(t("open"))} ↗</a>` : ""}${repo ? `<a class="pbtn ghost" href="${esc(repo.url)}" target="_blank" rel="noopener">GitHub ↗</a>` : ""}</div>`;
   }
+  html += `<button type="button" class="pbtn sit" data-sit="${esc(id)}">${esc(t("sit"))}</button>`;
   info(tx(dep.name), html, dep.color);
 }
 
@@ -769,6 +903,7 @@ const MENU = [
   ["manager", "door", openManager],
   ["products", "grid", openProducts],
   ["claude", "spark", () => openDesk("claude")],
+  ["workOrders", "list", openOrders],
   ["tasks", "list", "/#notes"],
   ["devicesTab", "pc", "/#devices"],
   ["platforms", "globe", openPlatforms],
@@ -808,6 +943,8 @@ document.addEventListener("click", (e) => {
   }
   if (e.target.closest("#daynight")) { setDay(!isDay); return; }
   if (e.target.closest("#panel-close")) { closePanel(); return; }
+  const st = e.target.closest("[data-sit]");
+  if (st) { sit(st.dataset.sit); return; }
   if (e.target.closest("#menu-btn")) { root.classList.toggle("nav-open"); return; }
 });
 
@@ -839,9 +976,10 @@ renderer.domElement.addEventListener("pointerup", (e) => {
   const hit = ray.intersectObjects(pickables, true)[0];
   if (!hit) return;
   let o = hit.object;
-  while (o && !o.userData.dep && !o.userData.place) o = o.parent;
+  while (o && !o.userData.dep && !o.userData.place && !o.userData.sit) o = o.parent;
   if (!o) return;
-  if (o.userData.place === "manager") openManager();
+  if (o.userData.sit) sit(o.userData.sit);
+  else if (o.userData.place === "manager") openManager();
   else if (o.userData.place === "meeting") MENU[1][2]();
   else if (o.userData.dep === "hire") info(t("hire"), `<p>${esc(t("hireMsg"))}</p>`);
   else openDesk(o.userData.dep);
@@ -865,6 +1003,7 @@ function frame() {
   }
   controls.update();
   employees.forEach((e) => pose(e, tm));
+  guestPose(tm);
   renderer.render(scene, camera);
   labels.render(scene, camera);
   // automatic "light mode": drop shadows if the phone can't keep ~30 fps

@@ -14,8 +14,10 @@
 //   device:<id>       one heartbeat per computer (scripts in ameer/agent/)
 //   log               newest-first list of work entries (max 200)
 //   notes             the owner's own notes from the dashboard (max 100)
+//   agent:* / orders  agent chats and work orders (worker/agents.js)
 
 import ASSETS from "./ameer-assets.js";
+import { agentsApi } from "./agents.js";
 
 export const AMEER_SUB = "ameer";
 const MAX_BODY = 2_000_000;
@@ -85,6 +87,11 @@ async function api(request, env, p, who) {
     notes = notes.slice(0, 100);
     await env.AMEER.put("notes", JSON.stringify(notes));
     return json({ ok: true, notes });
+  }
+
+  if (p === "/api/agents" || p === "/api/orders" || p.startsWith("/api/agents/")) {
+    const res = await agentsApi(request, env, p, json);
+    if (res) return res;
   }
 
   if (p === "/api/device" && request.method === "DELETE") {
