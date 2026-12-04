@@ -14,7 +14,7 @@
     sessions: ["جلسات Claude", "Claude sessions"], timeline: ["كل ما أنجزه Claude", "Everything Claude did"],
     sites: ["التطبيقات والمواقع", "Apps & sites"], devices: ["أجهزتي", "My devices"], notes: ["ملاحظاتي", "My notes"],
     add: ["أضف", "Add"], overview: ["نظرة عامة", "Overview"], claude: ["Claude", "Claude"], apps: ["التطبيقات", "Apps"],
-    devicesTab: ["الأجهزة", "Devices"], notesTab: ["ملاحظات", "Notes"],
+    devicesTab: ["الأجهزة", "Devices"], notesTab: ["ملاحظات", "Notes"], hq: ["المقر ثلاثي الأبعاد", "3D HQ"],
     morning: ["صباح الخير يا أمير", "Good morning, Ameer"], evening: ["مساء الخير يا أمير", "Good evening, Ameer"],
     appsUp: ["التطبيقات", "Apps"], ci: ["النشر", "CI"], devs: ["الأجهزة", "Devices"], claude7: ["Claude ٧ أيام", "Claude 7d"],
     nowWorking: ["آخر ما يعمل عليه Claude", "Claude is working on"], security: ["الأمان", "Security"],
@@ -338,7 +338,8 @@
   // ---------- shell ----------
   var TABS = [["overview", "home", "overview"], ["claude", "spark", "claude"], ["apps", "grid", "apps"], ["devices", "pc", "devicesTab"], ["notes", "note", "notesTab"]];
   function dock() {
-    $("dock").innerHTML = TABS.map(function (x) { return '<button type="button" data-go="' + x[0] + '"' + (view === x[0] ? ' aria-current="page"' : "") + ">" + ic(x[1]) + "<span>" + esc(t(x[2])) + "</span></button>"; }).join("");
+    $("dock").innerHTML = TABS.map(function (x) { return '<button type="button" data-go="' + x[0] + '"' + (view === x[0] ? ' aria-current="page"' : "") + ">" + ic(x[1]) + "<span>" + esc(t(x[2])) + "</span></button>"; }).join("") +
+      '<a class="hq-link" href="/hq.html">' + ic("grid") + "<span>" + esc(t("hq")) + "</span></a>";
   }
   function go(v) {
     view = v;

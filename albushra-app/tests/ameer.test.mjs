@@ -74,3 +74,19 @@ test("notes need the same-origin header", async () => {
   const j = await (await ameerHost(r2, e, u2, as(OWNER))).json();
   assert.equal(j.notes[0].text, "Call the bank");
 });
+
+test("the 3D HQ page, its script and the binary characters are served to the owner only", async () => {
+  const [r0, u0] = get("/hq.html");
+  assert.equal((await ameerHost(r0, env(), u0, as(null))).status, 401);
+  const [r1, u1] = get("/hq.html");
+  const page = await ameerHost(r1, env(), u1, as(OWNER));
+  assert.equal(page.status, 200);
+  assert.match(page.headers.get("content-security-policy"), /'wasm-unsafe-eval'/);
+  const [r2, u2] = get("/models/man.glb");
+  const glb = await ameerHost(r2, env(), u2, as(OWNER));
+  assert.equal(glb.headers.get("content-type"), "model/gltf-binary");
+  const bytes = new Uint8Array(await glb.arrayBuffer());
+  assert.equal(new TextDecoder().decode(bytes.slice(0, 4)), "glTF");
+  const [r3, u3] = get("/hq.js");
+  assert.doesNotMatch(await (await ameerHost(r3, env(), u3, as(OWNER))).text(), /sourceMappingURL/);
+});

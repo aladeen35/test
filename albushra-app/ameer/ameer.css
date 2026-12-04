@@ -191,6 +191,7 @@ pre { background: #070912; border: 1px solid var(--line); border-radius: 10px; p
 .dock { position: fixed; inset-inline: 0; bottom: 0; z-index: 10; display: flex; justify-content: center; gap: 4px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: rgba(11, 13, 23, 0.86); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-top: 1px solid var(--line); overflow-x: auto; }
 .dock button { flex: 0 0 auto; min-width: 64px; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; background: none; border: 1px solid transparent; border-radius: 12px; cursor: pointer; font-size: 10.5px; color: var(--mut); padding: 4px 8px; }
 .dock svg { width: 19px; height: 19px; fill: currentColor; }
+.dock .hq-link { flex: 0 0 auto; min-width: 64px; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 12px; font-size: 10.5px; padding: 4px 10px; color: #f3dfaa; background: linear-gradient(135deg, rgba(201,162,75,.22), rgba(19,41,75,.6)); border: 1px solid rgba(201,162,75,.45); }
 .dock button[aria-current="page"] { color: var(--tx); background: var(--card2); border-color: var(--line2); }
 
 /* ---------- responsive ---------- */
