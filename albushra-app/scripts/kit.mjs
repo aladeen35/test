@@ -135,13 +135,13 @@ function toast(){var t=document.querySelector('.toast');t.classList.add('on');se
   // AdSense is added by an inline (hashed) script after load + idle, so the
   // strict Content-Security-Policy trusts it and it never slows first paint.
   const ADS = ADS_SRC
-    ? `<script>addEventListener('load',function(){(window.requestIdleCallback||function(f){setTimeout(f,1500)})(function(){var s=document.createElement('script');s.async=true;s.crossOrigin='anonymous';s.src='${ADS_SRC}';document.head.appendChild(s);},{timeout:4000});});</script>`
+    ? `<script>(function(){var ad=0;function ads(){if(ad)return;ad=1;var s=document.createElement('script');s.async=true;s.crossOrigin='anonymous';s.src='${ADS_SRC}';document.head.appendChild(s);}['scroll','pointerdown','keydown','touchstart'].forEach(function(e){addEventListener(e,ads,{once:true,passive:true});});addEventListener('load',function(){setTimeout(ads,10000);});})();</script>`
     : "";
   // Self-hosted on albushra.app (OFL); offline copies inside apps fall back to system fonts.
   const FONTS = `<style>@font-face{font-family:'Alexandria';font-weight:500 800;font-display:swap;src:url(https://${APEX}/fonts/alexandria-500-800-arabic.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}@font-face{font-family:'Alexandria';font-weight:500 800;font-display:swap;src:url(https://${APEX}/fonts/alexandria-500-800-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212}</style>`;
   const BEACON_ID = /^[a-f0-9]{32}$/.test(company.analytics?.cloudflareBeacon || "") ? company.analytics.cloudflareBeacon : "";
   const BEACON = BEACON_ID
-    ? `<script>addEventListener('DOMContentLoaded',function(){var b=document.createElement('script');b.defer=true;b.src='https://static.cloudflareinsights.com/beacon.min.js';b.setAttribute('data-cf-beacon','{"token":"${BEACON_ID}","spa":true}');document.head.appendChild(b);});</script>`
+    ? `<script>addEventListener('DOMContentLoaded',function(){var b=document.createElement('script');b.defer=true;b.src='https://static.cloudflareinsights.com/beacon.min.js';b.setAttribute('data-cf-beacon','{"token":"${BEACON_ID}","r":1,"spa":true}');document.head.appendChild(b);});</script>`
     : "";
   function shell({ title, h1, sub, home, body, canonical, ads = false, mode = "hub" }) {
     return `<!doctype html>
