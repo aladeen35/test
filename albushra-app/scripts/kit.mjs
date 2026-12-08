@@ -57,7 +57,7 @@ export async function createKit({ ROOT, registry, apps }) {
   const CSS = `
 :root{--bg:#0d1828;--bg2:#13233a;--card:rgba(255,255,255,.045);--line:rgba(255,255,255,.1);--text:#eef4ff;--muted:#9fb0c8;--teal:#19c3b1;--teal2:#0e8f8a;--gold:#f6b73c;--rose:#ff6b7d;color-scheme:dark}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--text);font:400 16px/1.75 "Tajawal","IBM Plex Sans Arabic","Segoe UI",Tahoma,system-ui,sans-serif;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+body{margin:0;background:var(--bg);color:var(--text);font:400 16px/1.75 "Alexandria","Segoe UI",Tahoma,system-ui,sans-serif;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
 html[data-lang=ar] .en,html[data-lang=en] .ar{display:none!important}
 a{color:inherit}
 .top{position:relative;overflow:hidden;padding:calc(18px + env(safe-area-inset-top)) 18px 26px;background:linear-gradient(135deg,#0f4c5c,#12304a 55%,#0f1d33);border-radius:0 0 26px 26px}
@@ -108,9 +108,18 @@ footer a{color:#7fe3d8}
 .toast.on{opacity:1}
 @media (max-width:420px){.stats{grid-template-columns:repeat(2,1fr)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
-:focus-visible{outline:3px solid #5fe0d2;outline-offset:2px}`;
+:focus-visible{outline:3px solid #5fe0d2;outline-offset:2px}
+/* glass & depth */
+body{background:radial-gradient(40% 30% at 85% 8%,rgba(25,195,177,.16),transparent 70%),radial-gradient(36% 28% at 8% 40%,rgba(47,134,255,.14),transparent 70%),radial-gradient(30% 24% at 70% 85%,rgba(122,92,255,.12),transparent 70%),var(--bg);background-attachment:fixed}
+.card,.btn,.linkbox,.stat,.list li,.ded{background:linear-gradient(155deg,rgba(255,255,255,.08),rgba(255,255,255,.02) 60%,rgba(255,255,255,.035));border-color:rgba(255,255,255,.13);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 -1px 0 rgba(0,0,0,.2),0 1px 2px rgba(0,0,0,.3),0 14px 30px -18px rgba(0,0,0,.75)}
+.card.hero{box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 2px 4px rgba(0,0,0,.3),0 26px 50px -24px rgba(0,0,0,.85)}
+.btn.primary{box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 1px 2px rgba(0,0,0,.3),0 16px 34px -16px rgba(20,184,166,.9)}
+.top{box-shadow:0 14px 40px -24px rgba(0,0,0,.9),inset 0 -1px 0 rgba(255,255,255,.08)}
+.icon-btn{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+.mark{box-shadow:0 0 0 2px rgba(34,199,242,.35),0 0 44px rgba(34,199,242,.28),0 18px 34px -16px rgba(0,0,0,.8)}
+@media (min-width:900px) and (hover:hover){.card,.btn,.linkbox,.stat{-webkit-backdrop-filter:blur(12px) saturate(140%);backdrop-filter:blur(12px) saturate(140%)}}`;
 
-  const JS = `(function(){var d=document.documentElement;try{var l=new URLSearchParams(location.search).get('lang')||localStorage.getItem('ab-lang');if(l==='en'){d.setAttribute('data-lang','en');d.lang='en';d.dir='ltr';}}catch(e){}
+  const JS = `(function(){addEventListener('error',function(e){var t=e.target,L=document.querySelector('link[rel=icon]');if(t&&t.tagName==='IMG'&&t.dataset&&t.dataset.fallback&&L&&t.src!==L.href){t.src=L.href;}},true);var d=document.documentElement;try{var l=new URLSearchParams(location.search).get('lang')||localStorage.getItem('ab-lang');if(l==='en'){d.setAttribute('data-lang','en');d.lang='en';d.dir='ltr';}}catch(e){}
 function setL(l){d.setAttribute('data-lang',l);d.lang=l;d.dir=l==='en'?'ltr':'rtl';try{localStorage.setItem('ab-lang',l)}catch(e){}}
 document.addEventListener('click',function(e){var t=e.target.closest('[data-act]');if(!t)return;var a=t.getAttribute('data-act');
 if(a==='lang'){setL(d.getAttribute('data-lang')==='en'?'ar':'en');}
@@ -122,9 +131,14 @@ function toast(){var t=document.querySelector('.toast');t.classList.add('on');se
 
   // Ecosystem-wide page shell. `home` = where "back" goes when there is no history.
   // Google AdSense (albushra.app only). Off on child-directed app pages.
-  const ADS = company.adsense?.client
-    ? `<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${company.adsense.client}" crossorigin="anonymous"></script>`
+  const ADS_SRC = company.adsense?.client ? `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${company.adsense.client}` : "";
+  // AdSense is added by an inline (hashed) script after load + idle, so the
+  // strict Content-Security-Policy trusts it and it never slows first paint.
+  const ADS = ADS_SRC
+    ? `<script>addEventListener('load',function(){(window.requestIdleCallback||function(f){setTimeout(f,1500)})(function(){var s=document.createElement('script');s.async=true;s.crossOrigin='anonymous';s.src='${ADS_SRC}';document.head.appendChild(s);},{timeout:4000});});</script>`
     : "";
+  // Self-hosted on albushra.app (OFL); offline copies inside apps fall back to system fonts.
+  const FONTS = `<style>@font-face{font-family:'Alexandria';font-weight:500 800;font-display:swap;src:url(https://${APEX}/fonts/alexandria-500-800-arabic.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}@font-face{font-family:'Alexandria';font-weight:500 800;font-display:swap;src:url(https://${APEX}/fonts/alexandria-500-800-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212}</style>`;
   function shell({ title, h1, sub, home, body, canonical, ads = false }) {
     return `<!doctype html>
 <html lang="ar" dir="rtl" data-lang="ar">
@@ -133,11 +147,11 @@ function toast(){var t=document.querySelector('.toast');t.classList.add('on');se
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0d1828">
 <title>${esc(title)}</title>
+<meta name="description" content="${esc(t2(h1).ar)} — ${esc(t2(sub).ar)}. ${esc(company.name.ar)} (Albushra Technology).">
 ${ads ? ADS : ""}
 ${canonical ? `<link rel="canonical" href="${esc(canonical)}">` : ""}
 <link rel="icon" href="${logo}">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+${FONTS}
 <style>${CSS}</style>
 <script>${JS}</script>
 </head>
@@ -145,7 +159,7 @@ ${canonical ? `<link rel="canonical" href="${esc(canonical)}">` : ""}
 <header class="top"><div class="bar">
   <a class="icon-btn" href="${esc(home)}" data-act="back" data-home="${esc(home)}" aria-label="رجوع / Back"><span class="flip">${ic("back", 22)}</span></a>
   <div class="grow"><h1>${bi(h1)}</h1><p>${bi(sub)}</p></div>
-  <button class="icon-btn" type="button" data-act="lang" aria-label="Language / اللغة">${bi({ ar: "EN", en: "ع" })}</button>
+  <button class="icon-btn" type="button" data-act="lang" title="Language / اللغة">${bi({ ar: "EN", en: "ع" })}</button>
 </div></header>
 <main>
 ${body}
@@ -185,7 +199,7 @@ ${
   <h3>${bi({ ar: "عن هذا التطبيق", en: "About this app" })}</h3>
   <p class="hint">${bi({ ar: "جزء من منظومة البشرى للتكنولوجيا", en: "Part of the Albushra Technology ecosystem" })}</p>
   <div class="card app" style="margin-top:0">
-    <img src="https://${APEX}/icons/${esc(app.icon || "albushra-news.webp")}" width="60" height="60" alt="" onerror="this.src='${logo}'">
+    <img src="https://${APEX}/icons/${esc(app.icon || "albushra-news.webp")}" width="60" height="60" alt="" data-fallback="1">
     <div><h4>${bi(app.name)}</h4><p>${bi(app.tagline)}</p>${app.resolvedVersion?.value ? `<p dir="ltr" style="text-align:start">v${esc(app.resolvedVersion.value)}</p>` : ""}</div>
   </div>
 </section>`
@@ -242,7 +256,7 @@ ${
 </section>`;
     } else if (app && p) {
       inner = `<section class="card app">
-  <img src="https://${APEX}/icons/${esc(app.icon || "albushra-news.webp")}" width="60" height="60" alt="" onerror="this.src='${logo}'">
+  <img src="https://${APEX}/icons/${esc(app.icon || "albushra-news.webp")}" width="60" height="60" alt="" data-fallback="1">
   <div><h4>${bi(app.name)}</h4><p>${bi({ ar: `آخر تحديث: ${updated}`, en: `Last updated: ${updated}` })}</p></div>
 </section>
 <section class="sec prose">
@@ -262,7 +276,7 @@ ${
   <h3>${bi({ ar: app ? "مبادئ عامة في كل تطبيقات البشرى" : "مبادئ الخصوصية في منظومة البشرى", en: app ? "Principles across all Albushra apps" : "Privacy across the Albushra ecosystem" })}</h3>
   <p>${bi({ ar: "الخصوصية افتراضيًا: لا حسابات إلا عند الحاجة، ولا بيانات تُجمع دون سبب، وأغلب تطبيقاتنا تحفظ بياناتها على جهازك فقط.", en: "Private by default: accounts only when needed, no data collected without a reason, and most of our apps keep their data on your device only." })}</p>
   <p>${bi({ ar: `تُقدَّم المواقع عبر Cloudflare تحت نطاق ${APEX}، وتُستضاف على GitHub Pages أو Vercel أو Cloudflare. هذه الخدمات تسجّل بيانات تقنية مؤقتة (مثل عنوان IP ونوع المتصفح) لأغراض الأمان والتشغيل فقط.`, en: `Sites are served through Cloudflare under ${APEX} and hosted on GitHub Pages, Vercel or Cloudflare. These services keep short-lived technical logs (such as IP address and browser type) for security and operation only.` })}</p>
-  <p>${bi({ ar: "تفضيلات اللغة والمظهر تُحفظ في متصفحك فقط. قد تُحمَّل الخطوط من خدمة Google Fonts، وهي لا تتلقى بياناتك الشخصية.", en: "Language and theme preferences stay in your browser. Fonts may load from Google Fonts, which receives none of your personal data." })}</p>
+  <p>${bi({ ar: "تفضيلات اللغة والمظهر تُحفظ في متصفحك فقط. الخطوط مستضافة على albushra.app نفسه، فلا تُحمَّل من أي خدمة خارجية.", en: "Language and theme preferences stay in your browser. Fonts are hosted on albushra.app itself, not loaded from any outside service." })}</p>
   ${mode === "hub" && company.adsense?.client ? `<h4>${bi({ ar: "الإعلانات على موقع albushra.app", en: "Advertising on the albushra.app website" })}</h4>
   <p>${bi({ ar: "يعرض موقع albushra.app (المتجر وصفحاته) إعلانات من Google AdSense. تستخدم Google ومورّدوها ملفات تعريف الارتباط (الكوكيز) لعرض الإعلانات بناءً على زياراتك السابقة لهذا الموقع أو لمواقع أخرى، ويتيح ملف تعريف الارتباط الإعلاني من Google لها ولشركائها عرض إعلانات بناءً على ذلك.", en: "The albushra.app website (the store and its pages) shows ads from Google AdSense. Google and its vendors use cookies to serve ads based on your previous visits to this or other websites, and Google's advertising cookies let it and its partners serve ads based on those visits." })}</p>
   <p>${bi({ ar: "يمكنك إيقاف الإعلانات المخصّصة من إعدادات إعلانات Google، أو إيقاف ملفات تعريف الارتباط لدى مورّدين آخرين عبر aboutads.info.", en: "You can turn off personalised ads in Google's Ads Settings, or opt out of other vendors' cookies at aboutads.info." })} <a href="https://adssettings.google.com/" rel="noopener" dir="ltr">adssettings.google.com</a> · <a href="https://www.aboutads.info/" rel="noopener" dir="ltr">aboutads.info</a> · <a href="https://policies.google.com/technologies/ads" rel="noopener">${bi({ ar: "كيف تستخدم Google الإعلانات", en: "How Google uses advertising" })}</a></p>

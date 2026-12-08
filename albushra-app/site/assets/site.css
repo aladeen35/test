@@ -1,3 +1,13 @@
+/* Self-hosted fonts (SIL Open Font License 1.1): Alexandria, IBM Plex Sans Arabic. See site/fonts/OFL.txt */
+@font-face{font-family:'Alexandria';font-style:normal;font-weight:500 800;font-display:swap;src:url(../fonts/alexandria-500-800-arabic.woff2) format('woff2');unicode-range:U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC7, U+10EC9-10EEE, U+10EF0-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F, U+1EE21-1EE22, U+1EE24, U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37, U+1EE39, U+1EE3B, U+1EE42, U+1EE47, U+1EE49, U+1EE4B, U+1EE4D-1EE4F, U+1EE51-1EE52, U+1EE54, U+1EE57, U+1EE59, U+1EE5B, U+1EE5D, U+1EE5F, U+1EE61-1EE62, U+1EE64, U+1EE67-1EE6A, U+1EE6C-1EE72, U+1EE74-1EE77, U+1EE79-1EE7C, U+1EE7E, U+1EE80-1EE89, U+1EE8B-1EE9B, U+1EEA1-1EEA3, U+1EEA5-1EEA9, U+1EEAB-1EEBB, U+1EEF0-1EEF1}
+@font-face{font-family:'Alexandria';font-style:normal;font-weight:500 800;font-display:swap;src:url(../fonts/alexandria-500-800-latin.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'IBM Plex Sans Arabic';font-style:normal;font-weight:400;font-display:swap;src:url(../fonts/ibm-plex-sans-arabic-400-arabic.woff2) format('woff2');unicode-range:U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC7, U+10EC9-10EEE, U+10EF0-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F, U+1EE21-1EE22, U+1EE24, U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37, U+1EE39, U+1EE3B, U+1EE42, U+1EE47, U+1EE49, U+1EE4B, U+1EE4D-1EE4F, U+1EE51-1EE52, U+1EE54, U+1EE57, U+1EE59, U+1EE5B, U+1EE5D, U+1EE5F, U+1EE61-1EE62, U+1EE64, U+1EE67-1EE6A, U+1EE6C-1EE72, U+1EE74-1EE77, U+1EE79-1EE7C, U+1EE7E, U+1EE80-1EE89, U+1EE8B-1EE9B, U+1EEA1-1EEA3, U+1EEA5-1EEA9, U+1EEAB-1EEBB, U+1EEF0-1EEF1}
+@font-face{font-family:'IBM Plex Sans Arabic';font-style:normal;font-weight:400;font-display:swap;src:url(../fonts/ibm-plex-sans-arabic-400-latin.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'IBM Plex Sans Arabic';font-style:normal;font-weight:500;font-display:swap;src:url(../fonts/ibm-plex-sans-arabic-500-arabic.woff2) format('woff2');unicode-range:U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC7, U+10EC9-10EEE, U+10EF0-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F, U+1EE21-1EE22, U+1EE24, U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37, U+1EE39, U+1EE3B, U+1EE42, U+1EE47, U+1EE49, U+1EE4B, U+1EE4D-1EE4F, U+1EE51-1EE52, U+1EE54, U+1EE57, U+1EE59, U+1EE5B, U+1EE5D, U+1EE5F, U+1EE61-1EE62, U+1EE64, U+1EE67-1EE6A, U+1EE6C-1EE72, U+1EE74-1EE77, U+1EE79-1EE7C, U+1EE7E, U+1EE80-1EE89, U+1EE8B-1EE9B, U+1EEA1-1EEA3, U+1EEA5-1EEA9, U+1EEAB-1EEBB, U+1EEF0-1EEF1}
+@font-face{font-family:'IBM Plex Sans Arabic';font-style:normal;font-weight:500;font-display:swap;src:url(../fonts/ibm-plex-sans-arabic-500-latin.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'IBM Plex Sans Arabic';font-style:normal;font-weight:600;font-display:swap;src:url(../fonts/ibm-plex-sans-arabic-600-arabic.woff2) format('woff2');unicode-range:U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC7, U+10EC9-10EEE, U+10EF0-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F, U+1EE21-1EE22, U+1EE24, U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37, U+1EE39, U+1EE3B, U+1EE42, U+1EE47, U+1EE49, U+1EE4B, U+1EE4D-1EE4F, U+1EE51-1EE52, U+1EE54, U+1EE57, U+1EE59, U+1EE5B, U+1EE5D, U+1EE5F, U+1EE61-1EE62, U+1EE64, U+1EE67-1EE6A, U+1EE6C-1EE72, U+1EE74-1EE77, U+1EE79-1EE7C, U+1EE7E, U+1EE80-1EE89, U+1EE8B-1EE9B, U+1EEA1-1EEA3, U+1EEA5-1EEA9, U+1EEAB-1EEBB, U+1EEF0-1EEF1}
+@font-face{font-family:'IBM Plex Sans Arabic';font-style:normal;font-weight:600;font-display:swap;src:url(../fonts/ibm-plex-sans-arabic-600-latin.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+
 /* Albushra Technology — app store design system.
    Identity from the company logo and the earlier bushra-tech site:
    deep navy, electric blue, cyan, and a gold accent dot.
@@ -394,3 +404,127 @@ section[id], .group { scroll-margin-top: 90px; }
   @view-transition { navigation: none; }
 }
 :root[dir="rtl"] .hero-en, :root[dir="rtl"] .slogan { text-align: right; }
+
+/* =====================================================================
+   Glass & depth layer (2026-12)
+   Frosted glass surfaces with a light top edge, layered soft shadows and
+   a richer backdrop so the glass reads. backdrop-filter (the expensive
+   part) is used on the few fixed overlays everywhere, and on cards only
+   where the device can afford it (large screens with a mouse).
+   ===================================================================== */
+:root {
+  --muted: #a9bbdd;
+  --glass: linear-gradient(155deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.025) 55%, rgba(255, 255, 255, 0.04));
+  --glass-strong: linear-gradient(155deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.04));
+  --glass-edge: rgba(255, 255, 255, 0.14);
+  --glass-edge-strong: rgba(150, 200, 255, 0.34);
+  --glass-hi: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -1px 0 rgba(0, 0, 0, 0.18);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 24px -14px rgba(0, 0, 0, 0.7);
+  --shadow-2: 0 2px 4px rgba(0, 0, 0, 0.25), 0 22px 44px -20px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.02);
+  --shadow-glow: 0 18px 50px -22px rgba(34, 199, 242, 0.55);
+  --blur: blur(18px) saturate(150%);
+}
+:root[data-theme="light"] {
+  --muted: #45547a;
+  --glass: linear-gradient(155deg, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.7));
+  --glass-strong: linear-gradient(155deg, rgba(255, 255, 255, 0.97), rgba(255, 255, 255, 0.82));
+  --glass-edge: rgba(255, 255, 255, 0.95);
+  --glass-edge-strong: rgba(30, 107, 255, 0.35);
+  --glass-hi: inset 0 1px 0 rgba(255, 255, 255, 1), inset 0 -1px 0 rgba(20, 50, 120, 0.06);
+  --shadow-1: 0 1px 2px rgba(20, 50, 120, 0.08), 0 10px 24px -14px rgba(20, 50, 120, 0.28);
+  --shadow-2: 0 2px 4px rgba(20, 50, 120, 0.08), 0 24px 44px -22px rgba(20, 50, 120, 0.35);
+  --shadow-glow: 0 18px 44px -22px rgba(30, 107, 255, 0.45);
+}
+
+/* richer backdrop so the frosted surfaces have colour to blur */
+.bg-deco::before {
+  content: "";
+  position: absolute;
+  inset: -10%;
+  background:
+    radial-gradient(38% 30% at 82% 12%, rgba(47, 134, 255, 0.34), transparent 70%),
+    radial-gradient(30% 26% at 10% 42%, rgba(34, 199, 242, 0.18), transparent 70%),
+    radial-gradient(34% 28% at 70% 78%, rgba(122, 92, 255, 0.16), transparent 70%),
+    radial-gradient(22% 18% at 22% 92%, rgba(245, 184, 46, 0.1), transparent 70%);
+}
+:root[data-theme="light"] .bg-deco::before {
+  background:
+    radial-gradient(38% 30% at 82% 10%, rgba(47, 134, 255, 0.18), transparent 70%),
+    radial-gradient(30% 26% at 8% 44%, rgba(34, 199, 242, 0.14), transparent 70%),
+    radial-gradient(34% 28% at 72% 80%, rgba(122, 92, 255, 0.1), transparent 70%);
+}
+
+/* fixed overlays: real frosted glass on every device */
+.topbar, .tabbar {
+  background: color-mix(in srgb, var(--bg) 62%, transparent);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+  border-color: var(--glass-edge);
+}
+.topbar { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05), 0 10px 30px -20px rgba(0, 0, 0, 0.8); }
+.tabbar { box-shadow: 0 -10px 30px -20px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.08); }
+.stat { -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--glass-hi), var(--shadow-1); }
+
+/* glass surfaces */
+.tile, .bcard, .cat, .services, .testers, .tester-app, .contact-item, .values li,
+.facts, .facts-strip, .features li, .search, .top-search, .btn-ghost, .get, .pill:not(.is-on), .count,
+.kpis .stat, .dash-row {
+  background: var(--glass);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-hi), var(--shadow-1);
+}
+.bcard { border-color: rgba(245, 184, 46, 0.34); box-shadow: var(--glass-hi), var(--shadow-2); }
+.facts, .testers, .facts-strip { background: var(--glass-strong); box-shadow: var(--glass-hi), var(--shadow-2); }
+.tile:hover, .cat:hover, .tester-app:hover, .contact-item:hover {
+  border-color: var(--glass-edge-strong);
+  box-shadow: var(--glass-hi), var(--shadow-2), var(--shadow-glow);
+}
+.bcard:hover { box-shadow: var(--glass-hi), var(--shadow-2), 0 18px 50px -24px rgba(245, 184, 46, 0.5); }
+.top-search:focus-within, .search:focus-within {
+  border-color: var(--glass-edge-strong);
+  box-shadow: var(--glass-hi), 0 0 0 4px rgba(34, 199, 242, 0.14), var(--shadow-1);
+}
+@media (min-width: 900px) and (hover: hover) {
+  .tile, .bcard, .cat, .services, .testers, .contact-item, .values li, .facts, .facts-strip, .dash-row {
+    -webkit-backdrop-filter: blur(12px) saturate(140%);
+    backdrop-filter: blur(12px) saturate(140%);
+  }
+}
+
+/* hero: glass frame and a soft glow under the visual */
+.hero-visual { box-shadow: var(--shadow-2), 0 40px 90px -40px rgba(47, 107, 255, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
+.hero-mark { filter: drop-shadow(0 10px 24px rgba(34, 199, 242, 0.45)) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.4)); }
+
+/* featured slides: glass edge + depth */
+.slide { box-shadow: var(--shadow-2), inset 0 1px 0 rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.12); }
+.slide .btn-alt { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.phone { box-shadow: 0 -10px 60px -10px color-mix(in srgb, var(--accent) 70%, transparent), 0 30px 50px -30px rgba(0, 0, 0, 0.9); }
+
+/* buttons: depth + light edge */
+.btn { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 1px 2px rgba(0, 0, 0, 0.3), 0 14px 30px -14px rgba(30, 107, 255, 0.9); }
+.btn-alt { background: var(--glass); border: 1px solid var(--glass-edge); box-shadow: var(--glass-hi), var(--shadow-1); }
+.get { color: var(--cyan); }
+.get:hover { background: var(--blue); color: #fff; border-color: transparent; }
+
+/* app icons: lifted tiles */
+.app-icon { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 22px -12px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.08); }
+
+/* clarity: readable labels that never wrap or cut mid-word */
+.chip, .badge { white-space: nowrap; }
+.tile h3 { font-size: 16px; color: var(--text); }
+.tile p { font-size: 13px; }
+.bcard p, .lead, .prose { line-height: 1.85; }
+.sec-head p { font-size: 15.5px; }
+.footer { background: color-mix(in srgb, var(--bg-2) 70%, transparent); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); border-top-color: var(--glass-edge); }
+
+/* devices without backdrop-filter: keep the surfaces solid enough to read */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .topbar, .tabbar { background: color-mix(in srgb, var(--bg) 94%, transparent); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .topbar, .tabbar, .stat, .footer { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--bg-2); }
+}
+.tile p { display: flex; align-items: center; gap: 8px; }
+.tile-cat { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plats { display: inline-flex; gap: 4px; flex: none; color: var(--cyan); opacity: 0.85; }
+.plat { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: var(--surface-2); }

@@ -1,6 +1,6 @@
 {
   "apex": "albushra.app",
-  "generated": "2026-11-30T23:38:07.893Z",
+  "generated": "2026-12-08T05:29:21.123Z",
   "appIds": [
     "bushra",
     "khulood",
@@ -258,5 +258,6 @@
       "target": "https://albushra-app.pages.dev/play/rug-empire/",
       "homeButton": "middle-left"
     }
-  }
+  },
+  "csp": "script-src 'sha256-3BcxQxDjdLre7urjkGyQIENljzR43Rkmbvu+MzIDLlg=' 'sha256-Ug0IqZgZ/B9s5qBMui+QGjqL0P1SAtNOJDjIkjoD9d4=' 'sha256-ePBugRwN6rCHl/3Im+DLIXUXZni4NE4gyGaDS+Wuyig=' 'sha256-fBxq6OTWGhYYsMh+1/44jZ2NBmHLOvearGZE+0xfO2A=' 'sha256-nUEdZcG/E3xaacP5Zc2BS+cUop2q6cBxh6w/kKuKKIk=' 'sha256-v43O8UX4hSW595Oy6GJdTlaibg/soQb7wlOa9Hwj/vM=' 'strict-dynamic' 'unsafe-inline' https:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'; upgrade-insecure-requests"
 }

@@ -20,8 +20,20 @@ import { ameerHost, ameerIngest, AMEER_SUB } from "./ameer.js";
 
 const APEX = ROUTES.apex; // "albushra.app"
 
+// Headers every response from the router carries (apps keep their own too).
+const HSTS = "max-age=31536000; includeSubDomains";
+// How long to wait for an app's origin before serving the last good copy.
+const UPSTREAM_TIMEOUT_MS = 20000;
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
+    const res = await handle(request, env, ctx);
+    return withBaseHeaders(res);
+  },
+};
+
+async function handle(request, env, ctx) {
+  {
     const url = new URL(request.url);
     // Local tests only (wrangler dev --var DEV_HOST_OVERRIDE:1): pick the host from a header.
     const testHost = env && env.DEV_HOST_OVERRIDE ? request.headers.get("x-test-host") : null;
@@ -71,7 +83,8 @@ export default {
       const hub = new URL(ROUTES.hosts["@"].target);
       const r = await fetch(new URL(`/kit/${encodeURIComponent(route.id || sub)}/${page}.html`, hub.origin).toString());
       if (!r.ok) return Response.redirect(`https://${APEX}/${page}/`, 302);
-      const h = new Headers({ "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300", "x-albushra-app": route.id || sub });
+      const h = new Headers({ "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300", "x-albushra-app": route.id || sub, "x-content-type-options": "nosniff", "referrer-policy": "strict-origin-when-cross-origin", "x-frame-options": "SAMEORIGIN" });
+      if (ROUTES.csp) h.set("content-security-policy", ROUTES.csp);
       return new Response(r.body, { status: 200, headers: h });
     }
 
@@ -102,14 +115,38 @@ export default {
     headers.set("Host", upstream.host);
     headers.set("X-Forwarded-Host", host);
     headers.delete("cf-connecting-ip");
+    // Never forward Cloudflare Access credentials to an app's origin.
+    for (const k of ["cf-access-jwt-assertion", "cf-access-authenticated-user-email", "cf-access-client-id", "cf-access-client-secret"]) headers.delete(k);
+    const ck = headers.get("cookie");
+    if (ck && /CF_Authorization=/.test(ck)) {
+      const rest = ck.split(/;\s*/).filter((c) => !/^CF_Authorization=/.test(c)).join("; ");
+      if (rest) headers.set("cookie", rest);
+      else headers.delete("cookie");
+    }
     const init = { method: request.method, headers, redirect: "manual" };
     if (!["GET", "HEAD"].includes(request.method)) init.body = request.body;
 
     let res;
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), UPSTREAM_TIMEOUT_MS);
     try {
-      res = await fetch(upstream.toString(), init);
+      res = await fetch(upstream.toString(), { ...init, signal: ac.signal });
     } catch (err) {
-      return new Response(`Upstream unavailable: ${route.target}`, { status: 502 });
+      res = null;
+    } finally {
+      clearTimeout(timer);
+    }
+    // Origin down, timed out or failing: serve the last good copy if we have one.
+    if (!res || res.status >= 500) {
+      if (request.method === "GET") {
+        const stale = await lastGood(url);
+        if (stale) return stale;
+      }
+      if (!res) return unavailable(host);
+    } else if (cacheable(request, res)) {
+      const [a, b] = res.body ? res.body.tee() : [null, null];
+      await rememberGood(ctx, url, new Response(b, res));
+      res = new Response(a, res);
     }
 
     const out = new Response(res.body, res);
@@ -169,8 +206,60 @@ export default {
       out.headers.set("cache-control", "no-cache");
     }
     return rw.transform(out);
-  },
-};
+  }
+}
+
+function withBaseHeaders(res) {
+  // Responses from fetch() can be immutable; copy when we need to add headers.
+  if (res.headers.has("strict-transport-security") && res.headers.has("x-content-type-options")) return res;
+  const r = new Response(res.body, res);
+  if (!r.headers.has("strict-transport-security")) r.headers.set("strict-transport-security", HSTS);
+  if (!r.headers.has("x-content-type-options") && /text\/html|json/.test(r.headers.get("content-type") || "")) r.headers.set("x-content-type-options", "nosniff");
+  return r;
+}
+
+// Last good copy of a public page or file, for when an app's origin is down.
+// Only for anonymous GETs whose response is public: no cookies or
+// Authorization on the request, no Set-Cookie and no private/no-store on the
+// response, so a personal page is never stored or shown to someone else.
+function cacheable(request, res) {
+  if (request.method !== "GET" || res.status !== 200) return false;
+  if (request.headers.has("cookie") || request.headers.has("authorization")) return false;
+  if (res.headers.has("set-cookie")) return false;
+  return !/private|no-store/i.test(res.headers.get("cache-control") || "");
+}
+function staleKey(url) {
+  return new Request(`https://stale.albushra.internal/${url.hostname}${url.pathname}${url.search}`);
+}
+async function rememberGood(ctx, url, res) {
+  const copy = new Response(res.body, res);
+  copy.headers.set("cache-control", "public, max-age=604800");
+  copy.headers.delete("set-cookie");
+  const p = caches.default.put(staleKey(url), copy).catch(() => {});
+  if (ctx && ctx.waitUntil) ctx.waitUntil(p);
+}
+async function lastGood(url) {
+  try {
+    const hit = await caches.default.match(staleKey(url));
+    if (!hit) return null;
+    const r = new Response(hit.body, hit);
+    r.headers.set("cache-control", "no-store");
+    r.headers.set("x-albushra-stale", "1");
+    return r;
+  } catch (e) {
+    return null;
+  }
+}
+
+function unavailable(host) {
+  const html = `<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>التطبيق غير متاح مؤقتًا — البشرى للتكنولوجيا</title>
+<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#070d24;color:#e8eeff;font-family:system-ui,sans-serif;text-align:center;padding:16px">
+<div><h1 style="font-size:22px">التطبيق غير متاح مؤقتًا</h1><p style="opacity:.8">لم يستجب الخادم الذي يستضيف هذا التطبيق. حاول مرة أخرى بعد قليل.</p>
+<p style="opacity:.6;direction:ltr">${escapeHtml(host)}</p>
+<p><a style="color:#5cc8ff" href="">إعادة المحاولة</a> · <a style="color:#5cc8ff" href="https://${APEX}/">متجر البشرى ← ${APEX}</a></p></div></body></html>`;
+  return new Response(html, { status: 503, headers: { "content-type": "text/html; charset=utf-8", "retry-after": "60", "cache-control": "no-store" } });
+}
 
 // ---------- "back to albushra.app" button on every app ----------
 // A small fixed link added to every proxied app page. Opt out per route with
@@ -258,12 +347,20 @@ async function accessIdentity(request, env, audOverride) {
     const payload = JSON.parse(b64urlText(parts[1]));
     const now = Math.floor(Date.now() / 1000);
     const auds = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
+    if (header.alg !== "RS256") return null;
     if (!auds.includes(aud) || payload.iss !== `https://${team}` || !(payload.exp > now)) return null;
-    if (!certCache || certCache.at < Date.now() - 3600e3) {
+    if (payload.nbf && payload.nbf > now + 60) return null;
+    const loadKeys = async () => {
       const r = await fetch(`https://${team}/cdn-cgi/access/certs`);
       certCache = { at: Date.now(), keys: (await r.json()).keys || [] };
+    };
+    if (!certCache || certCache.at < Date.now() - 3600e3) await loadKeys();
+    let jwk = certCache.keys.find((k) => k.kid === header.kid);
+    // Keys rotate: refresh once (at most every 5 minutes) before giving up.
+    if (!jwk && certCache.at < Date.now() - 300e3) {
+      await loadKeys();
+      jwk = certCache.keys.find((k) => k.kid === header.kid);
     }
-    const jwk = certCache.keys.find((k) => k.kid === header.kid);
     if (!jwk) return null;
     const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
     const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64urlBytes(parts[2]), new TextEncoder().encode(parts[0] + "." + parts[1]));

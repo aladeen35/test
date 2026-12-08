@@ -6,9 +6,18 @@
 
 export function createRenderer({ company, categories, apps, APEX, kidsIds = new Set() }) {
   // Google AdSense (albushra.app only). Off on child-directed app pages.
-  const ADS = company.adsense?.client
-    ? `<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${company.adsense.client}" crossorigin="anonymous"></script>`
-    : "";
+  const ADS_SRC = company.adsense?.client ? `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${company.adsense.client}` : "";
+  // One inline bootstrap per page (its hash goes into the Content-Security-Policy,
+  // which only trusts hashed scripts and what they load: 'strict-dynamic').
+  // It applies the saved language/theme before first paint, loads site.js once
+  // the DOM is ready, and loads AdSense only after the page has finished
+  // loading and the browser is idle, so ads never slow the first paint.
+  const BOOT = (base, ads) =>
+    `<script>(function(){var d=document.documentElement;d.classList.add('js');try{var q=new URLSearchParams(location.search).get('lang');var l=q||localStorage.getItem('ab-lang');if(l==='en'){d.setAttribute('data-lang','en');d.lang='en';d.dir='ltr';}var th=localStorage.getItem('ab-theme');if(th)d.setAttribute('data-theme',th);}catch(e){}` +
+    `function add(src,cross){var s=document.createElement('script');s.src=src;s.async=true;if(cross)s.crossOrigin='anonymous';document.head.appendChild(s);}` +
+    `document.addEventListener('DOMContentLoaded',function(){add('${base}assets/site.js');});` +
+    (ads && ADS_SRC ? `addEventListener('load',function(){(window.requestIdleCallback||function(f){setTimeout(f,1500)})(function(){add('${ADS_SRC}',1);},{timeout:4000});});` : "") +
+    `})();</script>`;
 
   const esc = (s = "") => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const t2 = (o) => (o && typeof o === "object" ? o : { ar: o || "", en: o || "" });
@@ -106,12 +115,11 @@ export function createRenderer({ company, categories, apps, APEX, kidsIds = new 
 <link rel="icon" href="${base}brand/mark-192.png" type="image/png">
 <link rel="apple-touch-icon" href="${base}brand/mark-192.png">
 <link rel="manifest" href="${base}manifest.webmanifest">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="preload" href="${base}fonts/alexandria-500-800-arabic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="${base}fonts/ibm-plex-sans-arabic-400-arabic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${base}assets/site.css">
-${ads ? ADS : ""}
-<script>(function(){var d=document.documentElement;d.classList.add('js');try{var q=new URLSearchParams(location.search).get('lang');var l=q||localStorage.getItem('ab-lang');if(l==='en'){d.setAttribute('data-lang','en');d.lang='en';d.dir='ltr';}var th=localStorage.getItem('ab-theme');if(th)d.setAttribute('data-theme',th);}catch(e){}})();</script>
+${ads && ADS_SRC ? `<link rel="preconnect" href="https://pagead2.googlesyndication.com" crossorigin>` : ""}
+${BOOT(base, ads)}
 ${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld)}</script>` : ""}
 </head>
 <body>
@@ -123,7 +131,6 @@ ${body}
 </main>
 ${footer(base)}
 ${tabbar(base)}
-<script src="${base}assets/site.js" defer></script>
 </body>
 </html>`;
   }
@@ -131,8 +138,8 @@ ${tabbar(base)}
   function header(base) {
     return `<header class="topbar">
   <div class="wrap topbar-in">
-    <a class="brand" href="${base}" aria-label="${esc(company.name.ar)} — ${esc(company.name.en)}">
-      <img src="${base}brand/mark-192.png" width="40" height="40" alt="">
+    <a class="brand" href="${base}">
+      <img src="${base}brand/mark-96.webp" width="40" height="40" alt="">
       <span class="brand-txt">${bi(company.name)}<small>ALBUSHRA TECHNOLOGY</small></span>
     </a>
     <form class="top-search" role="search" action="${base}" data-top-search>
@@ -147,7 +154,7 @@ ${tabbar(base)}
       <a href="${base}#about">${bi({ ar: "من نحن", en: "About" })}</a>
     </nav>
     <div class="tools">
-      <button class="btn-ghost" type="button" data-toggle-lang aria-label="Language / اللغة">${bi({ ar: "EN", en: "ع" })}</button>
+      <button class="btn-ghost" type="button" data-toggle-lang title="Language / اللغة">${bi({ ar: "EN", en: "ع" })}</button>
       <button class="btn-ghost" type="button" data-toggle-theme aria-label="Theme / المظهر">${svg("moon", 18)}</button>
     </div>
   </div>
@@ -171,7 +178,7 @@ ${tabbar(base)}
     return `<footer class="footer">
   <div class="wrap footer-in">
     <div class="f-brand">
-      <img src="${base}brand/mark-192.png" width="56" height="56" alt="" loading="lazy">
+      <img src="${base}brand/mark-300.webp" width="56" height="56" alt="" loading="lazy">
       <b>${bi(company.name)}</b>
       <p class="muted">${bi(company.tagline)}</p>
       <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
@@ -204,7 +211,7 @@ ${tabbar(base)}
   <img class="app-icon" src="${icon(a, base)}" width="64" height="64" alt="" loading="lazy">
   <div class="tile-txt">
     <h3>${bi(a.name)}</h3>
-    <p>${bi(cat(a.category).name)}${(a.platforms || []).includes("Android") ? ` · ${bi({ ar: "أندرويد", en: "Android" })}` : ""}${(a.platforms || []).includes("Web") ? ` · ${bi({ ar: "ويب", en: "Web" })}` : ""}</p>
+    <p><span class="tile-cat">${bi(cat(a.category).name)}</span><span class="plats">${(a.platforms || []).includes("Android") ? `<span class="plat" title="Android">${svg("phone", 14)}<span class="sr">${bi({ ar: "أندرويد", en: "Android" })}</span></span>` : ""}${(a.platforms || []).includes("Web") ? `<span class="plat" title="Web">${svg("globe", 14)}<span class="sr">${bi({ ar: "ويب", en: "Web" })}</span></span>` : ""}</span></p>
   </div>
   ${getBtn(a, base)}
 </article>`;
@@ -290,7 +297,7 @@ ${tabbar(base)}
 <section class="hero wrap">
   <div class="hero-id" data-reveal>
     <div class="hero-brand">
-      <img class="hero-mark" src="${base}brand/mark-512.png" width="150" height="150" alt="" fetchpriority="high">
+      <img class="hero-mark" src="${base}brand/mark-300.webp" width="150" height="150" alt="" fetchpriority="high">
       <div>
         <h1>${bi(company.name)}</h1>
         <p class="hero-en">Al-<b>Bushra</b> Technology</p>
@@ -306,7 +313,7 @@ ${tabbar(base)}
     <div class="services">${services.map(([i, l]) => `<div class="svc">${svg(i, 26)}<span>${l}</span></div>`).join("")}</div>
   </div>
   <div class="hero-visual" data-reveal>
-    <img src="${base}brand/hero.webp" width="1000" height="973" alt="" fetchpriority="high">
+    <img src="${base}brand/hero-760.webp" srcset="${base}brand/hero-480.webp 480w, ${base}brand/hero-760.webp 760w, ${base}brand/hero.webp 1000w" sizes="(max-width: 900px) calc(100vw - 32px), 560px" width="1000" height="973" alt="" decoding="async">
     <div class="stats">${stats.map((s) => `<div class="stat"><b data-count="${s.n}">${s.n}</b>${bi(s.l)}</div>`).join("")}</div>
   </div>
 </section>
