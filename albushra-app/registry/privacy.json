@@ -613,6 +613,25 @@
           "Original news source sites (when you open a link)"
         ]
       }
+    },
+    "nile": {
+      "kids": true,
+      "data": {
+        "ar": [
+          "لا حساب ولا إعلانات. تقدّمك ونتائجك ولغتك وإعداد الصوت تُحفظ على جهازك فقط."
+        ],
+        "en": [
+          "No account and no ads. Your progress, results, language and sound setting stay on your device only."
+        ]
+      },
+      "where": {
+        "ar": "جهازك فقط. اللعبة لا تتصل بأي خدمة خارجية.",
+        "en": "Your device only. The game connects to no outside service."
+      },
+      "third": {
+        "ar": [],
+        "en": []
+      }
     }
   }
 }

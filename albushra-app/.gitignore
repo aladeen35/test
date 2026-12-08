@@ -3,3 +3,4 @@ dist/
 .wrangler/
 worker/ameer-assets.js
 ameer/hq.js
+.bundles/

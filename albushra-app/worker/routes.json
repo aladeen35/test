@@ -1,6 +1,6 @@
 {
   "apex": "albushra.app",
-  "generated": "2026-12-08T05:29:21.123Z",
+  "generated": "2026-12-08T12:01:27.198Z",
   "appIds": [
     "bushra",
     "khulood",
@@ -30,6 +30,7 @@
     "tools",
     "hamli",
     "natija",
+    "nile",
     "rug-empire"
   ],
   "hosts": {
@@ -252,6 +253,12 @@
         "/Games/"
       ]
     },
+    "nile": {
+      "id": "nile",
+      "mode": "proxy",
+      "target": "https://albushra-app.pages.dev/play/nile/",
+      "homeButton": "middle-left"
+    },
     "rug": {
       "id": "rug-empire",
       "mode": "proxy",
@@ -259,5 +266,5 @@
       "homeButton": "middle-left"
     }
   },
-  "csp": "script-src 'sha256-3BcxQxDjdLre7urjkGyQIENljzR43Rkmbvu+MzIDLlg=' 'sha256-Ug0IqZgZ/B9s5qBMui+QGjqL0P1SAtNOJDjIkjoD9d4=' 'sha256-ePBugRwN6rCHl/3Im+DLIXUXZni4NE4gyGaDS+Wuyig=' 'sha256-fBxq6OTWGhYYsMh+1/44jZ2NBmHLOvearGZE+0xfO2A=' 'sha256-nUEdZcG/E3xaacP5Zc2BS+cUop2q6cBxh6w/kKuKKIk=' 'sha256-v43O8UX4hSW595Oy6GJdTlaibg/soQb7wlOa9Hwj/vM=' 'strict-dynamic' 'unsafe-inline' https:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'; upgrade-insecure-requests"
+  "csp": "script-src 'sha256-5irBTJxZSNZmMpiquVYVhhgCe6mznzQrUq8YwfwF0EI=' 'sha256-PZqyNvhBdz7guy77WOUIRuixhvVPYmEr/nUn64zc2nw=' 'sha256-TQvaGJzpE6eiosGpb9vmQiD/rsVUXJfNuP8Biz0P15U=' 'sha256-YDKjTr+NKFXL/+6Lx2wwJmZsQY3EQSyjV4xT01PA7mw=' 'sha256-ePBugRwN6rCHl/3Im+DLIXUXZni4NE4gyGaDS+Wuyig=' 'sha256-fBxq6OTWGhYYsMh+1/44jZ2NBmHLOvearGZE+0xfO2A=' 'sha256-nUEdZcG/E3xaacP5Zc2BS+cUop2q6cBxh6w/kKuKKIk=' 'strict-dynamic' 'unsafe-inline' https:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'; upgrade-insecure-requests"
 }

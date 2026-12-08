@@ -12,10 +12,14 @@ export function createRenderer({ company, categories, apps, APEX, kidsIds = new 
   // It applies the saved language/theme before first paint, loads site.js once
   // the DOM is ready, and loads AdSense only after the page has finished
   // loading and the browser is idle, so ads never slow the first paint.
+  // Cloudflare Web Analytics, loaded by the bootstrap so the CSP trusts it.
+  const BEACON = /^[a-f0-9]{32}$/.test(company.analytics?.cloudflareBeacon || "") ? company.analytics.cloudflareBeacon : "";
   const BOOT = (base, ads) =>
     `<script>(function(){var d=document.documentElement;d.classList.add('js');try{var q=new URLSearchParams(location.search).get('lang');var l=q||localStorage.getItem('ab-lang');if(l==='en'){d.setAttribute('data-lang','en');d.lang='en';d.dir='ltr';}var th=localStorage.getItem('ab-theme');if(th)d.setAttribute('data-theme',th);}catch(e){}` +
     `function add(src,cross){var s=document.createElement('script');s.src=src;s.async=true;if(cross)s.crossOrigin='anonymous';document.head.appendChild(s);}` +
-    `document.addEventListener('DOMContentLoaded',function(){add('${base}assets/site.js');});` +
+    `document.addEventListener('DOMContentLoaded',function(){add('${base}assets/site.js');` +
+    (BEACON ? `var b=document.createElement('script');b.defer=true;b.src='https://static.cloudflareinsights.com/beacon.min.js';b.setAttribute('data-cf-beacon','{"token":"${BEACON}","spa":true}');document.head.appendChild(b);` : "") +
+    `});` +
     (ads && ADS_SRC ? `addEventListener('load',function(){(window.requestIdleCallback||function(f){setTimeout(f,1500)})(function(){add('${ADS_SRC}',1);},{timeout:4000});});` : "") +
     `})();</script>`;
 
@@ -246,7 +250,7 @@ ${tabbar(base)}
     <p>${bi(a.tagline)}</p>
     <div class="cta">${getBtn(a, base, "btn")}<a class="btn btn-alt" href="${page(a, base)}">${bi({ ar: "التفاصيل", en: "Details" })}</a></div>
   </div>
-  ${shot ? `<div class="phone" aria-hidden="true"><img src="${base}shots/${esc(shot)}" width="390" height="844" alt="" ${i ? 'loading="lazy"' : ""}></div>` : `<div class="slide-mark" aria-hidden="true"><img src="${icon(a, base)}" width="160" height="160" alt="" loading="lazy"></div>`}
+  ${shot ? `<div class="phone${a.landscape ? " land" : ""}" aria-hidden="true"><img src="${base}shots/${esc(shot)}" width="${a.landscape ? 844 : 390}" height="${a.landscape ? 390 : 844}" alt="" ${i ? 'loading="lazy"' : ""}></div>` : `<div class="slide-mark" aria-hidden="true"><img src="${icon(a, base)}" width="160" height="160" alt="" loading="lazy"></div>`}
 </article>`;
   }
 
@@ -435,7 +439,7 @@ ${testers.length ? shelf("testers", { ar: "كن من المختبرين", en: "B
   ${a.subdomain && isApp ? `<p class="muted small mono domain">${svg("globe", 14)} ${esc(a.subdomain)}.${esc(APEX)}</p>` : ""}
 </section>
 
-${a.screenshots?.length ? `<section class="wrap shots-wrap" aria-label="screenshots"><div class="shots" data-row>${a.screenshots.map((s) => `<div class="phone sm"><img src="${base}shots/${esc(s)}" width="390" height="844" alt="" loading="lazy"></div>`).join("")}</div></section>` : ""}
+${a.screenshots?.length ? `<section class="wrap shots-wrap" aria-label="screenshots"><div class="shots" data-row>${a.screenshots.map((s) => (a.landscape ? `<div class="phone sm land"><img src="${base}shots/${esc(s)}" width="844" height="390" alt="" loading="lazy"></div>` : `<div class="phone sm"><img src="${base}shots/${esc(s)}" width="390" height="844" alt="" loading="lazy"></div>`)).join("")}</div></section>` : ""}
 
 ${L.testing ? `<section class="wrap shelf" id="test">${testersBox([a], base)}</section>` : ""}
 

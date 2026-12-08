@@ -210,9 +210,15 @@ async function handle(request, env, ctx) {
 }
 
 function withBaseHeaders(res) {
-  // Responses from fetch() can be immutable; copy when we need to add headers.
-  if (res.headers.has("strict-transport-security") && res.headers.has("x-content-type-options")) return res;
+  // Pages with our strict CSP load Cloudflare Web Analytics themselves (hashed
+  // bootstrap); "no-transform" stops Cloudflare injecting a second, untrusted
+  // copy that the CSP would block (console error, lost analytics).
+  const strict = /'strict-dynamic'/.test(res.headers.get("content-security-policy") || "");
+  const cc = res.headers.get("cache-control") || "";
+  const needNoTransform = strict && !/no-transform/i.test(cc);
+  if (!needNoTransform && res.headers.has("strict-transport-security") && res.headers.has("x-content-type-options")) return res;
   const r = new Response(res.body, res);
+  if (needNoTransform) r.headers.set("cache-control", cc ? `${cc}, no-transform` : "no-transform");
   if (!r.headers.has("strict-transport-security")) r.headers.set("strict-transport-security", HSTS);
   if (!r.headers.has("x-content-type-options") && /text\/html|json/.test(r.headers.get("content-type") || "")) r.headers.set("x-content-type-options", "nosniff");
   return r;
