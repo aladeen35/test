@@ -18,9 +18,9 @@ export function createRenderer({ company, categories, apps, APEX, kidsIds = new 
     `<script>(function(){var d=document.documentElement;d.classList.add('js');try{var q=new URLSearchParams(location.search).get('lang');var l=q||localStorage.getItem('ab-lang');if(l==='en'){d.setAttribute('data-lang','en');d.lang='en';d.dir='ltr';}var th=localStorage.getItem('ab-theme');if(th)d.setAttribute('data-theme',th);}catch(e){}` +
     `function add(src,cross){var s=document.createElement('script');s.src=src;s.async=true;if(cross)s.crossOrigin='anonymous';document.head.appendChild(s);}` +
     `document.addEventListener('DOMContentLoaded',function(){add('${base}assets/site.js');` +
-    (BEACON ? `var b=document.createElement('script');b.defer=true;b.src='https://static.cloudflareinsights.com/beacon.min.js';b.setAttribute('data-cf-beacon','{"token":"${BEACON}","spa":true}');document.head.appendChild(b);` : "") +
+    (BEACON ? `var b=document.createElement('script');b.defer=true;b.src='https://static.cloudflareinsights.com/beacon.min.js';b.setAttribute('data-cf-beacon','{"token":"${BEACON}","r":1,"spa":true}');document.head.appendChild(b);` : "") +
     `});` +
-    (ads && ADS_SRC ? `addEventListener('load',function(){(window.requestIdleCallback||function(f){setTimeout(f,1500)})(function(){add('${ADS_SRC}',1);},{timeout:4000});});` : "") +
+    (ads && ADS_SRC ? `var ad=0;function ads(){if(ad)return;ad=1;add('${ADS_SRC}',1);}['scroll','pointerdown','keydown','touchstart'].forEach(function(e){addEventListener(e,ads,{once:true,passive:true});});addEventListener('load',function(){setTimeout(ads,10000);});` : "") +
     `})();</script>`;
 
   const esc = (s = "") => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
