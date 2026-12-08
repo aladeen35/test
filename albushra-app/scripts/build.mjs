@@ -168,7 +168,6 @@ for (const a of apps) {
 }
 await writeFile(join(OUT, "registry.json"), JSON.stringify(publicRegistry(), null, 2));
 await writeFile(join(OUT, "dash", "registry.json"), JSON.stringify(dashRegistry(), null, 2));
-await writeFile(join(ROOT, "worker", "routes.json"), JSON.stringify(routes(), null, 2) + "\n");
 // The private dashboard (ameer.albushra.app) is bundled into the Worker, never into dist/site.
 await bundleAmeer();
 
@@ -193,6 +192,55 @@ await bundleAmeer();
   await walk(OUT);
 }
 
+// ---------- Content-Security-Policy ----------
+// "Strict CSP": a script runs only if it is one of our inline scripts (by
+// SHA-256 hash, computed here from the final HTML) or was loaded by one of
+// them ('strict-dynamic'), which is how site.js, dash.js and AdSense load.
+// 'unsafe-inline' and https: are ignored by every browser that understands
+// hashes and only keep very old browsers working. Our own pages only: games
+// and apps under /play/ keep their own rules.
+const CSP_SCOPES = ["index.html", "apps", "about", "privacy", "kit", "dash"];
+let CSP;
+{
+  const hashes = new Set();
+  const scan = async (dir) => {
+    for (const e of await readdir(dir, { withFileTypes: true })) {
+      const full = join(dir, e.name);
+      if (e.isDirectory()) await scan(full);
+      else if (e.name.endsWith(".html")) {
+        const html = await readFile(full, "utf8");
+        for (const m of html.matchAll(/<script(\s[^>]*)?>([\s\S]*?)<\/script>/g)) {
+          const attrs = m[1] || "";
+          if (/\ssrc=/.test(attrs) || /type=["']application\/ld\+json["']/.test(attrs)) continue;
+          hashes.add(`'sha256-${createHash("sha256").update(m[2], "utf8").digest("base64")}'`);
+        }
+        if (/\son[a-z]+=["']/i.test(html.replace(/<script[\s\S]*?<\/script>/g, ""))) throw new Error(`inline event handler in ${full}: blocked by CSP, use a listener`);
+      }
+    }
+  };
+  for (const s of CSP_SCOPES) {
+    const full = join(OUT, s);
+    if (!existsSync(full)) continue;
+    if (s.endsWith(".html")) {
+      const html = await readFile(full, "utf8");
+      for (const m of html.matchAll(/<script(\s[^>]*)?>([\s\S]*?)<\/script>/g)) {
+        if (/\ssrc=/.test(m[1] || "") || /application\/ld\+json/.test(m[1] || "")) continue;
+        hashes.add(`'sha256-${createHash("sha256").update(m[2], "utf8").digest("base64")}'`);
+      }
+    } else await scan(full);
+  }
+  CSP = [
+    `script-src ${[...hashes].sort().join(" ")} 'strict-dynamic' 'unsafe-inline' https:`,
+    "object-src 'none'",
+    "base-uri 'self'",
+    "frame-ancestors 'self'",
+    "form-action 'self'",
+    "upgrade-insecure-requests",
+  ].join("; ");
+  console.log(`csp: ${hashes.size} inline script hashes`);
+}
+await writeFile(join(ROOT, "worker", "routes.json"), JSON.stringify({ ...routes(), csp: CSP }, null, 2) + "\n");
+
 const urls = [`https://${APEX}/`, `https://${APEX}/about/`, `https://${APEX}/privacy/`, ...apps.flatMap((a) => [`https://${APEX}/apps/${a.id}/`, `https://${APEX}/apps/${a.id}/privacy/`])];
 await writeFile(
   join(OUT, "sitemap.xml"),
@@ -207,10 +255,18 @@ await writeFile(join(OUT, "robots.txt"), `User-agent: *\nAllow: /\nDisallow: /da
 await writeFile(
   join(OUT, "_headers"),
   `/*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()
   X-Frame-Options: SAMEORIGIN
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+${["/", "/index.html", "/apps/*", "/about/*", "/privacy/*", "/kit/*", "/dash/*"].map((p) => `${p}\n  Content-Security-Policy: ${CSP}`).join("\n")}
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+  Access-Control-Allow-Origin: *
+/brand/*
+  Cache-Control: public, max-age=604800
 /assets/*
   Cache-Control: public, max-age=86400
 /icons/*
