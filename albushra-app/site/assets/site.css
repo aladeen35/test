@@ -528,3 +528,12 @@ section[id], .group { scroll-margin-top: 90px; }
 .tile-cat { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plats { display: inline-flex; gap: 4px; flex: none; color: var(--cyan); opacity: 0.85; }
 .plat { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: var(--surface-2); }
+
+/* landscape games: a device on its side instead of a cropped portrait frame */
+.shots:has(.land) { grid-auto-columns: min(380px, 86vw); }
+.phone.sm.land { width: min(380px, 86vw); aspect-ratio: 844 / 390; border-radius: 22px; padding: 6px; }
+.phone.sm.land img { border-radius: 16px; object-position: center; }
+.phone.land:not(.sm) { width: min(420px, 100%); aspect-ratio: 844 / 390; border-radius: 26px; padding: 7px; border-bottom: 1px solid rgba(255, 255, 255, 0.14); align-self: center; transform: none; margin-bottom: 26px; }
+.phone.land:not(.sm) img { border-radius: 20px; height: 100%; object-fit: cover; }
+.phone.land::before { display: none; }
+@media (max-width: 720px) { .phone.land:not(.sm) { width: 100%; margin-bottom: 18px; } }

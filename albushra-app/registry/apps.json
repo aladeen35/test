@@ -124,6 +124,7 @@
     },
     "store": {
       "featured": [
+        "nile",
         "bushra",
         "amir",
         "fazatdam",
@@ -131,6 +132,7 @@
         "news"
       ],
       "fresh": [
+        "nile",
         "asmar",
         "ghidha",
         "literature",
@@ -2088,6 +2090,94 @@
       "envVars": []
     },
     {
+      "id": "nile",
+      "subdomain": "nile",
+      "name": {
+        "ar": "مغامرة النيل: درب السودان",
+        "en": "Nile Adventure: The Sudan Trail"
+      },
+      "tagline": {
+        "ar": "لعبة منصات سودانية عبر ٢٤ مدينة على درب النيل",
+        "en": "A Sudanese platformer across 24 cities along the Nile"
+      },
+      "description": {
+        "ar": "رافق «النور» وصديقه الفنك في رحلة على درب النيل، من ملتقى النهرين في الخرطوم إلى سوق الحكايات في أم درمان، والبحر الأحمر، وجبال التاكا، ودنقلا، ومروي، وجبال النوبة: أربع وعشرون مدينة لكل منها آلية لعب جديدة، وزعماء، وكنوز سرية، وتحديات سرعة، وفصل «ليالي النيل» الليلي. ومعها لعبة ثانية «خرزات النيل: عقد الضباب» باثنتين وخمسين مرحلة. موسيقى لكل إقليم سوداني، وتعمل في المتصفح بالعربية والإنجليزية.",
+        "en": "Join Al-Noor and his fennec on a journey along the Nile, from the confluence in Khartoum to the storytellers' market in Omdurman, the Red Sea, the Taka mountains, Dongola, Meroe and the Nuba Mountains: twenty-four cities, each with a new mechanic, plus bosses, secret treasures, speed challenges and the night chapter \"Nile Nights\". A second game, \"Nile Beads: the Mist Necklace\", adds fifty-two levels. Music for every Sudanese region; plays in the browser in Arabic and English."
+      },
+      "features": {
+        "ar": [
+          "٢٤ مدينة سودانية، لكل منها آلية لعب جديدة",
+          "زعماء، وكنوز سرية، وتقييم بثلاث نجوم، وتحديات سرعة بميداليات",
+          "فصل «ليالي النيل»: عشر مراحل ليلية بالفوانيس",
+          "لعبة «خرزات النيل» بـ٥٢ مرحلة داخل التطبيق",
+          "خريطة مرسومة على ورق قديم بطريق ذهبي",
+          "موسيقى لكل إقليم: الطمبور والطار وغيرها",
+          "عربي وإنجليزي، وتحفظ تقدّمك على جهازك"
+        ],
+        "en": [
+          "24 Sudanese cities, each with a new mechanic",
+          "Bosses, secret treasures, three-star ratings and speed-challenge medals",
+          "\"Nile Nights\": ten night levels lit by lanterns",
+          "\"Nile Beads\", a second game with 52 levels",
+          "A hand-drawn parchment map with a golden road",
+          "Music for every region: tambour, tar and more",
+          "Arabic and English; progress saved on your device"
+        ]
+      },
+      "category": "games",
+      "status": "beta",
+      "platforms": [
+        "Web",
+        "Android"
+      ],
+      "icon": "nile.webp",
+      "color": "#3f83b3",
+      "schemaCategory": "GameApplication",
+      "audience": {
+        "ar": "للجميع",
+        "en": "Everyone"
+      },
+      "version": {
+        "current": "1.7"
+      },
+      "links": {},
+      "hosting": {
+        "provider": "Cloudflare Pages (albushra.app/play/nile/), fetched at build time from the Games repo",
+        "repo": "aladeen35/Games@ccr-040f4d24-i8exjx (nile/)"
+      },
+      "bundle": {
+        "repo": "aladeen35/Games",
+        "ref": "ccr-040f4d24-i8exjx",
+        "path": "nile",
+        "exclude": [
+          "img/src",
+          "docs",
+          "tools",
+          "android"
+        ]
+      },
+      "route": {
+        "mode": "proxy",
+        "target": "https://albushra-app.pages.dev/play/nile/",
+        "homeButton": "middle-left",
+        "expect": "النيل"
+      },
+      "backend": "None (offline game; progress in localStorage)",
+      "envVars": [],
+      "android": "com.albushra.nile",
+      "notes": {
+        "ar": "تُجلب اللعبة تلقائيًا مع كل بناء من فرع ccr-040f4d24-i8exjx في مستودع Games (دون الصور المصدرية)، فأي تحديث على الفرع يظهر في الموقع بعد النشر التالي. إن دُمج الفرع أو تغيّر اسمه فحدّث bundle.ref. موسيقى Suno على الخطة المجانية للاستخدام غير التجاري فقط: لا إعلانات على صفحة اللعبة.",
+        "en": "Fetched on every build from branch ccr-040f4d24-i8exjx of the Games repo (without source art), so updates there go live with the next deploy. If the branch is merged or renamed, update bundle.ref. The Suno music is free-plan (non-commercial only): no ads on the game's page."
+      },
+      "screenshots": [
+        "nile-1.webp",
+        "nile-2.webp",
+        "nile-3.webp",
+        "nile-4.webp"
+      ],
+      "landscape": true
+    },
+    {
       "id": "rug-empire",
       "subdomain": "rug",
       "name": {
@@ -2168,7 +2258,8 @@
       "notes": {
         "ar": "الكود في فرع ccr-ee024873-be1afq من aladeen35/Games ولم يُدمج في main. نسخة الويب (www/) والـAPK منسوختان إلى albushra-app/site. مفتاح التوقيع android/rugempire.keystore مرفوع في المستودع العام.",
         "en": "Code is on branch ccr-ee024873-be1afq of aladeen35/Games, not merged into main. The web build (www/) and the APK are copied into albushra-app/site. The signing key android/rugempire.keystore is committed to the public repo."
-      }
+      },
+      "landscape": true
     },
     {
       "id": "bell",

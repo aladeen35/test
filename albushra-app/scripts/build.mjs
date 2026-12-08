@@ -18,6 +18,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRenderer } from "./render.mjs";
 import { createKit } from "./kit.mjs";
+import { fetchBundles } from "./bundles.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(ROOT, "dist", "site");
@@ -133,6 +134,20 @@ const SKIP = new Set(["tools", "supabase", "README.md"]);
 for (const [id, dir] of Object.entries(BUNDLED)) {
   if (!existsSync(dir)) continue;
   await cp(dir, join(OUT, "play", id), { recursive: true, filter: (src) => !SKIP.has(src.slice(dir.length + 1).split(/[\\/]/)[0]) });
+}
+// Apps from other repositories (registry "bundle"), published under /play/<id>/.
+{
+  const bundles = await fetchBundles(ROOT, registry.apps, { offline: OFFLINE });
+  for (const [id, b] of Object.entries(bundles)) {
+    const skip = b.exclude.map((e) => e.replace(/^\/|\/$/g, ""));
+    await cp(b.src, join(OUT, "play", id), {
+      recursive: true,
+      filter: (src) => {
+        const rel = src.slice(b.src.length + 1).replace(/\\/g, "/");
+        return !rel.startsWith(".git") && !skip.some((e) => rel === e || rel.startsWith(e + "/"));
+      },
+    });
+  }
 }
 await cp(join(ROOT, "dash"), join(OUT, "dash"), { recursive: true });
 

@@ -1,6 +1,6 @@
 {
   "apex": "albushra.app",
-  "generated": "2026-12-08T05:29:21.123Z",
+  "generated": "2026-12-08T11:59:00.280Z",
   "appIds": [
     "bushra",
     "khulood",
@@ -30,6 +30,7 @@
     "tools",
     "hamli",
     "natija",
+    "nile",
     "rug-empire"
   ],
   "hosts": {
@@ -251,6 +252,12 @@
       "rootPrefixes": [
         "/Games/"
       ]
+    },
+    "nile": {
+      "id": "nile",
+      "mode": "proxy",
+      "target": "https://albushra-app.pages.dev/play/nile/",
+      "homeButton": "middle-left"
     },
     "rug": {
       "id": "rug-empire",

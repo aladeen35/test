@@ -246,7 +246,7 @@ ${tabbar(base)}
     <p>${bi(a.tagline)}</p>
     <div class="cta">${getBtn(a, base, "btn")}<a class="btn btn-alt" href="${page(a, base)}">${bi({ ar: "التفاصيل", en: "Details" })}</a></div>
   </div>
-  ${shot ? `<div class="phone" aria-hidden="true"><img src="${base}shots/${esc(shot)}" width="390" height="844" alt="" ${i ? 'loading="lazy"' : ""}></div>` : `<div class="slide-mark" aria-hidden="true"><img src="${icon(a, base)}" width="160" height="160" alt="" loading="lazy"></div>`}
+  ${shot ? `<div class="phone${a.landscape ? " land" : ""}" aria-hidden="true"><img src="${base}shots/${esc(shot)}" width="${a.landscape ? 844 : 390}" height="${a.landscape ? 390 : 844}" alt="" ${i ? 'loading="lazy"' : ""}></div>` : `<div class="slide-mark" aria-hidden="true"><img src="${icon(a, base)}" width="160" height="160" alt="" loading="lazy"></div>`}
 </article>`;
   }
 
@@ -435,7 +435,7 @@ ${testers.length ? shelf("testers", { ar: "كن من المختبرين", en: "B
   ${a.subdomain && isApp ? `<p class="muted small mono domain">${svg("globe", 14)} ${esc(a.subdomain)}.${esc(APEX)}</p>` : ""}
 </section>
 
-${a.screenshots?.length ? `<section class="wrap shots-wrap" aria-label="screenshots"><div class="shots" data-row>${a.screenshots.map((s) => `<div class="phone sm"><img src="${base}shots/${esc(s)}" width="390" height="844" alt="" loading="lazy"></div>`).join("")}</div></section>` : ""}
+${a.screenshots?.length ? `<section class="wrap shots-wrap" aria-label="screenshots"><div class="shots" data-row>${a.screenshots.map((s) => (a.landscape ? `<div class="phone sm land"><img src="${base}shots/${esc(s)}" width="844" height="390" alt="" loading="lazy"></div>` : `<div class="phone sm"><img src="${base}shots/${esc(s)}" width="390" height="844" alt="" loading="lazy"></div>`)).join("")}</div></section>` : ""}
 
 ${L.testing ? `<section class="wrap shelf" id="test">${testersBox([a], base)}</section>` : ""}
 
