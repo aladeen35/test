@@ -160,6 +160,10 @@
     "adsense": {
       "client": "ca-pub-9020986096955143",
       "$comment": "Google AdSense on albushra.app pages only: never on child-directed app pages (privacy.json kids:true), the dashboard, or pages served inside apps."
+    },
+    "analytics": {
+      "cloudflareBeacon": "0ab7528b56b34ce69341671ac0859bcc",
+      "$comment": "Public Cloudflare Web Analytics site token (it appears in every page). The hub loads the beacon itself because the strict CSP blocks Cloudflare's automatic injection."
     }
   },
   "hub": {

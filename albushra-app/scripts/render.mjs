@@ -12,10 +12,14 @@ export function createRenderer({ company, categories, apps, APEX, kidsIds = new 
   // It applies the saved language/theme before first paint, loads site.js once
   // the DOM is ready, and loads AdSense only after the page has finished
   // loading and the browser is idle, so ads never slow the first paint.
+  // Cloudflare Web Analytics, loaded by the bootstrap so the CSP trusts it.
+  const BEACON = /^[a-f0-9]{32}$/.test(company.analytics?.cloudflareBeacon || "") ? company.analytics.cloudflareBeacon : "";
   const BOOT = (base, ads) =>
     `<script>(function(){var d=document.documentElement;d.classList.add('js');try{var q=new URLSearchParams(location.search).get('lang');var l=q||localStorage.getItem('ab-lang');if(l==='en'){d.setAttribute('data-lang','en');d.lang='en';d.dir='ltr';}var th=localStorage.getItem('ab-theme');if(th)d.setAttribute('data-theme',th);}catch(e){}` +
     `function add(src,cross){var s=document.createElement('script');s.src=src;s.async=true;if(cross)s.crossOrigin='anonymous';document.head.appendChild(s);}` +
-    `document.addEventListener('DOMContentLoaded',function(){add('${base}assets/site.js');});` +
+    `document.addEventListener('DOMContentLoaded',function(){add('${base}assets/site.js');` +
+    (BEACON ? `var b=document.createElement('script');b.defer=true;b.src='https://static.cloudflareinsights.com/beacon.min.js';b.setAttribute('data-cf-beacon','{"token":"${BEACON}","spa":true}');document.head.appendChild(b);` : "") +
+    `});` +
     (ads && ADS_SRC ? `addEventListener('load',function(){(window.requestIdleCallback||function(f){setTimeout(f,1500)})(function(){add('${ADS_SRC}',1);},{timeout:4000});});` : "") +
     `})();</script>`;
 
