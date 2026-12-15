@@ -1,0 +1,19 @@
+// Storefront service worker: push notifications + a light offline fallback.
+const CACHE = "bm-v1";
+self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/assets/market.css", "/assets/base.css", "/assets/brand/mark-192.png"]))); self.skipWaiting(); });
+self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== CACHE).map((x) => caches.delete(x))))); self.clients.claim(); });
+self.addEventListener("fetch", (e) => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== "GET" || u.origin !== location.origin || !u.pathname.startsWith("/assets/")) return;
+  e.respondWith(caches.match(e.request).then((hit) => hit || fetch(e.request).then((r) => { if (r.ok) { const cl = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, cl)); } return r; })));
+});
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { d = e.data.json(); } catch { d = { title: "سوق بشرى", body: e.data && e.data.text() }; }
+  e.waitUntil(self.registration.showNotification(d.title || "سوق بشرى", { body: d.body || "", icon: "/assets/brand/mark-192.png", badge: "/assets/brand/mark-96.webp", tag: d.tag, data: { url: d.url || "/" }, dir: "rtl", lang: "ar" }));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = new URL(e.notification.data.url || "/", location.origin).href;
+  e.waitUntil(clients.matchAll({ type: "window", includeUncontrolled: true }).then((ws) => { const w = ws.find((x) => x.url.startsWith(location.origin)); if (w) { w.focus(); return w.navigate(url); } return clients.openWindow(url); }));
+});

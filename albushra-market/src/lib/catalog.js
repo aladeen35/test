@@ -1,0 +1,65 @@
+// Public shapes of items and stores (never leaks private fields).
+import { all, one, parse } from "./db.js";
+import { mediaUrl } from "./files.js";
+
+export const TYPE_AR = { app: "تطبيق", game: "لعبة", book: "كتاب" };
+export const TYPE_PATH = { app: "app", game: "game", book: "book" };
+
+export const CARD_SQL = `SELECT i.id, i.slug, i.type, i.title, i.summary, i.price, i.category, i.icon_key, i.downloads, i.rating_sum, i.rating_count,
+  i.featured, i.pinned, i.published_at, p.store_name, p.slug AS store_slug, p.verified_at, v.size, v.version_name, v.risk, c.name_ar AS category_ar
+  FROM items i JOIN publishers p ON p.user_id = i.publisher_id LEFT JOIN versions v ON v.id = i.current_version_id
+  LEFT JOIN categories c ON c.slug = i.category`;
+
+export function card(r) {
+  return {
+    id: r.id, slug: r.slug, type: r.type, title: r.title, summary: r.summary, price: r.price, category: r.category, category_ar: r.category_ar,
+    icon: mediaUrl(r.icon_key), downloads: r.downloads, rating: r.rating_count ? Math.round((r.rating_sum / r.rating_count) * 10) / 10 : null,
+    ratings: r.rating_count, size: r.size, version: r.version_name, risk: r.risk, isNew: r.published_at && Date.now() - r.published_at < 14 * 86400e3,
+    store: { name: r.store_name, slug: r.store_slug, verified: !!r.verified_at }, url: `/${TYPE_PATH[r.type]}/${r.slug}`, pinned: !!r.pinned,
+  };
+}
+
+export async function listItems(env, { type, category, q, sort = "new", limit = 24, offset = 0, store, featured } = {}) {
+  const where = ["i.status = 'published'"];
+  const args = [];
+  if (type) { where.push("i.type = ?"); args.push(type); }
+  if (category) { where.push("i.category = ?"); args.push(category); }
+  if (store) { where.push("p.slug = ?"); args.push(store); }
+  if (featured) where.push("i.featured = 1");
+  if (q) {
+    const { normalizeAr } = await import("./db.js");
+    for (const w of normalizeAr(q).split(" ").filter(Boolean).slice(0, 5)) { where.push("i.search_text LIKE ?"); args.push(`%${w}%`); }
+  }
+  const order = { new: "i.pinned DESC, i.published_at DESC", top: "i.downloads DESC", rated: "(i.rating_sum * 1.0 / MAX(i.rating_count, 1)) DESC, i.rating_count DESC", price: "i.price ASC" }[sort] || "i.published_at DESC";
+  const rows = await all(env, `${CARD_SQL} WHERE ${where.join(" AND ")} ORDER BY ${order} LIMIT ? OFFSET ?`, ...args, Math.min(limit, 60), offset);
+  return rows.map(card);
+}
+
+export async function itemDetail(env, slug, { viewer } = {}) {
+  const r = await one(env, `${CARD_SQL.replace("SELECT i.id,", "SELECT i.description, i.age_rating, i.disclosures_json, i.book_json, i.video_url, i.status, i.publisher_id, i.current_version_id, i.package_name, i.cert_sha256, i.updated_at, p.bio AS store_bio, p.country, i.id,")} WHERE i.slug = ?`, slug);
+  if (!r) return null;
+  const visible = r.status === "published" || (viewer && (viewer.id === r.publisher_id || ["content_reviewer", "sysadmin"].includes(viewer.role)));
+  if (!visible) return null;
+  const v = r.current_version_id ? await one(env, "SELECT * FROM versions WHERE id = ?", r.current_version_id) : null;
+  const media = await all(env, "SELECT kind, key FROM media WHERE item_id = ? ORDER BY kind, sort", r.id);
+  const scan = v ? parse(v.scan_json) : {};
+  const history = await all(env, "SELECT version_name, version_code, published_at, release_notes FROM versions WHERE item_id = ? AND stage IN ('approved','superseded') ORDER BY seq DESC LIMIT 10", r.id);
+  const reviews = await all(env, "SELECT r.rating, r.body, r.created_at, u.name FROM reviews r JOIN users u ON u.id = r.user_id WHERE r.item_id = ? AND r.status = 'visible' ORDER BY r.created_at DESC LIMIT 30", r.id);
+  return {
+    ...card(r),
+    description: r.description, age: r.age_rating, disclosures: parse(r.disclosures_json), book: parse(r.book_json), status: r.status,
+    video: r.video_url, shots: media.filter((m) => m.kind === "shot").map((m) => mediaUrl(m.key)),
+    store: { ...card(r).store, bio: r.store_bio, country: r.country, verifiedAt: r.verified_at },
+    version: v && {
+      name: v.version_name, code: v.version_code, size: v.size, sha256: v.sha256, minSdk: v.min_sdk, targetSdk: v.target_sdk,
+      publishedAt: v.published_at, notes: v.release_notes, package: v.package_name,
+    },
+    trust: v && {
+      risk: v.risk, scannedAt: v.scanned_at, cert: v.cert_sha256, certSubject: scan.signing?.cert?.subject || null, schemes: scan.signing?.schemes || [],
+      permissions: parse(v.permissions_json, []), trackers: scan.trackers || [], av: scan.virustotal || null,
+      pdf: scan.kind === "pdf" ? { pages: scan.pages, version: scan.version } : null, reviewedAt: v.decided_at,
+      findings: (scan.findings || []).filter((f) => f.level === "ok" || f.code === "trackers" || f.code === "cleartext"),
+    },
+    history, reviews,
+  };
+}

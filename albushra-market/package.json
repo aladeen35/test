@@ -1,0 +1,20 @@
+{
+  "name": "albushra-market",
+  "private": true,
+  "type": "module",
+  "description": "AlBushra Market (سوق بشرى الرقمي): storefront, publisher portal, review pipeline, admin dashboard and admin mobile app with push",
+  "scripts": {
+    "dev": "wrangler dev --local --var DEV_MODE:1",
+    "db:local": "wrangler d1 migrations apply albushra-market-db --local",
+    "db:remote": "wrangler d1 migrations apply albushra-market-db --remote",
+    "seed:local": "wrangler d1 execute albushra-market-db --local --file migrations/seed-demo.sql",
+    "test": "node --test tests/*.test.mjs",
+    "vendor": "node scripts/vendor.mjs",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "http_ece": "1.2.0",
+    "qrcode-generator": "1.4.4",
+    "wrangler": "4.155.0"
+  }
+}
