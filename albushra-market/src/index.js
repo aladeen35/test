@@ -51,7 +51,8 @@ export default {
       if (adminHost && env.ACCESS_AUD && !(await accessOk(request, env))) {
         return json({ ok: false, error: "Cloudflare Access login required" }, 401);
       }
-      const router = adminHost ? admin : market;
+      // Public media (icons, screenshots) is served on both hosts.
+      const router = adminHost && !url.pathname.startsWith("/m/") ? admin : market;
       const m = router.match(request.method, url.pathname);
       if (m) {
         c.params = m.params;
