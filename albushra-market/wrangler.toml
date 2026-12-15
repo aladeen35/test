@@ -1,0 +1,51 @@
+# AlBushra Market — Cloudflare Worker (storefront + publisher portal + admin app).
+# Deployed by .github/workflows/albushra-market.yml. D1/R2 are created by the
+# workflow on first run (scripts/provision.mjs writes their ids here).
+name = "albushra-market"
+main = "src/index.js"
+compatibility_date = "2025-10-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+
+# Hosts: start on beta (closed test), then move the apex when you launch.
+# Specific routes win over the albushra-router's *.albushra.app/* route.
+routes = [
+  { pattern = "beta.albushra.app/*", zone_name = "albushra.app" },
+  { pattern = "admin.albushra.app/*", zone_name = "albushra.app" }
+]
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "albushra-market-db"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "albushra-market-files"
+
+[triggers]
+crons = ["*/15 * * * *"]
+
+[vars]
+ADMIN_HOST = "admin.albushra.app"
+MARKET_ORIGIN = "https://beta.albushra.app"
+VAPID_SUBJECT = "mailto:security@albushra.app"
+# NOINDEX = "1" keeps the closed beta out of search engines.
+NOINDEX = "1"
+
+# Secrets (wrangler secret put, set by the workflow from GitHub secrets):
+#   BOOTSTRAP_ADMIN_EMAIL  first system admin (the owner's email)
+#   APP_SECRET             HMAC key for download links (auto-generated if absent)
+#   VAPID_PRIVATE_JWK      push signing key (auto-generated if absent)
+#   VT_API_KEY             VirusTotal multi-engine scan (optional)
+#   RESEND_API_KEY         transactional email (optional; codes are logged without it)
+#   ACCESS_TEAM_DOMAIN / ACCESS_AUD   optional Cloudflare Access wall on the admin host
+
+[observability]
+enabled = true

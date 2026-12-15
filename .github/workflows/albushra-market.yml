@@ -1,0 +1,105 @@
+# سوق بشرى الرقمي (albushra-market): test on every change, deploy from main.
+#
+# Repository secrets (Settings > Secrets and variables > Actions):
+#   CLOUDFLARE_API_TOKEN   - the same token as albushra.app, plus:
+#                            Account / D1: Edit, Account / Workers R2 Storage: Edit
+#   CLOUDFLARE_ACCOUNT_ID
+#   MARKET_ADMIN_EMAIL     - the owner's email: becomes the first system admin
+# Optional:
+#   MARKET_VT_API_KEY      - VirusTotal key (multi-engine malware scan)
+#   MARKET_RESEND_API_KEY  - email (verification codes, decisions)
+# Without the Cloudflare secrets the workflow still tests and skips deployment.
+name: albushra-market
+
+on:
+  push:
+    branches: [main]
+    paths: ["albushra-market/**", ".github/workflows/albushra-market.yml"]
+  pull_request:
+    paths: ["albushra-market/**", ".github/workflows/albushra-market.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: albushra-market-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: albushra-market
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: albushra-market/package-lock.json
+      - run: npm ci
+      - name: Unit tests (push encryption, TOTP, scanners)
+        run: npm test
+      - name: Database schema applies cleanly
+        run: npx wrangler d1 migrations apply albushra-market-db --local
+      - name: Smoke test the Worker locally
+        run: |
+          npx wrangler dev --local --port 8787 --var DEV_MODE:1 > dev.log 2>&1 &
+          for i in $(seq 1 40); do curl -sf http://localhost:8787/ >/dev/null && break; sleep 1; done
+          for p in / /apps /games /books /transparency /help /policies/terms /policies/privacy /sitemap.xml /publisher/; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:8787$p"); echo "$code $p"; [ "$code" = 200 ] || exit 1
+          done
+          code=$(curl -s -o /dev/null -w '%{http_code}' -H 'x-dev-host: admin.albushra.app' http://localhost:8787/); echo "$code admin"; [ "$code" = 200 ] || exit 1
+          ! grep -i "unhandled" dev.log
+
+  deploy:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: albushra-market/package-lock.json
+      - name: Stop here if the Cloudflare secrets are missing
+        id: gate
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::warning::Cloudflare secrets are not set; skipping deployment. See albushra-market/docs/OWNER-STEPS-AR.md"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else echo "ok=true" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.gate.outputs.ok == 'true'
+        run: npm ci
+      - name: Create the database and storage on first run (never deletes)
+        if: steps.gate.outputs.ok == 'true'
+        run: node scripts/provision.mjs
+      - name: Apply database migrations
+        if: steps.gate.outputs.ok == 'true'
+        run: npx wrangler d1 migrations apply albushra-market-db --remote
+      - name: Deploy the Worker
+        if: steps.gate.outputs.ok == 'true'
+        run: npx wrangler deploy
+      - name: Secrets
+        if: steps.gate.outputs.ok == 'true'
+        env:
+          BOOTSTRAP_ADMIN_EMAIL: ${{ secrets.MARKET_ADMIN_EMAIL }}
+          VT_API_KEY: ${{ secrets.MARKET_VT_API_KEY }}
+          RESEND_API_KEY: ${{ secrets.MARKET_RESEND_API_KEY }}
+        run: |
+          for name in BOOTSTRAP_ADMIN_EMAIL VT_API_KEY RESEND_API_KEY; do
+            if [ -n "${!name}" ]; then printf '%s' "${!name}" | npx wrangler secret put "$name" >/dev/null && echo "set $name"; else echo "::notice::$name not set"; fi
+          done
+      - name: Check the live hosts
+        if: steps.gate.outputs.ok == 'true'
+        run: |
+          sleep 15
+          for u in https://beta.albushra.app/ https://admin.albushra.app/; do echo "$(curl -s -o /dev/null -w '%{http_code}' "$u") $u"; done
