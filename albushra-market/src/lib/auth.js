@@ -123,3 +123,29 @@ async function sha1hex(s) {
 }
 
 export { hashPassword };
+
+// ---- Publisher API tokens (automated publishing from CI)
+// Only these endpoints accept a token; everything else needs a real session.
+export const TOKEN_ROUTES = [
+  ["GET", /^\/api\/auth\/me$/], ["GET", /^\/api\/categories$/], ["GET", /^\/api\/publisher\/overview$/],
+  ["POST", /^\/api\/publisher\/items$/], ["POST", /^\/api\/publisher\/items\/[\w]+\/versions$/],
+  ["GET", /^\/api\/publisher\/versions\/[\w]+$/], ["PUT", /^\/api\/publisher\/versions\/[\w]+$/],
+  ["POST", /^\/api\/publisher\/versions\/[\w]+\/(upload|submit)$/],
+  ["GET", /^\/api\/publisher\/uploads\/[\w]+$/], ["PUT", /^\/api\/publisher\/uploads\/[\w]+\/\d+$/], ["POST", /^\/api\/publisher\/uploads\/[\w]+\/complete$/],
+  ["POST", /^\/api\/upload$/],
+];
+export async function tokenSession(env, request, url) {
+  const h = request.headers.get("authorization") || "";
+  const m = /^Bearer (bmk_[A-Za-z0-9_-]{30,})$/.exec(h);
+  if (!m) throw new HttpError(401, "مفتاح غير صالح");
+  if (!TOKEN_ROUTES.some(([meth, re]) => meth === request.method && re.test(url.pathname))) throw forbidden("مفتاح النشر الآلي لا يسمح بهذا الإجراء");
+  if (url.pathname === "/api/upload" && url.searchParams.get("purpose") !== "media") throw forbidden("مفتاح النشر الآلي يرفع صور الوسائط فقط");
+  const row = await one(env, `SELECT t.id AS token_id, u.* FROM api_tokens t JOIN users u ON u.id = t.user_id JOIN publishers p ON p.user_id = u.id
+    WHERE t.token_hash = ? AND t.revoked_at IS NULL AND t.expires_at > ? AND u.status = 'active' AND p.status = 'verified'`, await sha256(m[1]), now());
+  if (!row) throw new HttpError(401, "المفتاح ملغى أو منتهٍ أو المتجر غير نشط");
+  await run(env, "UPDATE api_tokens SET last_used_at = ?, last_ip = ? WHERE id = ?", now(), clientIp(request), row.token_id);
+  const { password_hash, totp_secret, ...user } = row;
+  user.via_token = row.token_id;
+  user.second_factor = 0;
+  return user;
+}

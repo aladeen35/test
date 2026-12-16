@@ -81,6 +81,7 @@ function store() {
     <div><b>الشعار</b><div style="display:flex;gap:12px;align-items:center;margin-top:6px"><img class="icon-prev" id="lg" src="${esc(p.logo || "/assets/brand/mark-192.png")}" alt=""><input type="file" id="logo" accept="image/png,image/jpeg,image/webp"></div></div>
     ${p.level >= 2 ? '<p class="note small">اسم ورابط المتجر الموثّق لا يتغيران إلا عبر الدعم (حماية من الانتحال).</p>' : '<p class="muted small">اسم يشبه علامة معروفة (جوجل، واتساب، البشرى...) يحتاج إثبات حق استخدامها.</p>'}
     <button class="btn primary">حفظ</button></form>`;
+  if (p.level >= 2) tokensBox();
   let logoKey;
   $("[name=slug]").addEventListener("input", (e) => ($("#sl").textContent = e.target.value || "..."));
   $("#logo").addEventListener("change", async (e) => { try { const f = await shrinkImage(e.target.files[0], 512); const d = await uploadSmall(f, "logo"); logoKey = d.key; $("#lg").src = d.url; } catch (er) { fail(er); } });
@@ -88,6 +89,31 @@ function store() {
     e.preventDefault();
     try { const d = await api("/api/publisher/profile", { method: "POST", body: { ...Object.fromEntries(new FormData(e.target)), logoKey } }); toast(d.flagged ? "حُفظ. الاسم يشبه علامة معروفة وسيراجعه فريق التوثيق" : "حُفظ ملف المتجر", "ok"); location.hash = "#/"; } catch (er) { fail(er); }
   });
+}
+
+async function tokensBox() {
+  const box = document.createElement("section");
+  box.className = "box";
+  box.style.maxWidth = "640px";
+  view.append(box);
+  const draw = async () => {
+    const d = await api("/api/publisher/tokens");
+    box.innerHTML = `<h2>مفاتيح النشر الآلي</h2><p class="muted small">لنشر أعمالك وتحديثاتها تلقائياً من GitHub Actions. المفتاح يرفع وينشئ مسودات ويرسل للمراجعة فقط — لا يسحب أموالاً ولا يغيّر التوثيق أو وسيلة الاستلام. يظهر مرة واحدة فقط.</p>
+      ${d.tokens.length ? `<table class="t"><thead><tr><th>الاسم</th><th>ينتهي</th><th>آخر استخدام</th><th></th></tr></thead><tbody>${d.tokens.map((t) => `<tr><td>${esc(t.name)}<br><code dir="ltr">${esc(t.prefix)}…</code></td><td>${t.revoked_at ? '<span class="pill mute">ملغى</span>' : date(t.expires_at)}</td><td>${t.last_used_at ? ago(t.last_used_at) : "—"}</td><td>${t.revoked_at ? "" : `<button class="btn sm danger" data-rv="${t.id}">إلغاء</button>`}</td></tr>`).join("")}</tbody></table>` : ""}
+      <button class="btn" id="nt" style="margin-top:10px">مفتاح جديد</button>`;
+    $$("[data-rv]", box).forEach((b) => b.addEventListener("click", async () => { if (await dialog({ title: "إلغاء المفتاح؟", html: "<p>أي سير عمل يستخدمه سيتوقف فوراً.</p>", ok: "إلغاء المفتاح", okClass: "danger" })) { await api(`/api/publisher/tokens/${b.dataset.rv}/revoke`, { method: "POST", body: {} }); draw(); } }));
+    $("#nt", box).addEventListener("click", async () => {
+      const v = await dialog({ title: "مفتاح نشر آلي جديد", fields: [{ name: "name", label: "الاسم", required: true, value: "GitHub Actions" }, { name: "days", label: "الصلاحية", type: "select", options: [[90, "90 يوماً"], [30, "30 يوماً"], [180, "180 يوماً"], [365, "سنة"]] }, { name: "code", label: "رمز التحقق بخطوتين", required: true, inputmode: "numeric", max: 6, dir: "ltr", autocomplete: "one-time-code" }], ok: "إنشاء" });
+      if (!v) return;
+      try {
+        const r = await api("/api/publisher/tokens", { method: "POST", body: v });
+        await dialog({ title: "انسخ المفتاح الآن", html: `<p class="note">لن يظهر مرة أخرى. ضعه في GitHub ← Settings ← Secrets and variables ← Actions باسم <code dir="ltr">MARKET_PUBLISHER_TOKEN</code>.</p><textarea readonly rows="3" dir="ltr" style="font-family:monospace" id="tk">${esc(r.token)}</textarea><button type="button" class="btn sm" id="cp">نسخ</button>`, ok: "نسخته", cancel: "" });
+        draw();
+      } catch (e) { fail(e); }
+    });
+    document.addEventListener("click", (e) => { if (e.target.id === "cp") navigator.clipboard.writeText($("#tk").value).then(() => toast("نُسخ")); }, { once: true });
+  };
+  draw().catch(fail);
 }
 
 async function verify() {

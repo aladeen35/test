@@ -3,7 +3,7 @@
 import { one, all, run, now, limit, settings, audit, batch, stmt, parse, auditNow, normalizeAr } from "../lib/db.js";
 import { json, body, str, bad, notFound, HttpError, int, forbidden } from "../lib/http.js";
 import { requireUser, isStaff } from "../lib/auth.js";
-import { id, digits, sha256, verifyTotp } from "../lib/crypto.js";
+import { id, digits, sha256, verifyTotp, token } from "../lib/crypto.js";
 import { notifyStaff, notifyUser } from "../lib/notify.js";
 import { ownKey, mediaUrl } from "../lib/files.js";
 import { scanVersion } from "../scan/pipeline.js";
@@ -26,6 +26,40 @@ async function myVersion(c, vid) {
 const editable = (v) => ["draft", "changes_requested"].includes(v.stage);
 
 export function publisherRoutes(r) {
+  // ---- API tokens for automated publishing (created and revoked from the web only)
+  r.on("GET", "/api/publisher/tokens", async (c) => {
+    const { u } = await pubOf(c);
+    if (u.via_token) throw forbidden();
+    const rows = await all(c.env, "SELECT id, name, prefix, created_at, expires_at, last_used_at, last_ip, revoked_at FROM api_tokens WHERE user_id = ? ORDER BY created_at DESC LIMIT 20", u.id);
+    return json({ ok: true, tokens: rows });
+  });
+  r.on("POST", "/api/publisher/tokens", async (c) => {
+    const { u, p } = await pubOf(c);
+    if (u.via_token) throw forbidden();
+    if (!p || p.level < 2 || p.status !== "verified") throw forbidden("مفاتيح النشر الآلي للمتاجر الموثّقة فقط");
+    const b = await body(c.request);
+    const row = await one(c.env, "SELECT totp_secret, totp_enabled FROM users WHERE id = ?", u.id);
+    if (!row.totp_enabled || !(await verifyTotp(row.totp_secret, b.code))) throw bad("رمز التحقق بخطوتين غير صحيح");
+    const active = await one(c.env, "SELECT COUNT(*) AS n FROM api_tokens WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ?", u.id, now());
+    if (active.n >= 5) throw bad("لديك 5 مفاتيح فعّالة. ألغِ أحدها أولاً");
+    const name = str(b.name, { min: 2, max: 60, name: "اسم المفتاح" });
+    const days = [30, 90, 180, 365].includes(Number(b.days)) ? Number(b.days) : 90;
+    const raw = "bmk_" + token(32);
+    const tid = id("k");
+    await batch(c.env, [
+      stmt(c.env, "INSERT INTO api_tokens (id, user_id, name, token_hash, prefix, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)", tid, u.id, name, await sha256(raw), raw.slice(0, 10), now(), now() + days * 86400e3),
+      audit(c.env, u.id, "token.created", `token:${tid}`, { name, days }, c.ip),
+    ]);
+    await notifyUser(c.env, c, u.id, "security.token", "أُنشئ مفتاح نشر آلي لمتجرك", `«${name}» — إن لم تكن أنت فألغِه فوراً من ملف المتجر وغيّر كلمة المرور`, "/publisher#/store", { email: u.email });
+    return json({ ok: true, token: raw, id: tid, expires_at: now() + days * 86400e3 });
+  });
+  r.on("POST", "/api/publisher/tokens/:id/revoke", async (c) => {
+    const { u } = await pubOf(c);
+    if (u.via_token) throw forbidden();
+    await batch(c.env, [stmt(c.env, "UPDATE api_tokens SET revoked_at = ? WHERE id = ? AND user_id = ? AND revoked_at IS NULL", now(), c.params.id, u.id), audit(c.env, u.id, "token.revoked", `token:${c.params.id}`, {}, c.ip)]);
+    return json({ ok: true });
+  });
+
   r.on("GET", "/api/publisher/overview", async (c) => {
     const { u, p } = await pubOf(c);
     const kyc = await all(c.env, "SELECT id, kind, status, reason, created_at, decided_at, challenge FROM kyc_cases WHERE user_id = ? ORDER BY created_at DESC LIMIT 10", u.id);
@@ -329,7 +363,8 @@ export function publisherRoutes(r) {
     if (!b.declare) throw bad("يجب الإقرار القانوني قبل الإرسال");
     // New publishers: first two works get a deeper review; cap open submissions.
     const pending = await one(c.env, "SELECT COUNT(*) AS n FROM versions v JOIN items i ON i.id = v.item_id WHERE i.publisher_id = ? AND v.stage IN ('scanning','human_review')", u.id);
-    if (pending.n >= 5) throw bad("لديك 5 أعمال في المراجعة. انتظر القرار قبل إرسال المزيد");
+    const maxOpen = Number((await settings(c.env)).max_open_reviews || 10);
+    if (pending.n >= maxOpen) throw bad(`لديك ${maxOpen} أعمال في المراجعة. انتظر القرار قبل إرسال المزيد`);
     const approvedCount = await one(c.env, "SELECT COUNT(*) AS n FROM versions v JOIN items i ON i.id = v.item_id WHERE i.publisher_id = ? AND v.stage IN ('approved','superseded')", u.id);
     const declaration = {
       text: "أقرّ بمسؤوليتي الكاملة، وأنني أملك أو أرخّص كل الحقوق اللازمة للتوزيع والبيع على سوق بشرى، وأن المحتوى لا ينتهك حقوق غيري ولا يحتوي برمجيات ضارة، وأقبل الإزالة الفورية وحجز الأرباح عند ثبوت الانتهاك وأتحمل التعويض عن أي مطالبة.",
@@ -338,7 +373,7 @@ export function publisherRoutes(r) {
     await batch(c.env, [
       stmt(c.env, "UPDATE versions SET stage = 'scanning', submitted_at = ?, declaration_json = ?, decision_reason = NULL, claimed_by = NULL WHERE id = ?", now(), JSON.stringify(declaration), v.id),
       stmt(c.env, "UPDATE items SET status = CASE WHEN status = 'draft' THEN 'in_review' ELSE status END, updated_at = ? WHERE id = ?", now(), v.item_id),
-      audit(c.env, u.id, "version.submitted", `version:${v.id}`, { seq: v.seq }, c.ip),
+      audit(c.env, u.id, "version.submitted", `version:${v.id}`, { seq: v.seq, via: u.via_token ? `api:${u.via_token}` : "web" }, c.ip),
     ]);
     c.waitUntil(scanVersion(c.env, c, v.id));
     return json({ ok: true });

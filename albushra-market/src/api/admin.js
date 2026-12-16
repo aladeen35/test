@@ -590,7 +590,7 @@ export function adminRoutes(r) {
     const b = await body(c.request);
     const s = await settings(c.env, true);
     const changes = {};
-    const nums = { hold_days: [7, 60], min_payout: [500, 1e7], four_eyes_above: [0, 1e9], order_ttl_hours: [1, 168], kyc_retention_days: [0, 90], review_sla_hours: [12, 240], kyc_sla_hours: [12, 240], max_apk_mb: [10, 2000], max_book_mb: [5, 500] };
+    const nums = { max_open_reviews: [1, 100], hold_days: [7, 60], min_payout: [500, 1e7], four_eyes_above: [0, 1e9], order_ttl_hours: [1, 168], kyc_retention_days: [0, 90], review_sla_hours: [12, 240], kyc_sla_hours: [12, 240], max_apk_mb: [10, 2000], max_book_mb: [5, 500] };
     for (const [k, [mn, mx]] of Object.entries(nums)) if (b[k] !== undefined && String(b[k]) !== s[k]) { changes[k] = int(b[k], { min: mn, max: mx, name: k }); }
     // Commission never changes retroactively or overnight: it is scheduled 30 days ahead.
     if (b.commission_pct !== undefined && String(b.commission_pct) !== s.commission_pct) {
