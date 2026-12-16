@@ -83,13 +83,16 @@ export function publisherRoutes(r) {
     const bio = str(b.bio, { max: 1000, name: "النبذة" });
     const website = b.website ? str(b.website, { max: 200, name: "الموقع", pattern: /^https:\/\/[^\s]+$/ }) : null;
     const logo = b.logoKey ? ownKey(b.logoKey, u.id, "media") : p?.logo_key || null;
+    const wa = b.whatsapp !== undefined ? whatsapp(b.whatsapp) : p?.whatsapp || null;
+    const tg = b.telegram !== undefined ? telegram(b.telegram) : p?.telegram || null;
+    if (!wa) throw bad("رقم واتساب بالصيغة الدولية مطلوب، مثل +249912345678");
     const taken = await one(c.env, "SELECT user_id FROM publishers WHERE slug = ? AND user_id != ?", slug, u.id);
     if (taken) throw bad("رابط المتجر مستخدم، اختر غيره");
     const flagged = RESERVED.test(storeName) || RESERVED.test(slug);
     if (p && p.level >= 2 && (p.store_name !== storeName || p.slug !== slug)) throw bad("تغيير اسم/رابط متجر موثّق يتم عبر الدعم (حماية من الانتحال)");
-    if (p) await run(c.env, "UPDATE publishers SET store_name = ?, slug = ?, bio = ?, website = ?, logo_key = ? WHERE user_id = ?", storeName, slug, bio, website, logo, u.id);
+    if (p) await run(c.env, "UPDATE publishers SET store_name = ?, slug = ?, bio = ?, website = ?, logo_key = ?, whatsapp = ?, telegram = ? WHERE user_id = ?", storeName, slug, bio, website, logo, wa, tg, u.id);
     else {
-      await run(c.env, "INSERT INTO publishers (user_id, store_name, slug, bio, website, logo_key, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", u.id, storeName, slug, bio, website, logo, now());
+      await run(c.env, "INSERT INTO publishers (user_id, store_name, slug, bio, website, logo_key, whatsapp, telegram, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", u.id, storeName, slug, bio, website, logo, wa, tg, now());
       if (u.role === "user") await run(c.env, "UPDATE users SET role = 'publisher' WHERE id = ?", u.id);
     }
     await auditNow(c.env, u.id, "publisher.profile", `publisher:${u.id}`, { storeName, slug, flagged }, c.ip);
@@ -138,18 +141,36 @@ export function publisherRoutes(r) {
     const dup = await one(c.env, "SELECT user_id FROM kyc_cases WHERE doc_hash = ? AND user_id != ? AND status = 'approved' LIMIT 1", docHash, u.id);
     const data = {
       legalName: legal, birthDate: birth, country: str(b.country, { min: 2, max: 60, name: "بلد الإقامة" }), city: str(b.city, { min: 2, max: 60, name: "المدينة" }),
-      address: str(b.address, { min: 4, max: 200, name: "العنوان" }), phone: str(b.phone, { min: 8, max: 20, name: "الهاتف", pattern: /^\+?\d{8,15}$/ }),
+      address: str(b.address, { min: 4, max: 200, name: "العنوان" }),
+      whatsapp: whatsapp(b.whatsapp), telegram: telegram(b.telegram),
       docExpiry, duplicateOf: dup ? dup.user_id : null, storeName: p.store_name, declarations: !!b.declare,
     };
+    data.phone = data.whatsapp;
     if (!b.declare) throw bad("يجب الإقرار بصحة البيانات وقبول اتفاقية الناشر");
+    // Payout method in the same request (skipped only by publishers who will publish free works for now).
+    const files = [front, back, selfie].filter(Boolean);
+    const labels = docType === "passport" ? ["صفحة الجواز", "السيلفي الحي"] : ["وجه الوثيقة", "ظهر الوثيقة", "السيلفي الحي"];
+    if (!b.skipPayout) {
+      const method = ["bankak", "bank", "wallet"].includes(b.payoutMethod) ? b.payoutMethod : null;
+      if (!method) throw bad("اختر وسيلة استلام الأرباح، أو اختر «سأنشر مجاناً الآن»");
+      const holder = str(b.payoutHolder, { min: 6, max: 120, name: "اسم صاحب الحساب" });
+      const account = str(b.payoutAccount, { min: 5, max: 40, name: "رقم الحساب", pattern: /^[A-Za-z0-9 -]+$/ }).replace(/\s/g, "");
+      const proof = ownKey(b.payoutProofKey, u.id, "kyc");
+      const accHash = await sha256(`payout:${account}`);
+      if (await one(c.env, "SELECT 1 FROM blocklist WHERE kind = 'payout' AND value = ?", accHash)) throw forbidden("وسيلة الاستلام هذه محظورة");
+      data.payout = { method, holder, account, bankName: str(b.payoutBank, { max: 80 }), nameMatch: normalizeAr(holder) === normalizeAr(legal), accHash };
+      files.push(proof);
+      labels.push("إثبات ملكية حساب الاستلام");
+    }
+    data.fileLabels = labels;
     await batch(c.env, [
       stmt(c.env, "UPDATE kyc_cases SET status = 'pending', doc_type = ?, doc_last4 = ?, doc_hash = ?, data_json = ?, files_json = ?, created_at = ? WHERE id = ?",
-        docType, docNo.slice(-4), docHash, JSON.stringify(data), JSON.stringify([front, back, selfie].filter(Boolean)), now(), k.id),
-      stmt(c.env, "UPDATE publishers SET legal_name = ?, birth_date = ?, country = ?, city = ?, status = 'pending' WHERE user_id = ?", legal, birth, data.country, data.city, u.id),
+        docType, docNo.slice(-4), docHash, JSON.stringify(data), JSON.stringify(files), now(), k.id),
+      stmt(c.env, "UPDATE publishers SET legal_name = ?, birth_date = ?, country = ?, city = ?, whatsapp = ?, telegram = ?, status = 'pending' WHERE user_id = ?", legal, birth, data.country, data.city, data.whatsapp, data.telegram, u.id),
       stmt(c.env, "UPDATE users SET phone = ? WHERE id = ?", data.phone, u.id),
-      audit(c.env, u.id, "kyc.submitted", `kyc:${k.id}`, { docType, dup: !!dup }, c.ip),
+      audit(c.env, u.id, "kyc.submitted", `kyc:${k.id}`, { docType, dup: !!dup, payout: !!data.payout }, c.ip),
     ]);
-    await notifyStaff(c.env, c, "kyc.new", `طلب توثيق ناشر: ${p.store_name}`, `${legal} • ${data.country}${dup ? " • ⚠️ وثيقة مستخدمة في حساب آخر" : ""}`, `/kyc/${k.id}`);
+    await notifyStaff(c.env, c, "kyc.new", `طلب توثيق ناشر: ${p.store_name}`, `${legal} • ${data.country}${data.payout ? " • مع وسيلة الاستلام" : ""}${data.payout && !data.payout.nameMatch ? " • ⚠️ اسم الحساب لا يطابق الهوية" : ""}${dup ? " • ⚠️ وثيقة مستخدمة في حساب آخر" : ""}`, `/kyc/${k.id}`);
     return json({ ok: true });
   });
 
@@ -158,6 +179,7 @@ export function publisherRoutes(r) {
     const { u, p } = await pubOf(c);
     const b = await body(c.request);
     if (!p || p.level < 2) throw bad("وثّق هويتك أولاً (المستوى 2)");
+    if (await one(c.env, "SELECT 1 FROM kyc_cases WHERE user_id = ? AND kind = 'identity' AND status = 'pending'", u.id)) throw bad("طلب توثيقك قيد المراجعة؛ وسيلة الاستلام تُراجع معه");
     if (!(await verifyTotp((await one(c.env, "SELECT totp_secret FROM users WHERE id = ?", u.id)).totp_secret, b.code))) throw bad("رمز التحقق بخطوتين غير صحيح");
     if (await one(c.env, "SELECT 1 FROM kyc_cases WHERE user_id = ? AND kind = 'payout' AND status = 'pending'", u.id)) throw bad("لديك طلب وسيلة استلام قيد المراجعة");
     const method = ["bankak", "bank", "wallet"].includes(b.method) ? b.method : null;
@@ -430,6 +452,19 @@ export function publisherRoutes(r) {
     await notifyStaff(c.env, c, "payout.new", `طلب سحب ${amount.toLocaleString("ar")} ج.س`, `${p.store_name}${twoPeople ? " • يحتاج موافقة شخصين" : ""}`, `/payouts`);
     return json({ ok: true });
   });
+}
+
+// WhatsApp is required (international format); Telegram is optional.
+function whatsapp(v) {
+  const s = String(v || "").replace(/[\s()-]/g, "").replace(/^00/, "+");
+  if (!/^\+?[1-9]\d{7,14}$/.test(s)) throw bad("رقم واتساب بالصيغة الدولية مطلوب، مثل +249912345678");
+  return s.startsWith("+") ? s : "+" + s;
+}
+function telegram(v) {
+  const s = String(v || "").trim().replace(/^https?:\/\/t\.me\//i, "").replace(/^@/, "");
+  if (!s) return null;
+  if (!/^[A-Za-z][A-Za-z0-9_]{4,31}$/.test(s)) throw bad("معرّف تلجرام غير صالح (5–32 حرفاً إنجليزياً أو أرقاماً أو _)");
+  return "@" + s;
 }
 
 function maskPayout(m) {

@@ -55,9 +55,8 @@ function readiness() {
   return [
     { done: u.email_verified, t: "تأكيد البريد", s: "رمز من 6 أرقام", href: "/verify?next=/publisher" },
     { done: u.totp_enabled, t: "التحقق بخطوتين", s: "إلزامي للناشرين لحماية أرباحك", href: "/account/settings" },
-    { done: !!p, t: "ملف المتجر", s: "الاسم والرابط والشعار والنبذة", href: "#/store" },
-    { done: p && p.level >= 2, t: "توثيق الهوية (المستوى 2)", s: kycI ? (kycI.status === "pending" ? "قيد المراجعة — نرد خلال 48 ساعة عمل" : kycI.status === "rejected" ? `لم يُعتمد: ${kycI.reason || ""}` : "") : "شرط إرسال أي عمل للمراجعة", href: "#/verify", warn: kycI && kycI.status === "rejected" },
-    { done: p && p.level >= 3, t: "وسيلة استلام الأموال (المستوى 3)", s: kycP && kycP.status === "pending" ? "قيد المراجعة" : "شرط البيع المدفوع والسحب — اختياري للمجاني", href: "#/verify", optional: true },
+    { done: !!p && !!p.whatsapp, t: "ملف المتجر ورقم واتساب", s: p && !p.whatsapp ? "أضف رقم واتساب (إجباري) ومعرّف تلجرام (اختياري)" : "الاسم والرابط والشعار والنبذة وواتساب", href: "#/store" },
+    { done: p && p.level >= 2, t: "التوثيق: الهوية ووسيلة استلام الأرباح — طلب واحد", s: kycI ? (kycI.status === "pending" ? "قيد المراجعة — نرد خلال 48 ساعة عمل" : kycI.status === "rejected" ? `لم يُعتمد: ${kycI.reason || ""}` : p && p.level >= 3 ? "" : "") : "شرط إرسال أي عمل للمراجعة؛ وسيلة الاستلام معه لمن سيبيع", href: "#/verify", warn: kycI && kycI.status === "rejected" },
   ];
 }
 
@@ -83,6 +82,8 @@ function store() {
     <label>اسم المتجر<input name="storeName" required minlength="2" maxlength="60" value="${esc(p.store_name || "")}" ${p.level >= 2 ? "readonly" : ""}></label>
     <label>رابط المتجر <small>حروف إنجليزية صغيرة وأرقام وشرطة — albushra.app/store/<b id="sl">${esc(p.slug || "...")}</b></small><input name="slug" required pattern="[a-z0-9][a-z0-9-]{1,38}[a-z0-9]" dir="ltr" value="${esc(p.slug || "")}" ${p.level >= 2 ? "readonly" : ""}></label>
     <label>نبذة<textarea name="bio" maxlength="1000">${esc(p.bio || "")}</textarea></label>
+    <label>رقم واتساب <small>إجباري — نتواصل معك عليه بشأن أعمالك ومدفوعاتك</small><input name="whatsapp" type="tel" required pattern="\\+?[1-9][0-9 ]{7,17}" dir="ltr" placeholder="+249912345678" value="${esc(p.whatsapp || "")}" autocomplete="tel"></label>
+    <label>معرّف تلجرام <small>اختياري</small><input name="telegram" dir="ltr" placeholder="@username" value="${esc(p.telegram || "")}"></label>
     <label>الموقع الرسمي (اختياري)<input name="website" type="url" pattern="https://.+" dir="ltr" placeholder="https://" value="${esc(p.website || "")}"></label>
     <div><b>الشعار</b><div style="display:flex;gap:12px;align-items:center;margin-top:6px"><img class="icon-prev" id="lg" src="${esc(p.logo || "/assets/brand/mark-192.png")}" alt=""><input type="file" id="logo" accept="image/png,image/jpeg,image/webp"></div></div>
     ${p.level >= 2 ? '<p class="note small">اسم ورابط المتجر الموثّق لا يتغيران إلا عبر الدعم (حماية من الانتحال).</p>' : '<p class="muted small">اسم يشبه علامة معروفة (جوجل، واتساب، البشرى...) يحتاج إثبات حق استخدامها.</p>'}
@@ -128,15 +129,15 @@ async function verify() {
   const kycP = ov.kyc.find((k) => k.kind === "payout");
   let html = `<h1 style="margin-top:18px">التوثيق</h1>`;
   if (!p) { view.innerHTML = html + '<p>أنشئ <a href="#/store">ملف المتجر</a> أولاً.</p>'; return; }
-  html += `<section class="box"><h2>المستوى 2 — هوية صاحب المتجر ${p.level >= 2 ? '<span class="pill ok">موثّق</span>' : ""}</h2>`;
+  html += `<section class="box"><h2>توثيق المتجر — الهوية ووسيلة الاستلام في طلب واحد ${p.level >= 2 ? '<span class="pill ok">موثّق</span>' : ""}</h2>`;
   if (p.level >= 2) html += `<p>وُثّقت هويتك في ${date(p.verified_at)}. شارة «ناشر موثّق» ظاهرة في متجرك.</p>`;
   else if (kycI && kycI.status === "pending") html += "<p>طلبك قيد المراجعة. سيصلك إشعار بالقرار، والهدف 48 ساعة عمل.</p>";
   else html += `${kycI && kycI.status === "rejected" ? `<p class="note">لم يُعتمد طلبك السابق: ${esc(kycI.reason || "")}. صحّح وأعد التقديم.</p>` : ""}
-    <p class="muted">نحتاج: وثيقة رسمية سارية + سيلفي حي تحمل فيه ورقة مكتوب عليها رمز نعطيك إياه الآن. الصور تُرفع داخل المنصة فقط، ويصلك إشعار عند فتحها، وتُحذف بعد القرار.</p>
+    <p class="muted">طلب واحد يكفي: وثيقة رسمية سارية + سيلفي حي تحمل فيه ورقة مكتوب عليها رمز نعطيك إياه الآن + رقم واتساب + وسيلة استلام الأرباح (لمن سيبيع). الصور تُرفع داخل المنصة فقط، ويصلك إشعار عند فتحها، وتُحذف بعد القرار.</p>
     <button class="btn primary" id="start">بدء التوثيق</button><div id="kyc"></div>`;
-  html += `</section><section class="box"><h2>المستوى 3 — وسيلة استلام الأموال ${p.level >= 3 ? '<span class="pill ok">موثّق</span>' : ""}</h2>
+  html += `</section><section class="box"><h2>وسيلة استلام الأرباح ${p.level >= 3 ? '<span class="pill ok">موثّقة</span>' : ""}</h2>
     ${p.level >= 3 ? `<p>${esc(p.payout?.holder || "")} • ${esc(p.payout?.account || "")}</p>` : ""}
-    ${kycP && kycP.status === "pending" ? "<p>طلب وسيلة الاستلام قيد المراجعة.</p>" : p.level >= 2 ? `<p class="muted">للبيع المدفوع والسحب: حساب باسم مطابق تماماً لاسم هويتك (${esc(p.legal_name || "")}). تغيير الوسيلة لاحقاً يجمّد السحب 7 أيام.</p><button class="btn" id="payout">${p.level >= 3 ? "تغيير وسيلة الاستلام" : "إضافة وسيلة استلام"}</button>` : '<p class="muted">يتاح بعد توثيق الهوية.</p>'}
+    ${kycP && kycP.status === "pending" ? "<p>طلب وسيلة الاستلام قيد المراجعة.</p>" : p.level >= 2 ? `<p class="muted">${p.level >= 3 ? "تغيير الوسيلة يجمّد السحب 7 أيام حمايةً لك." : `لم تُضف وسيلة استلام بعد. أضفها لتبيع وتسحب: حساب باسم ${esc(p.legal_name || "")} حرفياً.`}</p><button class="btn" id="payout">${p.level >= 3 ? "تغيير وسيلة الاستلام" : "إضافة وسيلة استلام"}</button>` : '<p class="muted">تُرسل مع طلب التوثيق أعلاه.</p>'}
     </section>`;
   view.innerHTML = html;
   $("#start")?.addEventListener("click", startKyc);
@@ -153,7 +154,8 @@ async function startKyc() {
     <label>تاريخ الميلاد<input name="birthDate" type="date" required></label>
     <label>بلد الإقامة<input name="country" required value="السودان"></label><label>المدينة<input name="city" required></label>
     <label>العنوان<input name="address" required minlength="4"></label>
-    <label>رقم الهاتف (دولي)<input name="phone" required pattern="\\+?\\d{8,15}" dir="ltr" placeholder="+2499..."></label>
+    <label>رقم واتساب <small>إجباري، بالصيغة الدولية</small><input name="whatsapp" type="tel" required dir="ltr" placeholder="+249912345678" value="${esc(ov.publisher.whatsapp || "")}" autocomplete="tel"></label>
+    <label>معرّف تلجرام <small>اختياري</small><input name="telegram" dir="ltr" placeholder="@username" value="${esc(ov.publisher.telegram || "")}"></label>
     <h3>2) الوثيقة</h3>
     <label>النوع<select name="docType" required id="dt"><option value="national_id">بطاقة/رقم وطني</option><option value="passport">جواز سفر</option><option value="residence">إقامة/هوية بلد الإقامة</option></select></label>
     <label>رقم الوثيقة<input name="docNumber" required minlength="5" maxlength="30" dir="ltr"></label>
@@ -163,20 +165,37 @@ async function startKyc() {
     <h3>3) السيلفي الحي</h3><p class="muted">اكتب هذا الرمز بخط واضح على ورقة، وامسكها بجانب وجهك، والتقط صورة الآن بالكاميرا الأمامية:</p>
     <div class="challenge">${esc(st.challenge)}</div>
     <label>السيلفي<input type="file" name="selfie" accept="image/*" capture="user" required></label>
+    <h3>4) وسيلة استلام الأرباح <small class="muted">في نفس الطلب — لا طلب ثانٍ</small></h3>
+    <label class="check"><input type="checkbox" name="skipPayout" id="skp"><span>سأنشر أعمالاً مجانية فقط الآن (أضيف وسيلة الاستلام لاحقاً)</span></label>
+    <div id="pay" style="display:grid;gap:14px">
+      <p class="muted small">للبيع والسحب: حساب باسمك كما في الوثيقة حرفياً، مع لقطة أو كشف يظهر فيه الاسم ورقم الحساب.</p>
+      <label>الوسيلة<select name="payoutMethod"><option value="bankak">بنكك (بنك الخرطوم)</option><option value="bank">حساب بنكي آخر</option><option value="wallet">محفظة إلكترونية</option></select></label>
+      <label>اسم البنك/المحفظة<input name="payoutBank"></label>
+      <label>اسم صاحب الحساب<input name="payoutHolder" minlength="6" maxlength="120" id="ph"></label>
+      <label>رقم الحساب<input name="payoutAccount" minlength="5" maxlength="40" dir="ltr"></label>
+      <label>إثبات ملكية الحساب<input type="file" name="payoutProof" accept="image/*"></label>
+    </div>
     <label class="check"><input type="checkbox" name="declare" required><span>أقرّ أن البيانات صحيحة وتخصني، وأن الحساب شخصي غير قابل للبيع أو النقل، وأوافق على <a href="/policies/publisher" target="_blank">اتفاقية الناشر</a> و<a href="/policies/content" target="_blank">سياسة المحتوى</a>.</span></label>
     <div class="bar" hidden id="kb"><i></i></div><button class="btn primary big">إرسال للتوثيق</button></form>`;
   $("#dt").addEventListener("change", (e) => ($("#backL").hidden = e.target.value === "passport"));
+  const syncPay = () => { const skip = $("#skp").checked; $("#pay").hidden = skip; $$("#pay input:not([name=payoutBank]), #pay select").forEach((x) => (x.required = !skip)); };
+  $("#skp").addEventListener("change", syncPay); syncPay();
+  $("[name=legalName]").addEventListener("input", (e) => { if (!$("#ph").dataset.touched) $("#ph").value = e.target.value; });
+  $("#ph").addEventListener("input", () => ($("#ph").dataset.touched = "1"));
   $("#kf").addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = e.target, btn = f.querySelector("button.primary"), bar = $("#kb");
     btn.disabled = true; bar.hidden = false;
     try {
       const up = async (inp, n) => { const file = inp.files[0]; if (!file) return undefined; const k = (await uploadSmall(await shrinkImage(file, 2000, 0.9), "kyc")).key; $("i", bar).style.width = `${n}%`; return k; };
-      const frontKey = await up(f.front, 30), backKey = f.docType.value === "passport" ? undefined : await up(f.back, 60), selfieKey = await up(f.selfie, 90);
+      const frontKey = await up(f.front, 25), backKey = f.docType.value === "passport" ? undefined : await up(f.back, 50), selfieKey = await up(f.selfie, 75);
       if (f.docType.value !== "passport" && !backKey) throw new Error("أرفق صورة ظهر الوثيقة");
+      const skipPayout = f.skipPayout.checked;
+      const payoutProofKey = skipPayout ? undefined : await up(f.payoutProof, 95);
+      if (!skipPayout && !payoutProofKey) throw new Error("أرفق إثبات ملكية حساب الاستلام");
       const b = Object.fromEntries(new FormData(f));
-      delete b.front; delete b.back; delete b.selfie;
-      await api("/api/publisher/kyc/submit", { method: "POST", body: { ...b, declare: f.declare.checked, caseId: st.caseId, frontKey, backKey, selfieKey } });
+      delete b.front; delete b.back; delete b.selfie; delete b.payoutProof;
+      await api("/api/publisher/kyc/submit", { method: "POST", body: { ...b, skipPayout, declare: f.declare.checked, caseId: st.caseId, frontKey, backKey, selfieKey, payoutProofKey } });
       toast("وصل طلب التوثيق. سنبلغك بالقرار", "ok");
       route();
     } catch (er) { fail(er); btn.disabled = false; }
