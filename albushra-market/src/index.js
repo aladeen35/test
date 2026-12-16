@@ -1,5 +1,5 @@
 // AlBushra Market — one Worker for two hosts:
-//   market (albushra.app / beta.albushra.app): storefront, account, publisher portal
+//   market (store.albushra.app; beta.albushra.app redirects there): storefront, account, publisher portal
 //   admin  (admin.albushra.app): dashboard + installable admin phone app (PWA + push)
 import { Router } from "./router.js";
 import { errorResponse, html, json, redirect, assertSameOrigin, clientIp, secure, HttpError } from "./lib/http.js";
@@ -63,6 +63,10 @@ async function handle(request, env, ctx) {
     if (env.DEV_MODE && request.headers.get("x-dev-host")) url.hostname = request.headers.get("x-dev-host");
     if (url.pathname === "/__whoami" && env.DEV_MODE) return new Response(JSON.stringify({ url: request.url, host: request.headers.get("host") }));
     const host = url.hostname.toLowerCase();
+    if (host.startsWith("beta.")) {
+      const to = new URL(url.pathname + url.search, env.MARKET_ORIGIN || "https://store.albushra.app");
+      return new Response(null, { status: 308, headers: { location: to.toString(), "cache-control": "public, max-age=86400" } });
+    }
     const adminHost = isAdminHost(env, host);
     if (url.protocol === "http:" && !env.DEV_MODE) { url.protocol = "https:"; return Response.redirect(url.toString(), 301); }
     try {

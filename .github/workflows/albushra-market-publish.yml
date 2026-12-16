@@ -19,7 +19,7 @@ on:
       base:
         description: "Market address"
         required: false
-        default: "https://beta.albushra.app"
+        default: "https://store.albushra.app"
 
 permissions:
   contents: read

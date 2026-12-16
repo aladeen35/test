@@ -158,7 +158,7 @@ async function overview() {
     </div>
     ${!u.email_verified ? '<p class="note">بريدك غير مؤكد. <a href="/verify">أكّده الآن</a> لتتمكن من الشراء.</p>' : ""}
     ${!u.totp_enabled ? '<p class="note">ننصحك بتفعيل <a href="/account/settings">التحقق بخطوتين</a> لحماية حسابك.</p>' : ""}
-    ${me.staff ? `<p><a class="btn" href="https://${location.hostname.replace(/^(beta\.|www\.)?/, "admin.")}/">لوحة الإدارة ←</a></p>` : ""}
+    ${me.staff ? `<p><a class="btn" href="https://${location.hostname.split(".").length > 2 ? location.hostname.replace(/^[^.]+\./, "admin.") : "admin." + location.hostname}/">لوحة الإدارة ←</a></p>` : ""}
     <button class="btn ghost sm" id="out">تسجيل الخروج</button></section>`;
   $("#out").addEventListener("click", async () => { await api("/api/auth/logout", { method: "POST", body: {} }); go("/"); });
 }
