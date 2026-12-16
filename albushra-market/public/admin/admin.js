@@ -41,7 +41,7 @@ const NAV = [
 ];
 const can = (area) => ME && ME.areas.includes(area);
 const path = () => location.pathname.replace(/^\/+|\/+$/g, "");
-function nav(to) { history.pushState({}, "", to); render(); }
+function nav(to) { history.pushState({}, "", to); if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.startViewTransition(() => render()); else render(); }
 document.addEventListener("click", (e) => {
   const a = e.target.closest("a[data-nav]");
   if (a && !e.metaKey && !e.ctrlKey) { e.preventDefault(); nav(a.getAttribute("href")); }

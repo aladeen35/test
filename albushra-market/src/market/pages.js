@@ -43,18 +43,21 @@ async function home(c) {
   ]);
   const guide = pinned ? card(pinned) : null;
   const body = `
-  <section class="hero">
-    <div class="hero-t">
-      <p class="kicker">${ICON.shield} ثقة يمكنك التحقق منها</p>
-      <h1>تطبيقات وألعاب وكتب عربية وسودانية<br><span>من ناشرين موثّقين، مفحوصة قبل أن تصلك</span></h1>
-      <p class="lead">كل عمل هنا يمر بفحص أمني آلي ومراجعة بشرية، ونعرض لك نتيجة الفحص والأذونات وبصمة التوقيع قبل التنزيل. السعر واضح بالجنيه، والاسترداد مكتوب.</p>
-      <div class="pillars">
-        <span>${ICON.verified}<b>${ar(t.verified_publishers)}</b> ناشر موثّق الهوية</span>
-        <span>${ICON.shield}<b>${ar(t.published_items)}</b> عمل مفحوص</span>
-        <span>${ICON.key}بصمة توقيع لكل تطبيق</span>
+  <section class="hero2">
+    <div class="deco"><i></i><i></i><i></i></div>
+    <div class="inner">
+      <div>
+        <span class="eyebrow">${ICON.shield} ثقة يمكنك التحقق منها</span>
+        <h1>أهلاً بك في سوق بشرى<span>تطبيقات وألعاب وكتب عربية وسودانية، من ناشرين موثّقين، مفحوصة قبل أن تصلك</span></h1>
+        <form class="hsearch" action="/search" role="search"><label class="sr" for="hq">بحث</label>${ICON.search}<input id="hq" name="q" type="search" placeholder="ابحث عن تطبيق، لعبة أو كتاب…" enterkeyhint="search" autocomplete="off"></form>
+        <div class="pillars">
+          <span>${ICON.verified}<b>${ar(t.verified_publishers)}</b> ناشر موثّق</span>
+          <span>${ICON.shield}<b>${ar(t.published_items)}</b> عمل مفحوص</span>
+          <span>${ICON.key}بصمة توقيع لكل تطبيق</span>
+        </div>
       </div>
+      ${guide ? `<a class="guide" href="${esc(guide.url)}"><span class="gpin">${ICON.pin} مثبّت</span><img src="${esc(guide.icon || "/assets/brand/mark-192.png")}" alt="" width="84" height="116"><span><small>الدليل الرسمي — مجاني</small><b>${esc(guide.title)}</b><em>كيف تنزّل وتشتري بأمان، وكيف تنشر عملك بحقوق محفوظة</em></span></a>` : ""}
     </div>
-    ${guide ? `<a class="guide" href="${esc(guide.url)}"><span class="gpin">${ICON.pin} مثبّت</span><img src="${esc(guide.icon || "/assets/brand/mark-192.png")}" alt="" width="84" height="116"><span><small>الدليل الرسمي — مجاني</small><b>${esc(guide.title)}</b><em>كيف تنزّل وتشتري بأمان، وكيف تنشر عملك بحقوق محفوظة</em></span></a>` : ""}
   </section>
   ${featured.length ? `<section class="feat" aria-label="مميزة"><div class="row">${featured.map((i) => cardHtml(i, { wide: true })).join("")}</div></section>` : ""}
   ${rail("أحدث التطبيقات", apps, "/apps")}
@@ -74,7 +77,7 @@ async function home(c) {
     <a class="cta" href="/publisher">لديك تطبيق أو لعبة أو كتاب؟ انشره مجاناً ←</a>
   </section>`;
   return html(layout(c, {
-    body, canonical: "/", tab: "home",
+    body, canonical: "/", tab: "home", page: "home",
     jsonld: { "@context": "https://schema.org", "@type": "WebSite", name: "سوق بشرى الرقمي", url: c.url.origin, potentialAction: { "@type": "SearchAction", target: `${c.url.origin}/search?q={q}`, "query-input": "required name=q" } },
   }), 200, { "cache-control": "public, max-age=60" });
 }
@@ -88,7 +91,7 @@ async function typePage(c, type) {
   const cats = await all(c.env, "SELECT * FROM categories WHERE type = ? ORDER BY sort", type);
   const items = await listItems(c.env, { type, sort: c.url.searchParams.get("sort") || "new", limit: 48 });
   const path = Object.keys(TYPES).find((k) => TYPES[k] === type);
-  const body = `<header class="ph"><h1>${TYPE_TITLE[type]}</h1>${sortTabs(c, `/${path}`)}</header>
+  const body = `<header class="ph hero-lite"><h1>${TYPE_TITLE[type]}</h1>${sortTabs(c, `/${path}`)}</header>
     <nav class="chips" aria-label="الفئات">${cats.map((k) => `<a href="/category/${k.slug}">${esc(k.name_ar)}</a>`).join("")}</nav>
     ${items.length ? `<div class="grid">${items.map((i) => cardHtml(i)).join("")}</div>` : empty(type)}`;
   return html(layout(c, { title: TYPE_TITLE[type], body, canonical: `/${path}`, tab: path }), 200, { "cache-control": "public, max-age=60" });
@@ -100,7 +103,7 @@ async function categoryPage(c) {
   const items = await listItems(c.env, { category: cat.slug, sort: c.url.searchParams.get("sort") || "new", limit: 48 });
   const path = Object.keys(TYPES).find((k) => TYPES[k] === cat.type);
   const body = `<nav class="crumbs"><a href="/${path}">${TYPE_TITLE[cat.type]}</a> ‹ <span>${esc(cat.name_ar)}</span></nav>
-    <header class="ph"><h1>${esc(cat.name_ar)}</h1>${sortTabs(c, `/category/${cat.slug}`)}</header>
+    <header class="ph hero-lite"><h1>${esc(cat.name_ar)}</h1>${sortTabs(c, `/category/${cat.slug}`)}</header>
     ${items.length ? `<div class="grid">${items.map((i) => cardHtml(i)).join("")}</div>` : empty(cat.type)}`;
   return html(layout(c, { title: `${cat.name_ar} — ${TYPE_TITLE[cat.type]}`, body, canonical: `/category/${cat.slug}`, tab: path }));
 }
