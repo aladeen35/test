@@ -55,6 +55,12 @@ export function rail(title, items, more) {
     <div class="row">${items.map((i) => cardHtml(i)).join("")}</div></section>`;
 }
 
+export const SPLASH = `<div class="splash" aria-hidden="true"><i class="s-circle"></i><i class="s-ring"></i><i class="s-dot"></i>
+  <div class="s-logo"><img src="/assets/brand/mark-192.png" alt=""></div>
+  <div class="s-title"><b>سوق بشرى الرقمي</b><span>تطبيقات وألعاب وكتب موثوقة</span></div>
+  <div class="s-dots"><i></i><i></i><i></i></div>
+  <div class="s-credit"><img src="/assets/brand/mark-96.webp" alt="">تصميم وتطوير: البشرى للتكنولوجيا</div></div>`;
+
 export function layout(c, { title, desc, body, canonical, og, jsonld, tab, noindex, page }) {
   const origin = c.url.origin;
   const full = title ? `${title} — سوق بشرى الرقمي` : "سوق بشرى الرقمي — تطبيقات وألعاب وكتب موثوقة";
@@ -66,12 +72,14 @@ export function layout(c, { title, desc, body, canonical, og, jsonld, tab, noind
 ${canonical ? `<link rel="canonical" href="${esc(origin + canonical)}">` : ""}${noindex || c.env.NOINDEX ? '<meta name="robots" content="noindex">' : ""}
 <meta property="og:title" content="${esc(title || "سوق بشرى الرقمي")}"><meta property="og:description" content="${esc(d)}">
 <meta property="og:image" content="${esc(og ? (og.startsWith("http") ? og : origin + og) : origin + "/assets/brand/og.jpg")}"><meta property="og:type" content="website"><meta property="og:locale" content="ar_AR">
-<meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#0b1226">
+<meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#f6f1e8" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0a1124" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/assets/brand/mark-96.webp"><link rel="apple-touch-icon" href="/assets/brand/mark-192.png"><link rel="manifest" href="/manifest.webmanifest">
 <link rel="preload" href="/assets/fonts/ibm-plex-sans-arabic-400-arabic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/market.css">
+<script src="/assets/boot.js"></script>
+<link rel="stylesheet" href="/assets/market.css"><link rel="stylesheet" href="/assets/glass.css"><link rel="stylesheet" href="/assets/motion.css">
 ${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld).replace(/</g, "\\u003c")}</script>` : ""}
 </head><body data-page="${esc(page || "")}">
+${SPLASH}
 <a class="skip" href="#main">تخطَّ إلى المحتوى</a>
 <header class="top"><div class="wrap">
   <a class="brand" href="/" aria-label="سوق بشرى الرقمي"><img src="/assets/brand/mark-96.webp" alt="" width="34" height="34"><span><b>سوق بشرى</b><small>الرقمي</small></span></a>
@@ -85,9 +93,12 @@ ${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld).replace(
   <div><h3>للناشرين</h3><a href="/publisher">لوحة الناشر</a><a href="/help/publish-app">نشر تطبيق</a><a href="/help/publish-book">نشر كتاب</a><a href="/policies/publisher">اتفاقية الناشر</a></div>
   <div><h3>المساعدة</h3><a href="/help">مركز المساعدة</a><a href="/contact">تواصل معنا</a><a href="/policies/refunds">الاسترداد</a><a href="/help/security">الإبلاغ عن ثغرة</a></div>
   <div><h3>السياسات</h3><a href="/policies/terms">شروط الاستخدام</a><a href="/policies/privacy">الخصوصية</a><a href="/policies/content">سياسة المحتوى</a><a href="/policies/copyright">الملكية الفكرية</a></div></nav>
+  <p><button class="theme-btn" data-theme-toggle type="button">المظهر: تلقائي</button></p>
   <p class="legal">© ${new Date().getFullYear()} البشرى للتكنولوجيا • الأسعار بالجنيه السوداني وتظهر كاملة قبل الدفع • لا نبيع بياناتك.</p>
 </div></footer>
-<nav class="tabbar" aria-label="الأقسام">${tabs.map(([k, h, t, i]) => `<a href="${h}"${tab === k ? ' aria-current="page"' : ""}>${i}<span>${t}</span></a>`).join("")}</nav>
+<nav class="tabbar" aria-label="الأقسام">${[tabs[0], tabs[1], ["home", "/", "الرئيسية", null], tabs[2], tabs[3]].map(([k, h, t, i]) => k === "home"
+    ? `<a class="mid" href="/"${tab === "home" ? ' aria-current="page"' : ""}><span class="orb"><img src="/assets/brand/mark-96.webp" alt="" width="38" height="38"></span><span>${t}</span></a>`
+    : `<a href="${h}"${tab === k ? ' aria-current="page"' : ""}>${i}<span>${t}</span></a>`).join("")}</nav>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="/assets/market.js" type="module"></script>
 </body></html>`;

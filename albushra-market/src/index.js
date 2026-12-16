@@ -3,7 +3,7 @@
 //   admin  (admin.albushra.app): dashboard + installable admin phone app (PWA + push)
 import { Router } from "./router.js";
 import { errorResponse, html, json, redirect, assertSameOrigin, clientIp, secure, HttpError } from "./lib/http.js";
-import { currentSession } from "./lib/auth.js";
+import { currentSession, tokenSession } from "./lib/auth.js";
 import { all, one, run, now, settings, setSetting, parse, limit, auditNow } from "./lib/db.js";
 import { authRoutes } from "./api/auth.js";
 import { publicRoutes } from "./api/public.js";
@@ -45,7 +45,10 @@ export default {
       }
       if (url.pathname.startsWith("/api/")) assertSameOrigin(request, url, !!env.DEV_MODE);
       const c = { env, request, url, ip: clientIp(request), waitUntil: (p) => ctx.waitUntil(p), user: null, params: {} };
-      c.user = await currentSession(env, request);
+      // Publisher API tokens: market host only, and only for publishing endpoints.
+      c.user = request.headers.get("authorization") && !adminHost && url.pathname.startsWith("/api/")
+        ? await tokenSession(env, request, url)
+        : await currentSession(env, request);
 
       // Optional extra wall for the admin host: Cloudflare Access.
       if (adminHost && env.ACCESS_AUD && !(await accessOk(request, env))) {

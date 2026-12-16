@@ -241,4 +241,14 @@ await admin.post("/api/admin/team", { email: "publisher@example.com", role: "con
 await admin.post("/api/admin/team", { email: "buyer@example.com", role: "finance" });
 ok("separation of duties: publisher cannot be made staff; buyer promoted to finance");
 
+// Publisher API token: create with 2FA, use for publishing only.
+const tk = (await pub.post("/api/publisher/tokens", { name: "CI", days: 90, code: await totp(pubSecret) })).data.token;
+const tokenClient = async (path, opts = {}) => fetch(BASE + path, { method: opts.method || "GET", headers: { authorization: `Bearer ${tk}`, "x-bushra": "1", ...(opts.host ? { "x-dev-host": opts.host } : {}), ...(opts.body ? { "content-type": "application/json" } : {}) }, body: opts.body ? JSON.stringify(opts.body) : undefined });
+assert.equal((await tokenClient("/api/publisher/overview")).status, 200);
+assert.equal((await tokenClient("/api/publisher/payouts", { method: "POST", body: { amount: 5000 } })).status, 403);
+assert.equal((await tokenClient("/api/publisher/tokens", { method: "POST", body: {} })).status, 403);
+assert.notEqual((await tokenClient("/api/admin/me", { host: "admin.albushra.app" })).status, 200);
+if (process.env.TOKEN_OUT) (await import("node:fs")).writeFileSync(process.env.TOKEN_OUT, tk);
+ok("publisher API token: works for publishing, refused for payouts, new tokens and the admin host");
+
 console.log(`\nall ${step} steps passed`);

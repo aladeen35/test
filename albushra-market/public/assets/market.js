@@ -259,3 +259,58 @@ async function settingsView() {
   $("#pw").addEventListener("submit", async (e) => { e.preventDefault(); try { await api("/api/auth/password", { method: "POST", body: Object.fromEntries(new FormData(e.target)) }); toast("تغيّرت كلمة المرور وخرجنا من الأجهزة الأخرى", "ok"); e.target.reset(); } catch (er) { fail(er); } });
   $("#ro").addEventListener("click", async () => { try { await api("/api/auth/sessions/revoke-others", { method: "POST", body: {} }); toast("تم", "ok"); settingsView(); } catch (er) { fail(er); } });
 }
+
+// ------------------------------------------------------------ house-style motion
+// The tapped card's icon flies into the item page header (cross-document view transition).
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("a.card");
+  if (!a) return;
+  document.querySelectorAll(".card .ic").forEach((x) => (x.style.viewTransitionName = ""));
+  const ic = a.querySelector(".ic");
+  if (ic) ic.style.viewTransitionName = "bm-hero-icon";
+}, true);
+window.addEventListener("pageshow", () => document.querySelectorAll(".card .ic").forEach((x) => (x.style.viewTransitionName = "")));
+
+// Theme: auto (follows the phone) → light → dark
+const themeBtn = document.querySelector("[data-theme-toggle]");
+const THEMES = [["", "تلقائي"], ["light", "فاتح"], ["dark", "داكن"]];
+function paintTheme() {
+  const cur = localStorage.getItem("bm_theme") || "";
+  if (themeBtn) themeBtn.textContent = `المظهر: ${THEMES.find((t) => t[0] === cur)[1]}`;
+}
+themeBtn?.addEventListener("click", () => {
+  const cur = localStorage.getItem("bm_theme") || "";
+  const next = THEMES[(THEMES.findIndex((t) => t[0] === cur) + 1) % THEMES.length][0];
+  if (next) { localStorage.setItem("bm_theme", next); document.documentElement.setAttribute("data-theme", next); }
+  else { localStorage.removeItem("bm_theme"); document.documentElement.removeAttribute("data-theme"); }
+  paintTheme();
+});
+paintTheme();
+
+// Welcome sheet on the first visit (after the opening splash), like the apps' onboarding.
+const SLIDES = [
+  ["ثقة يمكنك التحقق منها", "كل ناشر هنا موثّق الهوية، وكل تطبيق ولعبة وكتاب يُفحص آلياً ثم يراجعه إنسان قبل أن يصلك.", '<svg viewBox="0 0 24 24" class="big"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3Z" fill="none" stroke="currentColor"/><path d="m8.5 12 2.5 2.5 4.5-5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/></svg>'],
+  ["بطاقة الثقة لكل عمل", "قبل التنزيل ترى نتيجة الفحص، والأذونات بالعربية، ومكتبات التتبّع، وبصمة التوقيع لتتحقق بنفسك.", '<svg viewBox="0 0 24 24" class="big"><rect x="4" y="3" width="16" height="18" rx="3" fill="none" stroke="currentColor"/><path d="M8 8h8M8 12h8M8 16h5" stroke="currentColor" stroke-linecap="round"/></svg>'],
+  ["ادفع بأمان، أو انشر عملك", "السعر واضح بالجنيه، والدفع داخل المنصة فقط، والاسترداد مكتوب. ولديك تطبيق أو كتاب؟ انشره مجاناً.", '<svg viewBox="0 0 24 24" class="big"><rect x="2.5" y="6" width="19" height="12" rx="2.5" fill="none" stroke="currentColor"/><circle cx="12" cy="12" r="2.8" fill="none" stroke="currentColor"/></svg>'],
+];
+function onboarding() {
+  if (localStorage.getItem("bm_seen") || document.body.dataset.page !== "home") return;
+  const wrap = document.createElement("div");
+  wrap.className = "onb-wrap";
+  wrap.innerHTML = '<div class="onb" role="dialog" aria-modal="true" aria-label="مرحباً بك"><button class="skip" type="button">تخطّي</button><div class="slide"></div><div class="foot"><div class="dots"></div><button class="btn primary" type="button">التالي</button></div></div>';
+  document.body.append(wrap);
+  let i = 0;
+  const done = () => { localStorage.setItem("bm_seen", "1"); wrap.classList.remove("on"); setTimeout(() => wrap.remove(), 400); };
+  const draw = () => {
+    const [t, p, art] = SLIDES[i];
+    wrap.querySelector(".slide").outerHTML = `<div class="slide"><div class="art"><i></i><i></i>${art}</div><h2>${t}</h2><p>${p}</p></div>`;
+    wrap.querySelector(".dots").innerHTML = SLIDES.map((_, n) => `<i class="${n === i ? "on" : ""}"></i>`).join("");
+    wrap.querySelector(".foot .btn").textContent = i === SLIDES.length - 1 ? "ابدأ التصفح" : "التالي";
+  };
+  draw();
+  wrap.querySelector(".skip").addEventListener("click", done);
+  wrap.querySelector(".foot .btn").addEventListener("click", () => (i < SLIDES.length - 1 ? (i++, draw()) : done()));
+  wrap.addEventListener("click", (e) => { if (e.target === wrap) done(); });
+  requestAnimationFrame(() => requestAnimationFrame(() => wrap.classList.add("on")));
+}
+setTimeout(onboarding, document.documentElement.classList.contains("splashing") ? 2300 : 400);

@@ -41,7 +41,7 @@ const NAV = [
 ];
 const can = (area) => ME && ME.areas.includes(area);
 const path = () => location.pathname.replace(/^\/+|\/+$/g, "");
-function nav(to) { history.pushState({}, "", to); render(); }
+function nav(to) { history.pushState({}, "", to); if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.startViewTransition(() => render()); else render(); }
 document.addEventListener("click", (e) => {
   const a = e.target.closest("a[data-nav]");
   if (a && !e.metaKey && !e.ctrlKey) { e.preventDefault(); nav(a.getAttribute("href")); }
@@ -508,6 +508,7 @@ async function settings() {
       <label>موافقة شخصين فوق (ج.س)<input name="four_eyes_above" type="number" value="${esc(s.four_eyes_above)}" ${admin ? "" : "disabled"}></label>
       <label>مهلة الدفع (ساعات)<input name="order_ttl_hours" type="number" value="${esc(s.order_ttl_hours)}" ${admin ? "" : "disabled"}></label>
       <label>مهلة مراجعة الأعمال (ساعات)<input name="review_sla_hours" type="number" value="${esc(s.review_sla_hours)}" ${admin ? "" : "disabled"}></label>
+      <label>أقصى عدد أعمال في المراجعة لكل ناشر<input name="max_open_reviews" type="number" min="1" max="100" value="${esc(s.max_open_reviews || 10)}" ${admin ? "" : "disabled"}></label>
       <label>مهلة التوثيق (ساعات)<input name="kyc_sla_hours" type="number" value="${esc(s.kyc_sla_hours)}" ${admin ? "" : "disabled"}></label>
       <label>حذف صور الهوية بعد (أيام، 0 = فوراً)<input name="kyc_retention_days" type="number" min="0" max="90" value="${esc(s.kyc_retention_days)}" ${admin ? "" : "disabled"}></label>
       <h3>حساب استلام المدفوعات (يظهر في صفحة الدفع فقط)</h3>
