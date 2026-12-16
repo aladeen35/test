@@ -5,7 +5,7 @@ Marketplace for Arabic/Sudanese apps, games and books, built from the
 
 | Host | What |
 |---|---|
-| `beta.albushra.app` (later the apex) | Storefront (server-rendered, SEO, Open Graph, JSON-LD), account area, publisher portal `/publisher` |
+| `store.albushra.app` (later the apex) | Storefront (server-rendered, SEO, Open Graph, JSON-LD), account area, publisher portal `/publisher` |
 | `admin.albushra.app` | Admin dashboard + installable admin phone app (PWA) with instant Web Push |
 
 Stack: Workers + D1 (SQLite) + R2 + Workers Assets, vanilla JS, no build step.

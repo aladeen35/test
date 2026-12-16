@@ -1387,7 +1387,7 @@
     },
     {
       "id": "store",
-      "subdomain": "store",
+      "subdomain": "shop",
       "name": {
         "ar": "متجر البشرى",
         "en": "Albushra Store"
@@ -1430,8 +1430,8 @@
       ],
       "android": "sa.bushra.store",
       "notes": {
-        "ar": "قاعدة D1 لم تُنشأ بعد (المعرّف في wrangler.jsonc ما زال صفريًا). بعد النشر غيّر الربط إلى proxy نحو عنوان workers.dev أو أضف store.albushra.app كنطاق مخصص للـ Worker.",
-        "en": "The D1 database is not created yet (placeholder id in wrangler.jsonc). After deploying, switch the route to proxy its workers.dev URL or attach store.albushra.app as a Worker custom domain."
+        "ar": "قاعدة D1 لم تُنشأ بعد (المعرّف في wrangler.jsonc ما زال صفريًا). بعد النشر غيّر الربط إلى proxy نحو عنوان workers.dev أو أضف shop.albushra.app كنطاق مخصص للـ Worker (store.albushra.app صار لسوق بشرى الرقمي).",
+        "en": "The D1 database is not created yet (placeholder id in wrangler.jsonc). After deploying, switch the route to proxy its workers.dev URL or attach shop.albushra.app as a Worker custom domain (store.albushra.app now serves AlBushra Market)."
       }
     },
     {

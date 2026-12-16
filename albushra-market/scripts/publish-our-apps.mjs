@@ -1,6 +1,6 @@
 // Publishes Al-Bushra Technology's own apps (catalog/our-apps.json) through the
 // normal publisher API, so every APK goes through the same scan + human review.
-//   MARKET_PUBLISHER_TOKEN=bmk_... node scripts/publish-our-apps.mjs [--base https://beta.albushra.app] [--only bushra,jenan] [--dry]
+//   MARKET_PUBLISHER_TOKEN=bmk_... node scripts/publish-our-apps.mjs [--base https://store.albushra.app] [--only bushra,jenan] [--dry]
 // Idempotent: an app already in review, or already published at the same
 // versionCode, is skipped; a draft or "changes requested" version is reused.
 import { readFileSync, writeFileSync, existsSync, mkdirSync, appendFileSync } from "node:fs";
@@ -9,7 +9,7 @@ import { analyzeApk } from "../src/scan/apk.js";
 import { bytesReader } from "../src/scan/zip.js";
 
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : d; };
-const BASE = (arg("base", process.env.MARKET_BASE || "https://beta.albushra.app")).replace(/\/$/, "");
+const BASE = (arg("base", process.env.MARKET_BASE || "https://store.albushra.app")).replace(/\/$/, "");
 const ONLY = (arg("only", process.env.MARKET_ONLY || "") || "").split(",").map((s) => s.trim()).filter(Boolean);
 const DRY = process.argv.includes("--dry");
 const TOKEN = process.env.MARKET_PUBLISHER_TOKEN;

@@ -39,7 +39,7 @@ export function adminRoutes(r) {
   r.on("GET", "/api/admin/me", async (c) => {
     const u = await requireStaff(c);
     const areas = Object.entries(CAN).filter(([, roles]) => roles.includes(u.role)).map(([a]) => a);
-    return json({ ok: true, user: { id: u.id, name: u.name, email: u.email, role: u.role, role_ar: ROLE_AR[u.role] }, areas, events: STAFF_EVENTS });
+    return json({ ok: true, user: { id: u.id, name: u.name, email: u.email, role: u.role, role_ar: ROLE_AR[u.role] }, areas, events: STAFF_EVENTS, market: c.env.MARKET_ORIGIN || "https://store.albushra.app" });
   });
 
   r.on("GET", "/api/admin/badges", async (c) => {

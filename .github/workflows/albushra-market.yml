@@ -102,4 +102,4 @@ jobs:
         if: steps.gate.outputs.ok == 'true'
         run: |
           sleep 15
-          for u in https://beta.albushra.app/ https://admin.albushra.app/; do echo "$(curl -s -o /dev/null -w '%{http_code}' "$u") $u"; done
+          for u in https://store.albushra.app/ https://beta.albushra.app/ https://admin.albushra.app/; do echo "$(curl -s -o /dev/null -w '%{http_code}' "$u") $u"; done
