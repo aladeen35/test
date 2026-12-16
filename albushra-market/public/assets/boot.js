@@ -3,6 +3,8 @@
 (function () {
   var d = document.documentElement;
   try {
+    var l = (document.cookie.match(/(?:^|; )bm_lang=(en|ar)/) || [])[1] || localStorage.getItem("bm_lang");
+    if (l === "en" && d.lang !== "en") { d.lang = "en"; d.dir = "ltr"; }
     var t = localStorage.getItem("bm_theme");
     if (t) d.setAttribute("data-theme", t);
     var standalone = matchMedia("(display-mode: standalone)").matches;

@@ -98,3 +98,18 @@ test("markdown renderer escapes html", () => {
   assert.ok(!h.includes("<script>") && h.includes("<b>غامق</b>") && h.includes('href="/help"'));
   assert.ok(!md("[x](javascript:alert(1))").includes("href"));
 });
+
+test("i18n: dictionary, numbers, quotes, months, bullets and server HTML", async () => {
+  const { makeTranslator, translateHtml } = await import("../public/assets/i18n/engine.js");
+  const EN = (await import("../public/assets/i18n/en.js")).default;
+  const t = makeTranslator(EN);
+  assert.equal(t("تنزيل مجاني"), "Free download");
+  assert.equal(t("▲ ١٢٪ عن الـ٣٠ يوماً السابقة"), "▲ 12% vs the previous 30 days");
+  assert.equal(t("١٥ ديسمبر ٢٠٢٦"), "15 Dec 2026");
+  assert.equal(t("نتائج «العاب»"), "Results for “العاب”");
+  assert.equal(t("استوديو النيل • لعبة • ٣٫٤ م.ب • مجاني"), "استوديو النيل • Game • 3.4 MB • Free");
+  assert.equal(t("وُثّقت هويتك في 16 Dec 2026. شارة «ناشر موثّق» ظاهرة في متجرك."), "Your identity was verified on 16 Dec 2026. The “verified publisher” badge shows on your store.");
+  assert.equal(t("اسم تطبيق لا يعرفه القاموس"), "اسم تطبيق لا يعرفه القاموس");
+  const html = translateHtml('<html lang="ar" dir="rtl"><b>١٥</b> <a title="بحث">بحث</a><script>var x="بحث"</script></html>', t);
+  assert.equal(html, '<html lang="en" dir="ltr"><b>15</b> <a title="Search">Search</a><script>var x="بحث"</script></html>');
+});

@@ -271,6 +271,17 @@ document.addEventListener("click", (e) => {
 }, true);
 window.addEventListener("pageshow", () => document.querySelectorAll(".card .ic").forEach((x) => (x.style.viewTransitionName = "")));
 
+// Header buttons: language (reloads in the other language) and day/night.
+const SUN = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>', MOON = '<svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>';
+import("/assets/i18n/client.js").then(({ setLang, setTheme }) => {
+  const en = document.documentElement.lang === "en";
+  document.querySelectorAll("[data-lang-toggle]").forEach((b) => { b.textContent = en ? "ع" : "EN"; b.onclick = () => setLang(en ? "ar" : "en"); });
+  const dark = () => (document.documentElement.getAttribute("data-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark";
+  const paint = () => document.querySelectorAll("[data-theme-cycle]").forEach((b) => { b.innerHTML = dark() ? SUN : MOON; b.title = dark() ? "الوضع النهاري" : "الوضع الليلي"; });
+  document.querySelectorAll("[data-theme-cycle]").forEach((b) => (b.onclick = () => { setTheme(dark() ? "light" : "dark"); paint(); paintTheme(); }));
+  paint();
+});
+
 // Theme: auto (follows the phone) → light → dark
 const themeBtn = document.querySelector("[data-theme-toggle]");
 const THEMES = [["", "تلقائي"], ["light", "فاتح"], ["dark", "داكن"]];

@@ -121,3 +121,34 @@ table.t th{color:var(--dim);font-weight:600;font-size:12px;background:var(--bg2)
 .qc:active{transform:scale(.985)}
 .kpi,.panel{box-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 14px 30px -20px rgba(0,0,0,.6)}
 dialog{background:#2b2d47}
+.kpi .dl{display:block;font-size:12px;margin-top:3px;color:var(--dim)}
+.kpi .dl.good{color:var(--ok)}.kpi .dl.bad{color:var(--bad)}
+.kpi b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.why{font-size:12.5px;color:var(--mute);margin:6px 2px 0}.why b{color:var(--text)}
+.empty-chart{display:grid;place-items:center;gap:10px;text-align:center;min-height:120px;padding:14px;border:1px dashed var(--line2);border-radius:10px;color:var(--mute)}
+.empty-chart p{margin:0}
+.launch ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.launch li{display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:center;padding:8px 10px;border-radius:8px;background:var(--bg2)}
+.launch li.done{opacity:.6}.launch li.done span:first-child{color:var(--ok)}
+.warnbar{background:rgba(242,184,75,.12);border-color:rgba(242,184,75,.5);color:#ffd88f}
+
+.iconbtn{font:800 13px var(--font)}
+/* Day mode for the admin app (night stays the default, like the reference report) */
+html[data-theme=light]{--bg:#f4f1ea;--bg2:#ece6da;--panel:#ffffff;--panel2:#f3eee4;--line:#e2d9c8;--line2:#d3c6ae;--text:#1c1e33;--mute:#5d6180;--dim:#8a8da6;--gold:#c99a2e;--gold2:#8a6410;color-scheme:light}
+html[data-theme=light] body{background:var(--bg)}
+html[data-theme=light] .side{background:#fffdf8;border-color:var(--line)}
+html[data-theme=light] .side a.n[aria-current],html[data-theme=light] .lst li a{color:#7a5608}
+html[data-theme=light] .period button{background:#fff;color:var(--text)}
+html[data-theme=light] .period button[aria-pressed=true]{background:var(--gold);color:#241a00}
+html[data-theme=light] .kpi.gold b{color:#9a6f12}
+html[data-theme=light] .mtab{background:rgba(255,253,248,.92)}
+html[data-theme=light] dialog{background:#fff}
+html[data-theme=light] .kpi,html[data-theme=light] .panel{box-shadow:0 1px 2px rgba(60,40,20,.06),0 12px 28px -18px rgba(60,40,20,.3)}
+html[data-theme=light] .alert-bar{color:#8a1c24}
+html[data-theme=light] .warnbar{color:#7a4a00}
+html[data-theme=light] .verdict.green,html[data-theme=light] .pill.green,html[data-theme=light] .pill.ok{color:#16653f}
+html[data-theme=light] .verdict.yellow,html[data-theme=light] .pill.yellow,html[data-theme=light] .pill.warn{color:#7a4a00}
+html[data-theme=light] .verdict.red,html[data-theme=light] .pill.red,html[data-theme=light] .pill.bad{color:#9b1c25}
+html[data-theme=light] .pill.info{color:#2d4fb0}
+html[data-theme=light] .challenge{color:#8a6410}
+[dir=ltr] .side a.n[aria-current]{box-shadow:inset 3px 0 0 var(--gold)}

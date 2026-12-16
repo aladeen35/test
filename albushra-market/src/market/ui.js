@@ -82,6 +82,7 @@ ${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld).replace(
 ${SPLASH}
 <a class="skip" href="#main">تخطَّ إلى المحتوى</a>
 <header class="top"><div class="wrap">
+  <span class="hbtns"><button class="hbtn" type="button" data-lang-toggle aria-label="English / العربية">EN</button><button class="hbtn" type="button" data-theme-cycle aria-label="المظهر: نهاري أو ليلي"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg></button></span>
   <a class="brand" href="/" aria-label="سوق بشرى الرقمي"><img src="/assets/brand/mark-96.webp" alt="" width="34" height="34"><span><b>سوق بشرى</b><small>الرقمي</small></span></a>
   <form class="search" action="/search" role="search"><label class="sr" for="q">بحث</label>${ICON.search}<input id="q" name="q" type="search" placeholder="ابحث عن تطبيق، لعبة أو كتاب…" value="${esc(c.url.searchParams.get("q") || "")}" autocomplete="off" enterkeyhint="search"></form>
   <nav class="topnav">${tabs.slice(0, 3).map(([k, h, t]) => `<a href="${h}"${tab === k ? ' aria-current="page"' : ""}>${t}</a>`).join("")}<a class="pub" href="/publisher">انشر عملك</a><a class="acct" href="/account" data-acct>${ICON.user}<span>حسابي</span></a></nav>
@@ -100,6 +101,7 @@ ${SPLASH}
     ? `<a class="mid" href="/"${tab === "home" ? ' aria-current="page"' : ""}><span class="orb"><img src="/assets/brand/mark-96.webp" alt="" width="38" height="38"></span><span>${t}</span></a>`
     : `<a href="${h}"${tab === k ? ' aria-current="page"' : ""}>${i}<span>${t}</span></a>`).join("")}</nav>
 <div id="toast" role="status" aria-live="polite"></div>
+<script src="/assets/i18n/client.js" type="module"></script>
 <script src="/assets/market.js" type="module"></script>
 </body></html>`;
 }
