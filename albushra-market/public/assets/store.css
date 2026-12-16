@@ -116,3 +116,15 @@ body[data-page=home] .top .search{visibility:visible}
 .perms li{min-width:0}.perms li span{min-width:0;flex:1 1 60%}.perms code{word-break:break-all;overflow-wrap:anywhere;min-width:0;font-size:11.5px}
 .kv dd,.hash{overflow-wrap:anywhere}
 main.wrap{overflow-x:clip}
+/* Bottom bar: a slightly larger centre circle, centred on the bar (not hanging below it) */
+@media (max-width:860px){
+  .tabbar{align-items:center;min-height:68px}
+  .tabbar a.mid{min-height:58px}
+  .tabbar a.mid .orb{top:50%;left:50%;transform:translate(-50%,-50%);width:66px;height:66px;border-width:4px;
+    box-shadow:0 10px 24px -8px rgba(10,20,48,.75),0 0 0 1px var(--line),inset 0 1px 0 rgba(255,255,255,.22);transition:transform .2s cubic-bezier(.2,.8,.2,1)}
+  .tabbar a.mid:active .orb{transform:translate(-50%,-50%) scale(.94)}
+  .tabbar a.mid .orb img{width:42px;height:42px}
+  .tabbar a.mid span:not(.orb){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .tabbar a.mid[aria-current] .orb{box-shadow:0 10px 24px -8px rgba(10,20,48,.75),0 0 0 3px color-mix(in srgb,var(--install) 45%,transparent),inset 0 1px 0 rgba(255,255,255,.22)}
+}
+@media (max-width:860px){.tabbar a.mid{align-self:stretch;position:relative}.tabbar a.mid .orb{margin:0}}
