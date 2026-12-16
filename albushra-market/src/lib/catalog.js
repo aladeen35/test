@@ -45,6 +45,8 @@ export async function itemDetail(env, slug, { viewer } = {}) {
   const scan = v ? parse(v.scan_json) : {};
   const history = await all(env, "SELECT version_name, version_code, published_at, release_notes FROM versions WHERE item_id = ? AND stage IN ('approved','superseded') ORDER BY seq DESC LIMIT 10", r.id);
   const reviews = await all(env, "SELECT r.rating, r.body, r.created_at, u.name FROM reviews r JOIN users u ON u.id = r.user_id WHERE r.item_id = ? AND r.status = 'visible' ORDER BY r.created_at DESC LIMIT 30", r.id);
+  const distRows = await all(env, "SELECT rating, COUNT(*) AS n FROM reviews WHERE item_id = ? AND status = 'visible' GROUP BY rating", r.id);
+  const dist = [5, 4, 3, 2, 1].map((s) => ({ stars: s, n: (distRows.find((x) => x.rating === s) || {}).n || 0 }));
   return {
     ...card(r),
     description: r.description, age: r.age_rating, disclosures: parse(r.disclosures_json), book: parse(r.book_json), status: r.status,
@@ -60,6 +62,17 @@ export async function itemDetail(env, slug, { viewer } = {}) {
       pdf: scan.kind === "pdf" ? { pages: scan.pages, version: scan.version } : null, reviewedAt: v.decided_at,
       findings: (scan.findings || []).filter((f) => f.level === "ok" || f.code === "trackers" || f.code === "cleartext"),
     },
-    history, reviews,
+    history, reviews, dist,
   };
+}
+
+// Home banners: featured (or most downloaded) works with their first screenshot.
+export async function banners(env, limit = 5) {
+  const rows = await all(env, `${CARD_SQL} WHERE i.status = 'published' ORDER BY i.featured DESC, i.downloads DESC, i.published_at DESC LIMIT ?`, limit);
+  const out = [];
+  for (const r of rows) {
+    const shot = await one(env, "SELECT key FROM media WHERE item_id = ? AND kind = 'shot' ORDER BY sort LIMIT 1", r.id);
+    out.push({ ...card(r), shot: shot ? mediaUrl(shot.key) : null, summary: r.summary });
+  }
+  return out;
 }

@@ -325,3 +325,21 @@ function onboarding() {
   requestAnimationFrame(() => requestAnimationFrame(() => wrap.classList.add("on")));
 }
 setTimeout(onboarding, document.documentElement.classList.contains("splashing") ? 2300 : 400);
+
+// Banner carousel: live "n/total" counter while swiping, gentle autoplay that stops on touch.
+document.querySelectorAll(".banners").forEach((b) => {
+  const track = b.querySelector(".btrack"), slides = [...b.querySelectorAll(".bslide")], count = b.querySelector(".bcount b");
+  if (!track || slides.length < 2) return;
+  const en = document.documentElement.lang === "en";
+  const fmt = (n) => n.toLocaleString(en ? "en-GB" : "ar-EG");
+  const current = () => { const w = slides[0].getBoundingClientRect().width + 12; return Math.min(slides.length - 1, Math.round(Math.abs(track.scrollLeft) / w)); };
+  track.addEventListener("scroll", () => { if (count) count.textContent = fmt(current() + 1); }, { passive: true });
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  let timer = setInterval(() => {
+    const next = (current() + 1) % slides.length;
+    slides[next].scrollIntoView({ behavior: "smooth", block: "nearest", inline: "start" });
+  }, 5500);
+  const stop = () => { clearInterval(timer); timer = null; };
+  ["pointerdown", "touchstart", "wheel", "keydown"].forEach((ev) => track.addEventListener(ev, stop, { passive: true, once: true }));
+  document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); });
+});

@@ -49,10 +49,50 @@ export function cardHtml(it, { wide = false } = {}) {
     </span></a>`;
 }
 
-export function rail(title, items, more) {
+export function rail(title, items, more, sub = "") {
   if (!items.length) return "";
-  return `<section class="rail"><header><h2>${esc(title)}</h2>${more ? `<a href="${esc(more)}">عرض الكل</a>` : ""}</header>
-    <div class="row">${items.map((i) => cardHtml(i)).join("")}</div></section>`;
+  return `<section class="rail"><header><div><h2>${esc(title)}</h2>${sub ? `<p class="rsub">${esc(sub)}</p>` : ""}</div>${more ? `<a class="more" href="${esc(more)}" aria-label="عرض الكل">عرض الكل <span aria-hidden="true">‹</span></a>` : ""}</header>
+    <div class="row">${items.map((i) => gcard(i)).join("")}</div></section>`;
+}
+
+// Store card (Galaxy Store style): icon, name, publisher, price or a round get button.
+export function gcard(it) {
+  return `<a class="gcard t-${it.type}" href="${esc(it.url)}">
+    <span class="gic">${it.icon ? `<img src="${esc(it.icon)}" alt="" loading="lazy" decoding="async">` : `<span class="ph">${esc(it.title.slice(0, 1))}</span>`}</span>
+    <b class="ti">${esc(it.title)}</b>
+    <span class="pb">${esc(it.store.name)}</span>
+    <span class="gfoot">${it.rating ? `<span class="rt">${ICON.star}${ar(it.rating)}</span>` : it.isNew ? '<span class="new">جديد</span>' : `<span class="sz">${size(it.size)}</span>`}
+      ${it.price ? `<span class="gprice">${money(it.price)}</span>` : `<span class="gget" aria-label="تنزيل مجاني">${ICON.dl}</span>`}</span></a>`;
+}
+
+// Ranked row (Top charts): rank, icon, name, publisher · category, rating, action pill.
+export function rankRow(it, n) {
+  return `<a class="rrow" href="${esc(it.url)}"><span class="rk">${ar(n)}</span>
+    <span class="ric">${it.icon ? `<img src="${esc(it.icon)}" alt="" loading="lazy">` : `<span class="ph">${esc(it.title.slice(0, 1))}</span>`}</span>
+    <span class="rtx"><b class="ti">${esc(it.title)}</b><span class="pb">${esc(it.store.name)}${it.store.verified ? ICON.verified : ""}</span>
+      <span class="rmeta">${it.rating ? `<span class="rt">${ICON.star}${ar(it.rating)}</span>` : ""}<span>${esc(it.category_ar || "")}</span>${it.size ? `<span>${size(it.size)}</span>` : ""}</span></span>
+    <span class="rbtn${it.price ? " paid" : ""}">${it.price ? money(it.price) : "تنزيل"}</span></a>`;
+}
+
+// Pill tabs under the header (Galaxy Store "Featured | Top charts").
+export function ptabs(cur) {
+  const tabs = [["home", "/", "مميزة"], ["top", "/top", "الأكثر تحميلاً"], ["apps", "/apps", "التطبيقات"], ["games", "/games", "الألعاب"], ["books", "/books", "الكتب"], ["cats", "/categories", "الفئات"]];
+  return `<nav class="ptabs" aria-label="أقسام السوق">${tabs.map(([k, h, t]) => `<a href="${h}"${k === cur ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</nav>`;
+}
+
+// Banner carousel with a "1/5" counter.
+export function bannerCarousel(slides) {
+  if (!slides.length) return "";
+  return `<section class="banners" aria-roledescription="carousel" aria-label="مميزة"><div class="btrack" tabindex="0">${slides.map((s, i) => s.html ? `<div class="bslide brand" role="group" aria-label="${i + 1} / ${slides.length}">${s.html}</div>` : `
+    <a class="bslide" href="${esc(s.url)}" role="group" aria-label="${i + 1} / ${slides.length}">
+      ${s.shot ? `<span class="bbg" style="background-image:url('${esc(s.shot)}')"></span>` : ""}
+      <span class="bshade"></span>
+      ${s.shot ? `<span class="bphone"><img src="${esc(s.shot)}" alt="" loading="${i ? "lazy" : "eager"}"></span>` : ""}
+      <span class="btext"><span class="blabel">${s.price ? money(s.price) : s.type === "game" ? "لعبة مميزة" : s.type === "book" ? "كتاب مميز" : "تطبيق مميز"}</span>
+        <span class="bt"><span class="bic">${s.icon ? `<img src="${esc(s.icon)}" alt="">` : ""}</span><b>${esc(s.title)}</b></span>
+        ${s.summary ? `<span class="bsum">${esc(s.summary)}</span>` : ""}
+        <span class="bcta">${s.price ? "عرض" : "تنزيل مجاني"}</span></span></a>`).join("")}</div>
+    <span class="bcount" aria-live="polite"><b>${ar(1)}</b>/${ar(slides.length)}</span></section>`;
 }
 
 export const SPLASH = `<div class="splash" aria-hidden="true"><i class="s-circle"></i><i class="s-ring"></i><i class="s-dot"></i>
@@ -76,7 +116,7 @@ ${canonical ? `<link rel="canonical" href="${esc(origin + canonical)}">` : ""}${
 <link rel="icon" href="/assets/brand/mark-96.webp"><link rel="apple-touch-icon" href="/assets/brand/mark-192.png"><link rel="manifest" href="/manifest.webmanifest">
 <link rel="preload" href="/assets/fonts/ibm-plex-sans-arabic-400-arabic.woff2" as="font" type="font/woff2" crossorigin>
 <script src="/assets/boot.js"></script>
-<link rel="stylesheet" href="/assets/market.css"><link rel="stylesheet" href="/assets/glass.css"><link rel="stylesheet" href="/assets/motion.css">
+<link rel="stylesheet" href="/assets/market.css"><link rel="stylesheet" href="/assets/glass.css"><link rel="stylesheet" href="/assets/motion.css"><link rel="stylesheet" href="/assets/store.css">
 ${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld).replace(/</g, "\\u003c")}</script>` : ""}
 </head><body data-page="${esc(page || "")}">
 ${SPLASH}

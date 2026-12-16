@@ -1,5 +1,13 @@
 // English for dialogs, toasts and server messages (shown only after an action).
 export default {
+  "مميزة": "Featured", "الأكثر تحميلاً": "Top charts", "الفئات": "Categories", "أقسام السوق": "Market sections", "جديد ومحدّث حديثاً": "New & recently updated",
+  "ترتيب حسب التنزيلات الحقيقية بلا تكرار": "Ranked by real downloads, without duplicates", "من البشرى للتكنولوجيا": "Made by Al-Bushra Technology", "تطبيقات وألعاب الناشر المؤسس": "Apps and games by the founding publisher",
+  "لعبة مميزة": "Featured game", "كتاب مميز": "Featured book", "تطبيق مميز": "Featured app", "عرض": "View", "تنزيل": "Download", "تنزيل الكتاب": "Download the book", "اقرأ الدليل": "Read the guide",
+  "كل ناشر موثّق، وكل عمل مفحوص قبل أن يصلك": "Every publisher verified, every work scanned before it reaches you", "{n} ناشر موثّق": "{n} verified publishers", "{n} عمل مفحوص": "{n} scanned works",
+  "هوية رسمية ومطابقة وجه حي": "Official ID and a live face match", "أذونات، تتبّع، برمجيات خبيثة، تجربة بشرية": "Permissions, trackers, malware, a human test", "التحديث بتوقيع مختلف يُوقف آلياً": "An update with a different signature is stopped automatically",
+  "خلال 7 أيام إن لم يعمل": "Within 7 days if it doesn't work", "الترتيب بالتنزيلات الحقيقية: تنزيل واحد لكل حساب أو جهاز، لا نقرات.": "Ranked by real downloads: one per account or device, not clicks.",
+  "لا توجد أعمال منشورة بعد.": "Nothing published yet.", "فحص آلي": "Automated scan", "فحص الفيروسات": "Virus scan", "مراجعة بشرية": "Human review", "مرات التنزيل": "Downloads", "الفئة العمرية": "Age rating",
+  "صفحة": "pages", "لا تقييمات بعد": "No ratings yet", "التقييمات والمراجعات": "Ratings & reviews", "تنزيل مجاني": "Free download",
   "ملف المتجر ورقم واتساب": "Store profile and WhatsApp", "أضف رقم واتساب (إجباري) ومعرّف تلجرام (اختياري)": "Add a WhatsApp number (required) and a Telegram handle (optional)", "الاسم والرابط والشعار والنبذة وواتساب": "Name, link, logo, about and WhatsApp",
   "رقم واتساب": "WhatsApp number", "معرّف تلجرام": "Telegram handle", "اختياري": "optional", "إجباري — نتواصل معك عليه بشأن أعمالك ومدفوعاتك": "Required — we contact you on it about your works and payments",
   "إجباري، بالصيغة الدولية": "Required, in international format", "رقم واتساب بالصيغة الدولية مطلوب، مثل +{n}": "A WhatsApp number in international format is required, e.g. +{n}",

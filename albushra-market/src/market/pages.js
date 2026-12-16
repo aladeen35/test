@@ -1,9 +1,9 @@
 // Storefront pages. Every page has a real, shareable URL (SEO + Open Graph).
 import { html, esc, notFound, redirect, HttpError } from "../lib/http.js";
 import { all, one, settings, parse } from "../lib/db.js";
-import { listItems, itemDetail, TYPE_AR, card, CARD_SQL } from "../lib/catalog.js";
+import { listItems, itemDetail, TYPE_AR, card, CARD_SQL, banners } from "../lib/catalog.js";
 import { mediaUrl } from "../lib/files.js";
-import { layout, rail, cardHtml, ICON, ar, money, size, date, compact, RISK } from "./ui.js";
+import { layout, rail, cardHtml, gcard, rankRow, ptabs, bannerCarousel, ICON, ar, money, size, date, compact, RISK } from "./ui.js";
 import { POLICIES, HELP } from "../content/policies.js";
 import { transparency } from "../api/public.js";
 
@@ -14,6 +14,8 @@ export function pageRoutes(r) {
   r.on("GET", "/", home);
   for (const [path, type] of Object.entries(TYPES)) r.on("GET", `/${path}`, (c) => typePage(c, type));
   r.on("GET", "/category/:slug", categoryPage);
+  r.on("GET", "/top", topPage);
+  r.on("GET", "/categories", categoriesPage);
   for (const t of ["app", "game", "book"]) r.on("GET", `/${t}/:slug`, (c) => itemPage(c, t));
   r.on("GET", "/store/:slug", storePage);
   r.on("GET", "/search", searchPage);
@@ -32,47 +34,38 @@ export function pageRoutes(r) {
 }
 
 async function home(c) {
-  const [featured, apps, games, books, top, pinned, t] = await Promise.all([
-    listItems(c.env, { featured: true, limit: 8 }),
+  const [bn, apps, games, books, top, pinned, t, ours] = await Promise.all([
+    banners(c.env, 5),
     listItems(c.env, { type: "app", limit: 12 }),
     listItems(c.env, { type: "game", limit: 12 }),
     listItems(c.env, { type: "book", limit: 12 }),
-    listItems(c.env, { sort: "top", limit: 12 }),
+    listItems(c.env, { sort: "top", limit: 5 }),
     one(c.env, `${CARD_SQL} WHERE i.status = 'published' AND i.pinned = 1 AND i.type = 'book' ORDER BY i.published_at LIMIT 1`),
     transparency(c.env),
+    listItems(c.env, { store: "albushra", limit: 12 }),
   ]);
   const guide = pinned ? card(pinned) : null;
+  const trustSlide = { html: `<div class="deco"><i></i><i></i><i></i></div><span class="btext"><span class="blabel">${ICON.shield} ثقة يمكنك التحقق منها</span>
+    <span class="bt"><b>كل ناشر موثّق، وكل عمل مفحوص قبل أن يصلك</b></span>
+    <span class="bsum">${ar(t.verified_publishers)} ناشر موثّق • ${ar(t.published_items)} عمل مفحوص • بصمة توقيع لكل تطبيق</span>
+    <a class="bcta" href="/transparency">تقرير الشفافية</a></span>` };
+  const guideSlide = guide ? { html: `<span class="btext"><span class="blabel">${ICON.pin} الدليل الرسمي — مجاني</span><span class="bt"><b>${esc(guide.title)}</b></span>
+    <span class="bsum">كيف تنزّل وتشتري بأمان، وكيف تنشر عملك بحقوق محفوظة</span><a class="bcta" href="${esc(guide.url)}">اقرأ الدليل</a></span>${guide.icon ? `<img class="bcover" src="${esc(guide.icon)}" alt="">` : ""}` } : null;
+  const slides = [...bn.slice(0, 4), trustSlide, ...(guideSlide ? [guideSlide] : [])];
   const body = `
-  <section class="hero2">
-    <div class="deco"><i></i><i></i><i></i></div>
-    <div class="inner">
-      <div>
-        <span class="eyebrow">${ICON.shield} ثقة يمكنك التحقق منها</span>
-        <h1>أهلاً بك في سوق بشرى<span>تطبيقات وألعاب وكتب عربية وسودانية، من ناشرين موثّقين، مفحوصة قبل أن تصلك</span></h1>
-        <form class="hsearch" action="/search" role="search"><label class="sr" for="hq">بحث</label>${ICON.search}<input id="hq" name="q" type="search" placeholder="ابحث عن تطبيق، لعبة أو كتاب…" enterkeyhint="search" autocomplete="off"></form>
-        <div class="pillars">
-          <span>${ICON.verified}<b>${ar(t.verified_publishers)}</b> ناشر موثّق</span>
-          <span>${ICON.shield}<b>${ar(t.published_items)}</b> عمل مفحوص</span>
-          <span>${ICON.key}بصمة توقيع لكل تطبيق</span>
-        </div>
-      </div>
-      ${guide ? `<a class="guide" href="${esc(guide.url)}"><span class="gpin">${ICON.pin} مثبّت</span><img src="${esc(guide.icon || "/assets/brand/mark-192.png")}" alt="" width="84" height="116"><span><small>الدليل الرسمي — مجاني</small><b>${esc(guide.title)}</b><em>كيف تنزّل وتشتري بأمان، وكيف تنشر عملك بحقوق محفوظة</em></span></a>` : ""}
-    </div>
-  </section>
-  ${featured.length ? `<section class="feat" aria-label="مميزة"><div class="row">${featured.map((i) => cardHtml(i, { wide: true })).join("")}</div></section>` : ""}
-  ${rail("أحدث التطبيقات", apps, "/apps")}
+  ${ptabs("home")}
+  ${bannerCarousel(slides)}
+  ${rail("جديد ومحدّث حديثاً", [...apps, ...games].sort((x, y) => (y.isNew ? 1 : 0) - (x.isNew ? 1 : 0)).slice(0, 12), "/apps")}
+  ${top.length ? `<section class="rail"><header><div><h2>الأكثر تحميلاً</h2><p class="rsub">ترتيب حسب التنزيلات الحقيقية بلا تكرار</p></div><a class="more" href="/top">عرض الكل <span aria-hidden="true">‹</span></a></header><div class="rlist">${top.map((x, i) => rankRow(x, i + 1)).join("")}</div></section>` : ""}
   ${rail("ألعاب", games, "/games")}
+  ${rail("من البشرى للتكنولوجيا", ours, "/store/albushra", "تطبيقات وألعاب الناشر المؤسس")}
   ${rail("الكتب", books, "/books")}
-  ${rail("الأكثر تحميلاً", top, "/apps?sort=top")}
-  <section class="promise">
-    <h2>لماذا سوق بشرى؟</h2>
-    <div class="grid3">
-      <article>${ICON.verified}<h3>ناشر موثّق قبل أي عمل</h3><p>هوية رسمية ومطابقة وجه حي لكل صاحب متجر. لا استثناءات.</p></article>
-      <article>${ICON.shield}<h3>فحص معلن لكل إصدار</h3><p>تحليل أذونات، كشف مكتبات التتبّع والمفاتيح المكشوفة، وفحص برمجيات خبيثة، ثم تجربة بشرية.</p></article>
-      <article>${ICON.key}<h3>حماية من اختطاف التطبيقات</h3><p>أي تحديث بتوقيع مختلف يُوقف آلياً. ونعرض بصمة SHA-256 لتتحقق بنفسك.</p></article>
-      <article>${ICON.lock}<h3>دفع آمن داخل المنصة فقط</h3><p>لا تحوّل لأي رقم خارج صفحة الدفع الرسمية. رقم العملية لا يُستخدم مرتين.</p></article>
-      <article>${ICON.check}<h3>استرداد مكتوب</h3><p>ما لا يعمل أو يختلف جوهرياً عن وصفه يُسترد خلال 7 أيام. <a href="/policies/refunds">السياسة</a></p></article>
-      <article>${ICON.flag}<h3>شفافية</h3><p>ننشر أرقام المراجعة والرفض والإزالة. <a href="/transparency">تقرير الشفافية</a></p></article>
+  <section class="promise compact">
+    <div class="pgrid">
+      <a href="/help/how-review">${ICON.verified}<b>ناشر موثّق قبل أي عمل</b><span>هوية رسمية ومطابقة وجه حي</span></a>
+      <a href="/help/how-review">${ICON.shield}<b>فحص معلن لكل إصدار</b><span>أذونات، تتبّع، برمجيات خبيثة، تجربة بشرية</span></a>
+      <a href="/help/verify-file">${ICON.key}<b>حماية من اختطاف التطبيقات</b><span>التحديث بتوقيع مختلف يُوقف آلياً</span></a>
+      <a href="/policies/refunds">${ICON.check}<b>استرداد مكتوب</b><span>خلال 7 أيام إن لم يعمل</span></a>
     </div>
     <a class="cta" href="/publisher">لديك تطبيق أو لعبة أو كتاب؟ انشره مجاناً ←</a>
   </section>`;
@@ -80,6 +73,23 @@ async function home(c) {
     body, canonical: "/", tab: "home", page: "home",
     jsonld: { "@context": "https://schema.org", "@type": "WebSite", name: "سوق بشرى الرقمي", url: c.url.origin, potentialAction: { "@type": "SearchAction", target: `${c.url.origin}/search?q={q}`, "query-input": "required name=q" } },
   }), 200, { "cache-control": "public, max-age=60" });
+}
+
+async function topPage(c) {
+  const type = TYPES[c.url.searchParams.get("in")] || null;
+  const items = await listItems(c.env, { type, sort: "top", limit: 50 });
+  const body = `${ptabs("top")}
+    <header class="ph"><h1>الأكثر تحميلاً</h1><nav class="seg">${[["", "الكل"], ["apps", "تطبيقات"], ["games", "ألعاب"], ["books", "كتب"]].map(([k, t]) => `<a href="/top${k ? `?in=${k}` : ""}"${(c.url.searchParams.get("in") || "") === k ? ' aria-current="true"' : ""}>${t}</a>`).join("")}</nav></header>
+    <p class="muted small">الترتيب بالتنزيلات الحقيقية: تنزيل واحد لكل حساب أو جهاز، لا نقرات.</p>
+    ${items.length ? `<div class="rlist">${items.map((x, i) => rankRow(x, i + 1)).join("")}</div>` : '<div class="empty"><p>لا توجد أعمال منشورة بعد.</p></div>'}`;
+  return html(layout(c, { title: "الأكثر تحميلاً", body, canonical: "/top", tab: "top" }), 200, { "cache-control": "public, max-age=120" });
+}
+
+async function categoriesPage(c) {
+  const cats = await all(c.env, "SELECT c.*, (SELECT COUNT(*) FROM items i WHERE i.category = c.slug AND i.status = 'published') AS n FROM categories c ORDER BY c.type, c.sort");
+  const block = (type, title) => `<section class="rail"><header><h2>${title}</h2></header><div class="catgrid">${cats.filter((x) => x.type === type).map((x) => `<a href="/category/${x.slug}"><b>${esc(x.name_ar)}</b><span>${ar(x.n)}</span></a>`).join("")}</div></section>`;
+  const body = `${ptabs("cats")}<header class="ph"><h1>الفئات</h1></header>${block("app", "التطبيقات")}${block("game", "الألعاب")}${block("book", "الكتب")}`;
+  return html(layout(c, { title: "الفئات", body, canonical: "/categories" }), 200, { "cache-control": "public, max-age=300" });
 }
 
 function sortTabs(c, base) {
@@ -91,9 +101,9 @@ async function typePage(c, type) {
   const cats = await all(c.env, "SELECT * FROM categories WHERE type = ? ORDER BY sort", type);
   const items = await listItems(c.env, { type, sort: c.url.searchParams.get("sort") || "new", limit: 48 });
   const path = Object.keys(TYPES).find((k) => TYPES[k] === type);
-  const body = `<header class="ph hero-lite"><h1>${TYPE_TITLE[type]}</h1>${sortTabs(c, `/${path}`)}</header>
+  const body = `${ptabs(path)}<header class="ph"><h1>${TYPE_TITLE[type]}</h1>${sortTabs(c, `/${path}`)}</header>
     <nav class="chips" aria-label="الفئات">${cats.map((k) => `<a href="/category/${k.slug}">${esc(k.name_ar)}</a>`).join("")}</nav>
-    ${items.length ? `<div class="grid">${items.map((i) => cardHtml(i)).join("")}</div>` : empty(type)}`;
+    ${items.length ? `<div class="ggrid">${items.map((i) => gcard(i)).join("")}</div>` : empty(type)}`;
   return html(layout(c, { title: TYPE_TITLE[type], body, canonical: `/${path}`, tab: path }), 200, { "cache-control": "public, max-age=60" });
 }
 
@@ -103,8 +113,8 @@ async function categoryPage(c) {
   const items = await listItems(c.env, { category: cat.slug, sort: c.url.searchParams.get("sort") || "new", limit: 48 });
   const path = Object.keys(TYPES).find((k) => TYPES[k] === cat.type);
   const body = `<nav class="crumbs"><a href="/${path}">${TYPE_TITLE[cat.type]}</a> ‹ <span>${esc(cat.name_ar)}</span></nav>
-    <header class="ph hero-lite"><h1>${esc(cat.name_ar)}</h1>${sortTabs(c, `/category/${cat.slug}`)}</header>
-    ${items.length ? `<div class="grid">${items.map((i) => cardHtml(i)).join("")}</div>` : empty(cat.type)}`;
+    <header class="ph"><h1>${esc(cat.name_ar)}</h1>${sortTabs(c, `/category/${cat.slug}`)}</header>
+    ${items.length ? `<div class="ggrid">${items.map((i) => gcard(i)).join("")}</div>` : empty(cat.type)}`;
   return html(layout(c, { title: `${cat.name_ar} — ${TYPE_TITLE[cat.type]}`, body, canonical: `/category/${cat.slug}`, tab: path }));
 }
 
@@ -129,24 +139,23 @@ async function itemPage(c, type) {
   const body = `
   ${it.status !== "published" ? `<p class="banner warn">معاينة: هذا العمل ${it.status === "suspended" ? "موقوف" : "غير منشور"} ولا يراه الجمهور.</p>` : ""}
   <article class="item" data-item="${esc(it.id)}" data-price="${it.price}" data-title="${esc(it.title)}">
-    <header class="ih">
+    <header class="ih2">
       <div class="iicon${isBook ? " cover" : ""}">${it.icon ? `<img src="${esc(it.icon)}" alt="${esc(it.title)}">` : `<span class="ph">${esc(it.title.slice(0, 1))}</span>`}</div>
       <div class="imeta">
         <h1>${esc(it.title)}</h1>
-        <a class="istore" href="/store/${esc(it.store.slug)}">${esc(it.store.name)}${it.store.verified ? `${ICON.verified}<span class="vtag">ناشر موثّق</span>` : ""}</a>
-        ${it.summary ? `<p class="isum">${esc(it.summary)}</p>` : ""}
-        <div class="iact"><button class="btn primary big" data-get>${it.price ? `${ICON.lock} شراء بـ ${money(it.price)}` : isBook ? `${ICON.books} تنزيل الكتاب مجاناً` : `${ICON.dl} تنزيل مجاني`}</button>
-        <span class="safe ${riskCls}">${ICON.shield}${riskTxt}</span></div>
-        ${it.price ? '<p class="fine">السعر نهائي بلا رسوم مخفية. الدفع داخل المنصة فقط. <a href="/policies/refunds">الاسترداد خلال 7 أيام</a> إن لم يعمل أو اختلف عن وصفه.</p>' : ""}
+        <a class="istore" href="/store/${esc(it.store.slug)}">${esc(it.store.name)}${it.store.verified ? ICON.verified : ""}</a>
+        <a class="checks" href="#trust">${it.store.verified ? `<span>${ICON.check}ناشر موثّق</span>` : ""}<span class="${riskCls}">${ICON.check}فحص آلي</span>${t.av && t.av.engines ? `<span>${ICON.check}فحص الفيروسات</span>` : ""}${t.reviewedAt ? `<span>${ICON.check}مراجعة بشرية</span>` : ""}</a>
       </div>
     </header>
-    <dl class="stats">
-      <div><dt>التقييم</dt><dd>${stars}</dd></div>
-      <div><dt>التنزيلات</dt><dd><span class="big">${compact(it.downloads)}</span></dd></div>
-      <div><dt>الحجم</dt><dd><span class="big">${size(v.size)}</span></dd></div>
-      <div><dt>${isBook ? "الصفحات" : "الإصدار"}</dt><dd><span class="big">${isBook ? (bk.pages ? ar(bk.pages) : t.pdf?.pages ? ar(t.pdf.pages) : "—") : esc(v.name || "—")}</span></dd></div>
-      <div><dt>العمر</dt><dd><span class="big">${esc(it.age || "4+")}</span></dd></div>
+    <div class="iact2"><button class="btn install" data-get>${it.price ? `شراء بـ ${money(it.price)}` : isBook ? "تنزيل الكتاب" : "تنزيل"}</button></div>
+    ${it.price ? '<p class="fine">السعر نهائي بلا رسوم مخفية. الدفع داخل المنصة فقط. <a href="/policies/refunds">الاسترداد خلال 7 أيام</a> إن لم يعمل أو اختلف عن وصفه.</p>' : ""}
+    <dl class="stats2">
+      <div><dd>${it.rating ? `${ar(it.rating)} ${ICON.star}` : "جديد"}</dd><dt>${it.ratings ? `${ar(it.ratings)} تقييم` : "لا تقييمات بعد"}</dt></div>
+      <div><dd>${compact(it.downloads)}</dd><dt>مرات التنزيل</dt></div>
+      <div><dd>${esc(it.age || "4+")}</dd><dt>الفئة العمرية</dt></div>
+      <div><dd>${isBook ? (bk.pages ? ar(bk.pages) : t.pdf?.pages ? ar(t.pdf.pages) : "—") : size(v.size)}</dd><dt>${isBook ? "صفحة" : "الحجم"}</dt></div>
     </dl>
+    ${it.summary ? `<p class="isum2">${esc(it.summary)}</p>` : ""}
     ${it.video ? `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${esc(it.video)}" title="فيديو تعريفي" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>` : ""}
     ${it.shots.length ? `<div class="shots" tabindex="0" aria-label="لقطات الشاشة">${it.shots.map((s, n) => `<img src="${esc(s)}" alt="لقطة ${n + 1}" loading="lazy">`).join("")}</div>` : ""}
     <section class="box"><h2>عن ${isBook ? "الكتاب" : type === "game" ? "اللعبة" : "التطبيق"}</h2><div class="desc">${para(it.description)}</div>
@@ -190,7 +199,9 @@ async function itemPage(c, type) {
       <div><dt>السعر</dt><dd>${money(it.price)}</dd></div>
     </dl>${it.history.length > 1 ? `<details><summary>سجل الإصدارات (${ar(it.history.length)})</summary><ul class="hist">${it.history.map((h) => `<li><b>${esc(h.version_name || "")}</b> — ${date(h.published_at)}${h.release_notes ? `<br><span class="muted">${esc(h.release_notes.slice(0, 200))}</span>` : ""}</li>`).join("")}</ul></details>` : ""}</section>
 
-    <section class="box" id="reviews"><h2>التقييمات</h2>
+    <section class="box" id="reviews"><h2>التقييمات والمراجعات</h2>
+      <div class="rsum"><div class="rbig"><b>${it.rating ? ar(it.rating) : "—"}</b><span class="stars">${"★".repeat(Math.round(it.rating || 0))}${"☆".repeat(5 - Math.round(it.rating || 0))}</span><small>${ar(it.ratings || 0)} تقييم</small></div>
+        <ul class="rdist">${it.dist.map((d) => `<li><span>${ar(d.stars)}★</span><i><b style="width:${it.ratings ? Math.round((d.n / it.ratings) * 100) : 0}%"></b></i></li>`).join("")}</ul></div>
       <p class="muted small">التقييم متاح فقط لمن نزّل العمل أو اشتراه فعلاً.</p>
       <div data-review-form></div>
       ${it.reviews.length ? `<ul class="reviews">${it.reviews.map((rv) => `<li><header><b>${esc(rv.name)}</b><span class="stars" aria-label="${rv.rating} من 5">${"★".repeat(rv.rating)}${"☆".repeat(5 - rv.rating)}</span><time>${date(rv.created_at)}</time></header>${rv.body ? `<p>${esc(rv.body)}</p>` : ""}</li>`).join("")}</ul>` : '<p class="muted">لا تقييمات بعد.</p>'}
