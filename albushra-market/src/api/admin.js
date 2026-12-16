@@ -211,7 +211,7 @@ export function adminRoutes(r) {
     const s = await settings(c.env);
     const rows = await all(c.env, `SELECT k.id, k.kind, k.status, k.doc_type, k.data_json, k.created_at, k.decided_at, k.reason, p.store_name, p.slug, u.email, u.name
       FROM kyc_cases k JOIN users u ON u.id = k.user_id LEFT JOIN publishers p ON p.user_id = k.user_id WHERE k.status = ? ORDER BY k.created_at ASC LIMIT 200`, status);
-    return json({ ok: true, sla_hours: Number(s.kyc_sla_hours), items: rows.map((k) => { const d = parse(k.data_json); return { id: k.id, kind: k.kind, status: k.status, docType: k.doc_type, created_at: k.created_at, due_at: k.created_at + Number(s.kyc_sla_hours) * H, decided_at: k.decided_at, reason: k.reason, store: k.store_name, email: k.email, name: d.legalName || d.holder || k.name, country: d.country, flags: [d.duplicateOf ? "وثيقة مستخدمة في حساب آخر" : null, k.kind === "payout" && !d.nameMatch ? "الاسم لا يطابق الهوية" : null].filter(Boolean) }; }) });
+    return json({ ok: true, sla_hours: Number(s.kyc_sla_hours), items: rows.map((k) => { const d = parse(k.data_json); return { id: k.id, kind: k.kind, status: k.status, docType: k.doc_type, created_at: k.created_at, due_at: k.created_at + Number(s.kyc_sla_hours) * H, decided_at: k.decided_at, reason: k.reason, store: k.store_name, email: k.email, name: d.legalName || d.holder || k.name, country: d.country, flags: [d.duplicateOf ? "وثيقة مستخدمة في حساب آخر" : null, k.kind === "payout" && !d.nameMatch ? "الاسم لا يطابق الهوية" : null, d.payout && !d.payout.nameMatch ? "اسم حساب الاستلام لا يطابق الهوية" : null].filter(Boolean), withPayout: !!d.payout }; }) });
   });
 
   r.on("GET", "/api/admin/kyc/:id", async (c) => {
@@ -221,12 +221,12 @@ export function adminRoutes(r) {
     const p = await one(c.env, "SELECT p.*, u.email, u.phone, u.created_at AS user_created, u.email_verified, u.totp_enabled FROM publishers p JOIN users u ON u.id = p.user_id WHERE p.user_id = ?", k.user_id);
     const prior = await all(c.env, "SELECT id, kind, status, reason, created_at, decided_at FROM kyc_cases WHERE user_id = ? AND id != ? ORDER BY created_at DESC", k.user_id, k.id);
     const files = parse(k.files_json, []);
-    const labels = k.kind === "payout" ? ["إثبات ملكية الحساب"] : k.doc_type === "passport" ? ["صفحة الجواز", "السيلفي الحي"] : ["وجه الوثيقة", "ظهر الوثيقة", "السيلفي الحي"];
+    const labels = parse(k.data_json).fileLabels || (k.kind === "payout" ? ["إثبات ملكية الحساب"] : k.doc_type === "passport" ? ["صفحة الجواز", "السيلفي الحي"] : ["وجه الوثيقة", "ظهر الوثيقة", "السيلفي الحي"]);
     return json({
       ok: true,
       case: { id: k.id, kind: k.kind, status: k.status, docType: k.doc_type, last4: k.doc_last4, challenge: k.challenge, data: parse(k.data_json), created_at: k.created_at, decided_at: k.decided_at, reason: k.reason, filesDeleted: !!k.files_deleted_at, isMe: k.user_id === u.id,
         files: k.files_deleted_at ? [] : files.map((_, n) => ({ label: labels[n] || `ملف ${n + 1}`, url: `/api/admin/kyc/${k.id}/file/${n}` })) },
-      publisher: p && { store: p.store_name, slug: p.slug, bio: p.bio, website: p.website, level: p.level, status: p.status, email: p.email, phone: p.phone, since: p.user_created, emailVerified: !!p.email_verified, totp: !!p.totp_enabled, logo: mediaUrl(p.logo_key) },
+      publisher: p && { store: p.store_name, slug: p.slug, bio: p.bio, website: p.website, whatsapp: p.whatsapp, telegram: p.telegram, level: p.level, status: p.status, email: p.email, phone: p.phone, since: p.user_created, emailVerified: !!p.email_verified, totp: !!p.totp_enabled, logo: mediaUrl(p.logo_key) },
       prior,
     });
   });
@@ -256,6 +256,10 @@ export function adminRoutes(r) {
     const reason = reasonOf(b, approveIt ? 0 : 10);
     const d = parse(k.data_json);
     if (approveIt && k.kind === "payout" && !d.nameMatch && reason.length < 20) throw bad("الاسم لا يطابق الهوية: اكتب سبب القبول (شركة/تفويض موثّق)");
+    // The identity request may carry the payout method: approve both, or the identity only.
+    const payoutOk = approveIt && k.kind === "identity" && d.payout && b.payout !== "reject";
+    if (payoutOk && !d.payout.nameMatch && reason.length < 20) throw bad("اسم حساب الاستلام لا يطابق الهوية: اكتب سبب قبوله، أو اعتمد الهوية فقط");
+    const payoutReason = approveIt && d.payout && b.payout === "reject" ? str(b.payoutReason, { min: 10, max: 500, name: "سبب رفض وسيلة الاستلام" }) : null;
     const p = await one(c.env, "SELECT * FROM publishers WHERE user_id = ?", k.user_id);
     const s = await settings(c.env);
     const ops = [stmt(c.env, "UPDATE kyc_cases SET status = ?, reviewer_id = ?, reason = ?, decided_at = ? WHERE id = ?", approveIt ? "approved" : "rejected", u.id, reason || null, now(), k.id),
@@ -264,6 +268,9 @@ export function adminRoutes(r) {
       ops.push(approveIt
         ? stmt(c.env, "UPDATE publishers SET level = MAX(level, 2), status = 'verified', verified_at = ?, reject_reason = NULL WHERE user_id = ?", now(), k.user_id)
         : stmt(c.env, "UPDATE publishers SET status = 'rejected', reject_reason = ? WHERE user_id = ?", reason, k.user_id));
+      if (payoutOk) ops.push(stmt(c.env, "UPDATE publishers SET level = 3, seller_at = COALESCE(seller_at, ?), payout_json = ? WHERE user_id = ?",
+        now(), JSON.stringify({ method: d.payout.method, holder: d.payout.holder, account: d.payout.account, bankName: d.payout.bankName }), k.user_id));
+      if (approveIt) ops.push(stmt(c.env, "UPDATE kyc_cases SET data_json = ? WHERE id = ?", JSON.stringify({ ...d, payoutDecision: d.payout ? (payoutOk ? "approved" : "rejected") : null, payoutReason }), k.id));
     } else if (approveIt) {
       ops.push(stmt(c.env, "UPDATE publishers SET level = 3, seller_at = COALESCE(seller_at, ?), payout_json = ?, payout_changed_at = ? WHERE user_id = ?",
         now(), JSON.stringify({ method: d.method, holder: d.holder, account: d.account, bankName: d.bankName }), p.payout_json ? now() : null, k.user_id));
@@ -271,9 +278,13 @@ export function adminRoutes(r) {
     await batch(c.env, ops);
     if (Number(s.kyc_retention_days) === 0) await deleteKycFiles(c.env, k);
     const email = (await one(c.env, "SELECT email FROM users WHERE id = ?", k.user_id)).email;
-    const what = k.kind === "identity" ? "توثيق الهوية" : "وسيلة استلام الأموال";
+    const what = k.kind === "identity" ? (d.payout ? "توثيق الهوية ووسيلة الاستلام" : "توثيق الهوية") : "وسيلة استلام الأموال";
+    const okBody = k.kind !== "identity" ? "يمكنك الآن البيع والسحب"
+      : payoutOk ? "يمكنك الآن إرسال أعمالك للمراجعة والبيع والسحب. ظهرت شارة «ناشر موثّق» في متجرك"
+      : payoutReason ? `اعتُمدت هويتك ويمكنك نشر الأعمال المجانية. لم تُعتمد وسيلة الاستلام: ${payoutReason}`
+      : "يمكنك الآن إرسال أعمالك للمراجعة. ظهرت شارة «ناشر موثّق» في متجرك";
     await notifyUser(c.env, c, k.user_id, `kyc.${approveIt ? "approved" : "rejected"}`, approveIt ? `✅ اعتُمد ${what}` : `لم يُعتمد ${what}`,
-      approveIt ? (k.kind === "identity" ? "يمكنك الآن إرسال أعمالك للمراجعة. ظهرت شارة «ناشر موثّق» في متجرك" : "يمكنك الآن البيع والسحب") : `السبب: ${reason}. صحّح وأعد التقديم`, "/publisher#/verify", { email });
+      approveIt ? okBody : `السبب: ${reason}. صحّح وأعد التقديم`, "/publisher#/verify", { email });
     return json({ ok: true });
   });
 

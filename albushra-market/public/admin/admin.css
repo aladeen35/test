@@ -152,3 +152,6 @@ html[data-theme=light] .verdict.red,html[data-theme=light] .pill.red,html[data-t
 html[data-theme=light] .pill.info{color:#2d4fb0}
 html[data-theme=light] .challenge{color:#8a6410}
 [dir=ltr] .side a.n[aria-current]{box-shadow:inset 3px 0 0 var(--gold)}
+
+.kv dd{unicode-bidi:plaintext}
+.kv dd:is(:lang(ar)) {}

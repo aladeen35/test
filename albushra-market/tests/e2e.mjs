@@ -85,7 +85,8 @@ ok("payment account set from admin settings");
 await register(pub, "ناشر تجريبي", "publisher@example.com");
 const pubSecret = await enable2fa(pub);
 const logo = await pub.upload("logo", `${FX}/icon.png`, "image/png");
-await pub.post("/api/publisher/profile", { storeName: "استوديو أثير", slug: "atheer-studio", bio: "ألعاب تعليمية للأطفال", logoKey: logo });
+await pub.post("/api/publisher/profile", { storeName: "استوديو أثير", slug: "atheer-studio", bio: "ألعاب تعليمية للأطفال", logoKey: logo }, { expect: 400 }); // WhatsApp is required
+await pub.post("/api/publisher/profile", { storeName: "استوديو أثير", slug: "atheer-studio", bio: "ألعاب تعليمية للأطفال", logoKey: logo, whatsapp: "+249912345678", telegram: "@atheer_studio" });
 let r = await pub.post("/api/publisher/items", { type: "game", category: "kids-games", title: "ألعاب أثير وبشرى" });
 const v1 = r.data.versionId, item1 = r.data.itemId;
 await pub.post(`/api/publisher/versions/${v1}/submit`, { declare: true }, { expect: 403 });
@@ -95,17 +96,22 @@ const st = (await pub.post("/api/publisher/kyc/start")).data;
 const front = await pub.upload("kyc", `${FX}/id_front.jpg`, "image/jpeg");
 const back = await pub.upload("kyc", `${FX}/id_back.jpg`, "image/jpeg");
 const selfie = await pub.upload("kyc", `${FX}/selfie.jpg`, "image/jpeg");
-await pub.post("/api/publisher/kyc/submit", { caseId: st.caseId, legalName: "محمد أحمد علي حسن", birthDate: "1990-05-01", country: "السودان", city: "الخرطوم", address: "حي الرياض", phone: "+249912345678", docType: "national_id", docNumber: "1234-5678-90", docExpiry: "2030-01-01", frontKey: front, backKey: back, selfieKey: selfie, declare: true });
+const payProof = await pub.upload("kyc", `${FX}/receipt.jpg`, "image/jpeg");
+await pub.post("/api/publisher/kyc/submit", { caseId: st.caseId, legalName: "محمد أحمد علي حسن", birthDate: "1990-05-01", country: "السودان", city: "الخرطوم", address: "حي الرياض", whatsapp: "+249912345678", telegram: "atheer_studio", docType: "national_id", docNumber: "1234-5678-90", docExpiry: "2030-01-01", frontKey: front, backKey: back, selfieKey: selfie, payoutMethod: "bankak", payoutBank: "بنك الخرطوم", payoutHolder: "محمد أحمد علي حسن", payoutAccount: "9876543", payoutProofKey: payProof, declare: true });
 let q = (await admin.get("/api/admin/kyc")).data.items;
 assert.equal(q.length, 1);
 const kcase = (await admin.get(`/api/admin/kyc/${q[0].id}`)).data.case;
-assert.equal(kcase.files.length, 3);
+assert.equal(kcase.files.length, 4);
+assert.equal(kcase.data.payout.nameMatch, true);
+assert.equal(kcase.data.whatsapp, "+249912345678");
+assert.equal(kcase.data.telegram, "@atheer_studio");
 const img = await admin.get(kcase.files[0].url);
 assert.ok(img.data.byteLength > 1000);
 const notes = (await pub.get("/api/me/notifications")).data.notifications;
 assert.ok(notes.some((n) => n.kind === "kyc.file_opened"), "publisher is told when the file is opened");
 await admin.post(`/api/admin/kyc/${q[0].id}/decide`, { decision: "approve" });
-ok("KYC: docs uploaded privately, reviewer opened (publisher notified), approved → level 2");
+assert.equal((await pub.get("/api/publisher/overview")).data.publisher.level, 3);
+ok("one verification request (ID + selfie + WhatsApp + payout method): reviewer opened (publisher notified), approved → level 3 at once");
 
 const mediaKeys = [await pub.upload("media", `${FX}/icon.png`, "image/png"), await pub.upload("media", `${FX}/shot0.jpg`, "image/jpeg"), await pub.upload("media", `${FX}/shot1.jpg`, "image/jpeg")];
 const parts = await chunkedUpload(pub, v1, process.env.APK, "atheer.apk");
@@ -159,12 +165,7 @@ const parts2 = await chunkedUpload(pub, v2, process.env.APK2, "mushaf.apk");
 assert.ok(parts2 >= 2);
 ok(`resumable multi-part upload: ${parts2} parts of 10 MB`);
 
-// Paid sales need level 3: payout method in the legal name.
-const proof = await pub.upload("kyc", `${FX}/receipt.jpg`, "image/jpeg");
-const pm = (await pub.post("/api/publisher/payout-method", { method: "bankak", bankName: "بنك الخرطوم", holder: "محمد أحمد علي حسن", account: "9876543", proofKey: proof, code: await totp(pubSecret) })).data;
-assert.equal(pm.nameMatch, true);
-q = (await admin.get("/api/admin/kyc")).data.items;
-await admin.post(`/api/admin/kyc/${q[0].id}/decide`, { decision: "approve" });
+// Paid sales need level 3 — already granted by the single verification request above.
 r = await pub.post("/api/publisher/items", { type: "book", category: "tech", title: "دليل سوق بشرى الرقمي" });
 const vb = r.data.versionId, itemB = r.data.itemId;
 await chunkedUpload(pub, vb, process.env.PDF, "guide.pdf");
@@ -177,7 +178,7 @@ const rb = (await admin.get(`/api/admin/reviews/${vb}`)).data;
 await admin.post(`/api/admin/reviews/${vb}/claim`);
 for (const [k] of rb.checklist) await admin.post(`/api/admin/reviews/${vb}/checklist`, { key: k, value: true });
 await admin.post(`/api/admin/reviews/${vb}/decide`, { decision: "approve" });
-ok(`level 3 payout verified (name match); paid PDF book scanned (risk=${v.risk}) and approved`);
+ok(`paid PDF book (needs level 3, already granted) scanned (risk=${v.risk}) and approved`);
 
 await register(buyer, "مشترٍ تجريبي", "buyer@example.com");
 await buyer.post(`/api/items/${itemB}/download`, null, { expect: 402 });
@@ -240,6 +241,20 @@ ok(`dashboard: ${ov.kpi.published} published, ${ov.kpi.downloads} downloads, ${a
 await admin.post("/api/admin/team", { email: "publisher@example.com", role: "content_reviewer" }, { expect: 403 });
 await admin.post("/api/admin/team", { email: "buyer@example.com", role: "finance" });
 ok("separation of duties: publisher cannot be made staff; buyer promoted to finance");
+
+// A publisher who will only publish free works skips the payout part of the single request.
+const pub2 = new Client("publisher2");
+await register(pub2, "ناشر مجاني", "free@example.com");
+await enable2fa(pub2);
+await pub2.post("/api/publisher/profile", { storeName: "مكتبة الحي", slug: "hay-library", bio: "", whatsapp: "00249911111111" });
+const st2 = (await pub2.post("/api/publisher/kyc/start")).data;
+const f2 = await pub2.upload("kyc", `${FX}/id_front.jpg`, "image/jpeg"), s2 = await pub2.upload("kyc", `${FX}/selfie.jpg`, "image/jpeg");
+await pub2.post("/api/publisher/kyc/submit", { caseId: st2.caseId, legalName: "سارة عثمان إبراهيم", birthDate: "1994-02-11", country: "السعودية", city: "الرياض", address: "حي النخيل", whatsapp: "bad", docType: "passport", docNumber: "P1234567", docExpiry: "2031-01-01", frontKey: f2, selfieKey: s2, skipPayout: true, declare: true }, { expect: 400 });
+await pub2.post("/api/publisher/kyc/submit", { caseId: st2.caseId, legalName: "سارة عثمان إبراهيم", birthDate: "1994-02-11", country: "السعودية", city: "الرياض", address: "حي النخيل", whatsapp: "+966500000000", docType: "passport", docNumber: "P1234567", docExpiry: "2031-01-01", frontKey: f2, selfieKey: s2, skipPayout: true, declare: true });
+const k2 = (await admin.get("/api/admin/kyc")).data.items.find((x) => x.store === "مكتبة الحي");
+await admin.post(`/api/admin/kyc/${k2.id}/decide`, { decision: "approve" });
+assert.equal((await pub2.get("/api/publisher/overview")).data.publisher.level, 2);
+ok("free-only publisher: one request without payout (WhatsApp validated) → level 2");
 
 // Publisher API token: create with 2FA, use for publishing only.
 const tk = (await pub.post("/api/publisher/tokens", { name: "CI", days: 90, code: await totp(pubSecret) })).data.token;
