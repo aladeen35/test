@@ -750,8 +750,43 @@ export async function overview(env, days) {
   const feed = await all(env, "SELECT kind, title, body, url, created_at FROM notifications WHERE user_id IS NULL ORDER BY created_at DESC LIMIT 12");
   const findings = await all(env, `SELECT json_extract(f.value, '$.code') AS code, json_extract(f.value, '$.level') AS level, COUNT(*) AS n FROM versions v, json_each(json_extract(v.scan_json, '$.findings')) f
     WHERE v.submitted_at > ? AND json_extract(f.value, '$.level') IN ('red','yellow') GROUP BY code, level ORDER BY n DESC LIMIT 8`, since);
+  // Same numbers for the previous period of equal length, so every KPI says
+  // what it is compared to (no "great month!" without a number).
+  const p0 = since - days * DAY;
+  const prev = await one(env, `SELECT
+    (SELECT COALESCE(SUM(amount),0) FROM orders WHERE status = 'paid' AND paid_at > ?1 AND paid_at <= ?2) AS sales,
+    (SELECT COALESCE(SUM(commission),0) FROM orders WHERE status = 'paid' AND paid_at > ?1 AND paid_at <= ?2) AS commission,
+    (SELECT COUNT(*) FROM orders WHERE status = 'paid' AND paid_at > ?1 AND paid_at <= ?2) AS orders,
+    (SELECT COUNT(*) FROM downloads WHERE created_at > ?1 AND created_at <= ?2) AS downloads,
+    (SELECT COUNT(*) FROM versions WHERE submitted_at > ?1 AND submitted_at <= ?2) AS submissions,
+    (SELECT AVG((decided_at - submitted_at) / 3600000.0) FROM versions WHERE decided_at > ?1 AND decided_at <= ?2 AND stage IN ('approved','superseded','rejected','changes_requested')) AS avg_review_h,
+    (SELECT COALESCE(SUM(amount),0) FROM orders WHERE status = 'refunded' AND paid_at > ?1 AND paid_at <= ?2) AS refunded,
+    (SELECT COUNT(*) FROM users WHERE created_at > ?1 AND created_at <= ?2) AS users_new`, p0, since);
+  // The biggest day in each series, with the item that made it, so a jump in
+  // a chart comes with one line saying what moved it.
+  const peakOf = async (table, dateCol, valueSql, where) => {
+    const top = await one(env, `SELECT strftime('%Y-%m-%d', ${dateCol} / 1000, 'unixepoch') AS d, ${valueSql} AS v FROM ${table} WHERE ${where} AND ${dateCol} > ? GROUP BY d ORDER BY v DESC LIMIT 1`, since);
+    if (!top || !top.v) return null;
+    const item = await one(env, `SELECT i.title, ${valueSql} AS v FROM ${table} x JOIN items i ON i.id = x.item_id WHERE ${where.replace(/\b(status|paid_at|created_at)\b/g, "x.$1")} AND strftime('%Y-%m-%d', x.${dateCol} / 1000, 'unixepoch') = ? GROUP BY i.id ORDER BY v DESC LIMIT 1`, top.d);
+    return { date: top.d, value: top.v, item: item ? item.title : null, itemValue: item ? item.v : 0 };
+  };
+  const peaks = {
+    sales: await peakOf("orders", "paid_at", "SUM(amount)", "status IN ('paid','refunded')"),
+    downloads: await peakOf("downloads", "created_at", "COUNT(*)", "1=1"),
+  };
+  // Launch checklist: what a new market still has to do, each with a button.
+  const bank = parse(s.bank_json);
+  const team = await one(env, "SELECT COUNT(*) AS n FROM users WHERE role IN ('content_reviewer','kyc_reviewer','finance','sysadmin')");
+  const launch = [
+    { key: "bank", done: !!(bank.account && bank.holder), url: "/settings" },
+    { key: "team", done: team.n >= 2, url: "/team" },
+    { key: "publisher", done: k.publishers > 0, url: "/kyc" },
+    { key: "item", done: k.published > 0, url: "/review" },
+    { key: "email", done: !!env.RESEND_API_KEY, url: "/settings" },
+    { key: "malware", done: !!env.VT_API_KEY, url: "/settings" },
+  ];
   return {
-    days, kpi: k, badges: await badges(env), sla_hours: Number(s.review_sla_hours), commission_pct: Number(s.commission_pct),
+    days, kpi: k, prev, peaks, launch, badges: await badges(env), sla_hours: Number(s.review_sla_hours), commission_pct: Number(s.commission_pct),
     commission_next: s.commission_next ? { pct: Number(s.commission_next), at: Number(s.commission_next_at) } : null,
     series: { dates, submissions: pick(subs), approved: pick(appr, 0, "a"), rejected: pick(appr, 0, "r"), sales: pick(sales, 0, "v"), commission: pick(sales, 0, "c"), downloads: pick(dls) },
     decisions, risk, byType, byCat,

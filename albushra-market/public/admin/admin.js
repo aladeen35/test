@@ -127,9 +127,15 @@ async function refreshBadges() {
   } catch (e) { if (e.status === 401) boot(); }
 }
 function top(title, extra = "") {
-  return `<div class="topbar"><h1>${title}</h1><span class="sp"></span>${extra}<button class="iconbtn" id="bell" aria-label="الإشعارات">${IC.bell}</button></div>${BADGES.downloadsOff ? '<div class="alert-bar">🛑 التنزيلات متوقفة الآن بمفتاح الطوارئ. <a href="/settings" data-nav>الإعدادات</a></div>' : ""}`;
+  return `<div class="topbar"><h1>${title}</h1><span class="sp"></span>${extra}<button class="iconbtn" data-lang-toggle aria-label="English / العربية">${document.documentElement.lang === "en" ? "ع" : "EN"}</button><button class="iconbtn" data-theme-cycle aria-label="نهاري / ليلي">${document.documentElement.getAttribute("data-theme") === "light" ? "☾" : "☀"}</button><button class="iconbtn" id="bell" aria-label="الإشعارات">${IC.bell}</button></div>${BADGES.downloadsOff ? '<div class="alert-bar">🛑 التنزيلات متوقفة الآن بمفتاح الطوارئ. <a href="/settings" data-nav>الإعدادات</a></div>' : ""}`;
 }
-function wireTop() { $("#bell")?.addEventListener("click", () => nav("/feed")); }
+function wireTop() {
+  $("#bell")?.addEventListener("click", () => nav("/feed"));
+  import("/assets/i18n/client.js").then(({ setLang, setTheme }) => {
+    $$("[data-lang-toggle]").forEach((b) => (b.onclick = () => setLang(document.documentElement.lang === "en" ? "ar" : "en")));
+    $$("[data-theme-cycle]").forEach((b) => (b.onclick = () => { const light = document.documentElement.getAttribute("data-theme") === "light"; setTheme(light ? "dark" : "light"); b.textContent = light ? "☀" : "☾"; }));
+  });
+}
 
 async function render() {
   if (!ME) return;
@@ -149,24 +155,46 @@ async function render() {
 async function overview() {
   if (!can("overview")) return reviewQueue();
   const d = await api(`/api/admin/overview?days=${PERIOD}`);
-  const k = d.kpi, s = d.series;
-  const lbl = s.dates.map((x) => new Date(x).toLocaleDateString("ar-EG", { day: "numeric", month: "short" }));
+  const k = d.kpi, s = d.series, pv = d.prev || {};
+  const lbl = s.dates.map((x) => dayName(x));
   const group = (arr) => { if (arr.length <= 31) return { v: arr, l: lbl }; const size = Math.ceil(arr.length / 24), v = [], l = []; for (let i = 0; i < arr.length; i += size) { v.push(arr.slice(i, i + size).reduce((a, b) => a + b, 0)); l.push(lbl[i]); } return { v, l }; };
   const sales = group(s.sales), subs = group(s.submissions), dls = group(s.downloads), appr = group(s.approved);
+  const periodName = { 7: "الـ٧ أيام السابقة", 30: "الـ٣٠ يوماً السابقة", 90: "الـ٩٠ يوماً السابقة", 365: "السنة السابقة" }[PERIOD];
   const periodBtns = `<div class="period" role="group" aria-label="الفترة">${[[7, "٧ أيام"], [30, "٣٠ يوماً"], [90, "٩٠ يوماً"], [365, "سنة"]].map(([v, t]) => `<button data-per="${v}" aria-pressed="${v === PERIOD}">${t}</button>`).join("")}</div>`;
   const types = { app: "تطبيقات", game: "ألعاب", book: "كتب" };
   const bt = Object.fromEntries(d.byType.map((x) => [x.type, x]));
-  const kpi = (v, label, sub, cls = "", sp) => `<div class="kpi ${cls}"><b>${v}</b><span>${label}</span>${sub ? `<small>${sub}</small>` : ""}${sp || ""}</div>`;
+  // KPI = the number (short, full on hover) + what it is compared to, coloured by meaning.
+  const delta = (cur, prev, upIsGood = true, unit = "") => {
+    if (!prev && !cur) return `<small class="dl">لا بيانات في ${periodName} للمقارنة</small>`;
+    if (!prev) return `<small class="dl">جديد — لا شيء في ${periodName}</small>`;
+    const pct = Math.round(((cur - prev) / prev) * 100);
+    if (pct === 0) return `<small class="dl">بلا تغيير عن ${periodName}</small>`;
+    const good = pct > 0 === upIsGood;
+    return `<small class="dl ${good ? "good" : "bad"}" title="${ar(prev)}${unit} في ${periodName}">${pct > 0 ? "▲" : "▼"} ${ar(Math.abs(pct))}٪ عن ${periodName}</small>`;
+  };
+  const kpi = (v, full, label, sub, cls = "", sp = "") => `<div class="kpi ${cls}"><b title="${full}">${v}</b><span>${label}</span>${sub || ""}${sp}</div>`;
   const red = d.badges.reviews_red;
+  const fresh = !k.published && !k.orders && !k.downloads;
+  const LAUNCH = { bank: ["أدخل حساب بنكك لاستلام المدفوعات", "الإعدادات"], team: ["أضف عضواً ثانياً للفريق (السحب الكبير يحتاج شخصين)", "الفريق"], publisher: ["وثّق أول ناشر", "التوثيق"], item: ["انشر أول عمل في السوق", "المراجعة"], email: ["فعّل إرسال البريد (Resend) لتصل رموز التأكيد", "الإعدادات"], malware: ["فعّل فحص VirusTotal متعدد المحركات (اختياري)", "الإعدادات"] };
+  const todo = (d.launch || []).filter((x) => !x.done);
+  const peakLine = (p, unit) => {
+    if (!p) return "";
+    const days = s.dates.length, total = (unit === "sales" ? s.sales : s.downloads).reduce((a, b) => a + b, 0), avg = total / days;
+    const x = avg ? Math.round((p.value / avg) * 10) / 10 : 0;
+    return `<p class="why"><span>▲ أعلى يوم:</span> <b>${dayName(p.date)}</b> — <span>${unit === "sales" ? sdg(p.value) : `${ar(p.value)} تنزيل`}</span>${x > 1.5 ? ` <span>(${ar(x)}× متوسط اليوم)</span>` : ""}${p.item ? ` · <span>أكثره من</span> «<span data-no-tr>${esc(p.item)}</span>»${unit === "sales" ? ` <span>بـ ${sdg(p.itemValue)}</span>` : ""}` : ""}</p>`;
+  };
+  const emptyChart = (msg, url, btn) => `<div class="empty-chart"><p>${msg}</p>${url ? `<a class="btn sm" href="${url}" data-nav>${btn}</a>` : ""}</div>`;
+  const allZero = (a) => !a.some((x) => x > 0);
   $("#main").innerHTML = top(`لوحة قيادة سوق بشرى <span class="live">مباشر</span>`, periodBtns) + `
   ${red ? `<a class="alert-bar" href="/review" data-nav>⛔ ${ar(red)} عمل مصنّف «خطر» ينتظر المراجعة</a>` : ""}
-  ${k.sla_breached ? `<a class="alert-bar" href="/review" data-nav style="background:rgba(242,184,75,.12);border-color:rgba(242,184,75,.5);color:#ffd88f">⏰ ${ar(k.sla_breached)} عمل تجاوز مهلة المراجعة (${ar(d.sla_hours)} ساعة)</a>` : ""}
+  ${k.sla_breached ? `<a class="alert-bar warnbar" href="/review" data-nav>⏰ ${ar(k.sla_breached)} عمل تجاوز مهلة المراجعة (${ar(d.sla_hours)} ساعة)</a>` : ""}
+  ${todo.length ? `<section class="panel launch"><h2 class="l">قائمة الإطلاق — ${ar(d.launch.length - todo.length)} من ${ar(d.launch.length)} مكتمل</h2><ul>${d.launch.map((x) => `<li class="${x.done ? "done" : ""}"><span>${x.done ? "✓" : "○"}</span><span>${LAUNCH[x.key][0]}</span>${x.done ? "" : `<a class="btn sm" href="${x.url}" data-nav>${LAUNCH[x.key][1]}</a>`}</li>`).join("")}</ul></section>` : ""}
   <section class="kpis">
-    ${kpi(short(k.sales), "المبيعات (ج.س)", `${ar(k.orders)} طلب مدفوع`, "gold", spark(s.sales))}
-    ${kpi(short(k.commission), "عمولة المنصة", `${ar(d.commission_pct)}٪${d.commission_next ? ` ← ${ar(d.commission_next.pct)}٪ من ${date(d.commission_next.at)}` : ""}`, "", spark(s.commission))}
-    ${kpi(short(k.downloads), "التنزيلات", "تنزيلات حقيقية بلا تكرار", "", spark(s.downloads))}
-    ${kpi(ar(d.badges.reviews), "بانتظار المراجعة", `${ar(d.badges.scanning)} في الفحص الآلي`, d.badges.reviews ? "warn" : "")}
-    ${kpi(k.avg_review_h ? `${ar(Math.round(k.avg_review_h))} س` : "—", "متوسط زمن المراجعة", `الهدف ≤ ${ar(d.sla_hours)} ساعة`, k.avg_review_h > d.sla_hours ? "bad" : "")}
+    ${kpi(short(k.sales), `${ar(k.sales)} ج.س`, "المبيعات (ج.س)", delta(k.sales, pv.sales, true, " ج.س"), "gold", spark(s.sales))}
+    ${kpi(short(k.commission), `${ar(k.commission)} ج.س`, `عمولة المنصة ${ar(d.commission_pct)}٪`, delta(k.commission, pv.commission, true, " ج.س"), "", spark(s.commission))}
+    ${kpi(short(k.downloads), ar(k.downloads), "التنزيلات", delta(k.downloads, pv.downloads, true), "", spark(s.downloads))}
+    ${kpi(ar(d.badges.reviews), ar(d.badges.reviews), "بانتظار المراجعة", `<small class="dl">${ar(d.badges.scanning)} في الفحص الآلي</small>`, d.badges.reviews ? "warn" : "")}
+    ${kpi(k.avg_review_h ? `${ar(Math.round(k.avg_review_h))} س` : "—", k.avg_review_h ? `${ar(Math.round(k.avg_review_h * 10) / 10)} ساعة` : "", "متوسط زمن المراجعة", k.avg_review_h ? delta(k.avg_review_h, pv.avg_review_h, false, " ساعة") : `<small class="dl">الهدف ≤ ${ar(d.sla_hours)} ساعة</small>`, k.avg_review_h > d.sla_hours ? "bad" : "")}
   </section>
   <section class="dash">
     <div class="col c1">
@@ -178,34 +206,40 @@ async function overview() {
         <li><a href="/publishers" data-nav>ناشرون موثّقون</a><span>${ar(k.publishers)} <small class="muted">(+${ar(k.publishers_new)})</small></span></li>
         <li><a>مستخدمون</a><span>${ar(k.users)} <small class="muted">(+${ar(k.users_new)})</small></span></li>
         <li><a>إصدارات مُرسلة</a><span>${ar(k.submissions)}</span></li>
-        <li><a href="/payouts" data-nav>أرصدة معلّقة</a><span>${sdg(k.held)}</span></li>
-        <li><a>مسحوب للناشرين</a><span>${sdg(k.paid_out)}</span></li>
-        <li><a href="/refunds?status=approved" data-nav>مسترد</a><span>${sdg(k.refunded)}</span></li>
+        <li><a href="/payouts" data-nav>أرصدة معلّقة</a><span title="${ar(k.held)} ج.س">${short(k.held)} ج.س</span></li>
+        <li><a>مسحوب للناشرين</a><span title="${ar(k.paid_out)} ج.س">${short(k.paid_out)} ج.س</span></li>
+        <li><a href="/refunds?status=approved" data-nav>مسترد</a><span title="${ar(k.refunded)} ج.س">${short(k.refunded)} ج.س</span></li>
       </ul></div>
     </div>
     <div class="col">
-      <div class="panel"><h2>قرارات المراجعة</h2>${donut([{ label: "قُبل", value: d.decisions.approved, color: "#f2c230" }, { label: "تعديل", value: d.decisions.changes, color: "#ffe08a" }, { label: "رُفض", value: d.decisions.rejected, color: "#c9971c" }, { label: "رفض آلي", value: d.decisions.auto, color: "#8f6b17" }], { center: [ar((d.decisions.approved || 0) + (d.decisions.changes || 0) + (d.decisions.rejected || 0) + (d.decisions.auto || 0)), "إصدار"] })}</div>
-      <div class="panel"><h2>التنزيلات حسب العمل</h2>${hbars(d.top.downloads.map((x) => ({ label: x.title, value: x.n })))}</div>
+      <div class="panel"><h2>قرارات المراجعة</h2>${(d.decisions.approved || 0) + (d.decisions.changes || 0) + (d.decisions.rejected || 0) + (d.decisions.auto || 0)
+        ? hbars([{ label: "قُبل", value: d.decisions.approved || 0, color: "#f2c230" }, { label: "طُلب تعديل", value: d.decisions.changes || 0 }, { label: "رُفض", value: d.decisions.rejected || 0 }, { label: "رفض آلي", value: d.decisions.auto || 0 }].sort((a, b) => b.value - a.value), { fmt: (n) => ar(n) })
+        : emptyChart("لا قرارات بعد في هذه الفترة", "/review", "طابور المراجعة")}</div>
+      <div class="panel"><h2>التنزيلات حسب العمل</h2>${d.top.downloads.length ? hbars(d.top.downloads.map((x) => ({ label: x.title, value: x.n })), { fmt: (n) => ar(n) }) : emptyChart("لا تنزيلات بعد — تظهر هنا فور نشر أول عمل", "/review", "انشر أول عمل")}</div>
     </div>
     <div class="col">
-      <div class="panel"><h2>نتيجة الفحص الآلي</h2>${donut([{ label: "سليم", value: d.risk.green, color: "#2fcf8a" }, { label: "ملاحظات", value: d.risk.yellow, color: "#f2c230" }, { label: "خطر", value: d.risk.red, color: "#ff5d6c" }])}</div>
-      <div class="panel"><h2>المبيعات حسب النوع</h2>${vbars(["app", "game", "book"].map((t) => ({ label: types[t], value: bt[t]?.sales || 0 })))}
-        <div class="legend">${["app", "game", "book"].map((t) => `<span>${types[t]}: ${ar(bt[t]?.items || 0)} عمل • ${short(bt[t]?.downloads || 0)} تنزيل</span>`).join("")}</div></div>
+      <div class="panel"><h2>نتيجة الفحص الآلي</h2>${(d.risk.green || 0) + (d.risk.yellow || 0) + (d.risk.red || 0) ? donut([{ label: "سليم", value: d.risk.green, color: "#2fcf8a" }, { label: "ملاحظات", value: d.risk.yellow, color: "#8d90b3" }, { label: "خطر", value: d.risk.red, color: "#ff5d6c" }]) : emptyChart("لم يُفحص أي إصدار في هذه الفترة")}
+        <p class="why">الأحمر وحده يحتاج انتباهك؛ الأخضر سليم، والرمادي ملاحظات يراها المراجع.</p></div>
+      <div class="panel"><h2>المبيعات حسب النوع (ج.س)</h2>${["app", "game", "book"].some((t) => bt[t]?.sales) ? vbars(["app", "game", "book"].map((t) => ({ label: types[t], value: bt[t]?.sales || 0 }))) : emptyChart("لا مبيعات مدفوعة بعد في هذه الفترة")}
+        <div class="legend">${["app", "game", "book"].map((t) => `<span>${types[t]}: ${ar(bt[t]?.items || 0)} عمل • ${ar(bt[t]?.downloads || 0)} تنزيل</span>`).join("")}</div></div>
     </div>
     <div class="col c4">
-      <div class="panel"><h2>المبيعات (ج.س)</h2>${area(sales.v, sales.l)}</div>
-      <div class="panel"><h2>الأعمال المُرسلة والمقبولة</h2>${area(subs.v, subs.l, { color: "#f2c230" })}${area(appr.v, appr.l, { color: "#2fcf8a", h: 110 })}<div class="legend"><span><i style="background:#f2c230"></i>مُرسلة</span><span><i style="background:#2fcf8a"></i>مقبولة</span></div></div>
-      <div class="panel"><h2>التنزيلات</h2>${area(dls.v, dls.l, { color: "#ffd95a" })}</div>
+      <div class="panel"><h2>المبيعات اليومية (ج.س)</h2>${allZero(sales.v) ? emptyChart("لا مبيعات في هذه الفترة بعد. تبدأ بعد أول تحويل تؤكده", "/payments", "مطابقة المدفوعات") : area(sales.v, sales.l) + peakLine(d.peaks?.sales, "sales")}</div>
+      <div class="panel"><h2>الأعمال المُرسلة</h2>${allZero(subs.v) ? emptyChart("لم يُرسل أي عمل في هذه الفترة") : area(subs.v, subs.l, { color: "#f2c230", name: "مُرسلة" })}
+        <h2 style="margin-top:10px">الأعمال المقبولة</h2>${allZero(appr.v) ? emptyChart("لم يُقبل أي عمل في هذه الفترة") : area(appr.v, appr.l, { color: "#2fcf8a", h: 120, name: "مقبولة" })}</div>
+      <div class="panel"><h2>التنزيلات اليومية</h2>${allZero(dls.v) ? emptyChart("لا تنزيلات في هذه الفترة") : area(dls.v, dls.l, { color: "#f2c230" }) + peakLine(d.peaks?.downloads, "downloads")}</div>
     </div>
   </section>
   <section class="dash" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));margin-top:12px">
-    <div class="panel"><h2 class="l">أقدم الأعمال في الطابور</h2>${d.queue.length ? d.queue.map((q) => { const l = left(q.due_at); return `<a class="qrow" href="/review/${q.id}" data-nav><span class="pill ${RISK_AR[q.risk]?.[0] || "mute"}">${RISK_AR[q.risk]?.[1] || "—"}</span><span><b>${esc(q.title)}</b><small>${esc(q.store_name)} • ${TYPE_AR[q.type]}</small></span><span class="sla ${l.late ? "late" : l.ratio < 12 * 3600e3 ? "soon" : "ok"}">${l.text}</span></a>`; }).join("") : '<p class="muted">الطابور فارغ 🎉</p>'}</div>
-    <div class="panel"><h2 class="l">أكثر ما يكشفه الفحص الآلي</h2>${hbars(d.findings.map((f) => ({ label: FCODE[f.code] || f.code, value: f.n, color: f.level === "red" ? "#ff5d6c" : "#f2c230" })), { fmt: (n) => ar(n) })}</div>
-    <div class="panel"><h2 class="l">الأعلى إيراداً</h2>${hbars(d.top.revenue.map((x) => ({ label: x.title, value: x.v })))}</div>
-    <div class="panel"><h2 class="l">آخر الأحداث <a href="/feed" data-nav class="small" style="float:left">الكل</a></h2><ul class="feed">${d.feed.map(feedLi).join("") || '<li class="muted">لا أحداث بعد</li>'}</ul></div>
+    <div class="panel"><h2 class="l">أقدم الأعمال في الطابور</h2>${d.queue.length ? d.queue.map((q) => { const l = left(q.due_at); return `<a class="qrow" href="/review/${q.id}" data-nav><span class="pill ${RISK_AR[q.risk]?.[0] || "mute"}">${RISK_AR[q.risk]?.[1] || "—"}</span><span><b title="${esc(q.title)}">${esc(q.title)}</b><small>${esc(q.store_name)} • ${TYPE_AR[q.type]}</small></span><span class="sla ${l.late ? "late" : l.ratio < 12 * 3600e3 ? "soon" : "ok"}">${l.text}</span></a>`; }).join("") : '<p class="muted">الطابور فارغ — لا أعمال تنتظرك الآن.</p>'}</div>
+    <div class="panel"><h2 class="l">أكثر ما يكشفه الفحص الآلي</h2>${d.findings.length ? hbars(d.findings.map((f) => ({ label: FCODE[f.code] || f.code, value: f.n, color: f.level === "red" ? "#ff5d6c" : "#7b7ea3" })), { fmt: (n) => ar(n) }) + '<p class="why">الأحمر: يمنع النشر غالباً. الرمادي: يراجعه الإنسان.</p>' : emptyChart("لا ملاحظات فحص في هذه الفترة")}</div>
+    <div class="panel"><h2 class="l">الأعلى إيراداً (ج.س)</h2>${d.top.revenue.length ? hbars(d.top.revenue.map((x) => ({ label: x.title, value: x.v })), { full: (v) => `${ar(v)} ج.س` }) : emptyChart("لا مبيعات مدفوعة بعد")}</div>
+    <div class="panel"><h2 class="l">آخر الأحداث <a href="/feed" data-nav class="small" style="float:inline-end">الكل</a></h2><ul class="feed">${d.feed.map(feedLi).join("") || '<li class="muted">لا أحداث بعد</li>'}</ul></div>
   </section>`;
   $$("[data-per]").forEach((b) => b.addEventListener("click", () => { PERIOD = Number(b.dataset.per); localStorage.setItem("period", PERIOD); overview().then(wireTop); }));
 }
+// "15 Dec 2026"-style dates: the month is a word, never 12/08.
+function dayName(iso) { return new Date(iso + "T12:00:00Z").toLocaleDateString(document.documentElement.lang === "en" ? "en-GB" : "ar-EG", { day: "numeric", month: "short" }); }
 const FCODE = { critical_perms: "أذونات حساسة", combo: "تركيبة أذونات خطرة", cleartext: "اتصال غير مشفّر", old_target: "أندرويد قديم", exported: "مكوّنات مكشوفة", secret: "مفتاح سري مكشوف", dynamic_code: "تحميل كود ديناميكي", debuggable: "نسخة تطوير", debug_cert: "توقيع تطوير", cert_changed: "توقيع مختلف", pirated_copy: "اشتباه قرصنة", malware: "برمجية ضارة", not_apk: "ليس APK", not_pdf: "ليس PDF", javascript: "JavaScript في PDF", js: "JavaScript في PDF", launch: "تشغيل برامج", version_not_higher: "إصدار غير أعلى", bad_host: "اتصال مريب", nested: "ملفات مخفية", av_flag: "اشتباه مضاد فيروسات", v1_only: "توقيع v1 فقط", old_min: "حد أدنى قديم", exec_su: "أوامر جذر", truncated: "ملف تالف", unsigned: "غير موقّع", package_changed: "حزمة مختلفة", package_taken: "حزمة مسجلة", blocked_file: "ملف محظور", blocked_cert: "شهادة محظورة", no_package: "بلا حزمة", scan_error: "خطأ فحص", embeddedfile: "ملفات مضمّنة", autorun: "تشغيل تلقائي" };
 function feedLi(f) {
   const ico = (f.title.match(/^\p{Extended_Pictographic}/u) || [])[0] || { "submission.new": "📦", "submission.red": "⛔", "kyc.new": "🪪", "payment.new": "💳", "refund.new": "↩️", "payout.new": "🏦", "report.new": "🚩", "report.security": "🛑", "ticket.new": "💬" }[f.kind] || "•";
@@ -467,7 +501,7 @@ async function audit() {
 async function team() {
   const d = await api("/api/admin/team");
   $("#main").innerHTML = top("الفريق والصلاحيات") + `<div class="panel" style="margin-bottom:12px"><p class="small muted">فصل المهام: مراجع المحتوى لا يعتمد مالاً، والمدير المالي لا يغيّر محتوى أو توثيقاً. صاحب متجر ناشر لا يأخذ دوراً إدارياً. كل الفريق يلزمه التحقق بخطوتين.</p>
-    <form class="form" id="af" style="max-width:none;grid-template-columns:1fr 1fr auto;display:grid"><input name="email" type="email" placeholder="بريد حساب مسجّل" required dir="ltr"><select name="role">${d.roles.map((r) => `<option value="${r.id}">${esc(r.ar)}</option>`).join("")}<option value="user">إزالة من الفريق</option></select><button class="btn primary">تطبيق</button></form></div>
+    <form class="form" id="af" style="max-width:none;grid-template-columns:1fr 1fr auto;display:grid"><input name="email" type="email" placeholder="بريد حساب مسجّل" required dir="ltr"><select name="role">${d.roles.map((r) => `<option value="${r.id}">${esc(r.ar)}</option>`).join("")}<option value="user">إزالة من الفريق</option></select><button class="btn primary">تطبيق التغيير</button></form></div>
     <div class="tw"><table class="t"><thead><tr><th>العضو</th><th>الدور</th><th>2FA</th><th>أجهزة الإشعارات</th><th>آخر نشاط</th></tr></thead><tbody>${d.items.map((u) => `<tr><td><b>${esc(u.name)}</b><br><small class="muted" dir="ltr">${esc(u.email)}</small></td><td>${esc(d.roles.find((r) => r.id === u.role)?.ar || u.role)}</td><td>${u.totp_enabled ? '<span class="pill ok">مفعّل</span>' : '<span class="pill bad">غير مفعّل</span>'}</td><td>${ar(u.devices)}</td><td>${ago(u.last_action)}</td></tr>`).join("")}</tbody></table></div>`;
   $("#af").addEventListener("submit", async (e) => { e.preventDefault(); try { await api("/api/admin/team", { method: "POST", body: Object.fromEntries(new FormData(e.target)) }); toast("حُدّثت الصلاحيات", "ok"); team().then(wireTop); } catch (er) { fail(er); } });
 }

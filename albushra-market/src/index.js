@@ -13,6 +13,9 @@ import { adminRoutes, deleteKycFiles } from "./api/admin.js";
 import { pageRoutes } from "./market/pages.js";
 import { scanVersion } from "./scan/pipeline.js";
 import { notifyStaff } from "./lib/notify.js";
+import { makeTranslator, translateHtml } from "../public/assets/i18n/engine.js";
+import EN from "../public/assets/i18n/en.js";
+const trEN = makeTranslator(EN);
 
 const market = new Router();
 authRoutes(market);
@@ -30,6 +33,31 @@ export const isAdminHost = (env, host) => host === (env.ADMIN_HOST || "admin.alb
 
 export default {
   async fetch(request, env, ctx) {
+    const res = await handle(request, env, ctx);
+    // English: server pages are translated before they leave (SEO-friendly).
+    const url = new URL(request.url);
+    const qlang = url.searchParams.get("lang");
+    const lang = qlang === "en" || qlang === "ar" ? qlang : (request.headers.get("cookie") || "").match(/(?:^|; )bm_lang=(en|ar)/)?.[1];
+    let out = res;
+    if (lang === "en" && (res.headers.get("content-type") || "").startsWith("text/html")) {
+      const h = new Headers(res.headers);
+      h.delete("content-length");
+      out = new Response(translateHtml(await res.text(), trEN), { status: res.status, headers: h });
+    }
+    if (qlang === "en" || qlang === "ar") {
+      out = new Response(out.body, out);
+      out.headers.append("set-cookie", `bm_lang=${qlang}; Path=/; Max-Age=31536000; SameSite=Lax${env.DEV_MODE ? "" : "; Secure"}`);
+    }
+    return out;
+  },
+
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(cron(env, ctx));
+  },
+};
+
+async function handle(request, env, ctx) {
+  {
     const url = new URL(request.url);
     // Local dev: wrangler rewrites the Host, so tests pick the host explicitly.
     if (env.DEV_MODE && request.headers.get("x-dev-host")) url.hostname = request.headers.get("x-dev-host");
@@ -68,12 +96,8 @@ export default {
       if (!url.pathname.startsWith("/api/") && e instanceof HttpError && !adminHost) return (await import("./market/pages.js")).errorPage(e);
       return errorResponse(e);
     }
-  },
-
-  async scheduled(event, env, ctx) {
-    ctx.waitUntil(cron(env, ctx));
-  },
-};
+  }
+}
 
 async function staticFile(request, env, url, adminHost) {
   if (!env.ASSETS) return null;

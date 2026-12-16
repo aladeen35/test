@@ -255,7 +255,7 @@ async function policyPage(c) {
   const s = await settings(c.env);
   const text = p.body.replaceAll("{commission}", s.commission_pct).replaceAll("{hold}", s.hold_days).replaceAll("{min}", ar(Number(s.min_payout))).replaceAll("{support}", s.support_email).replaceAll("{security}", s.security_email).replaceAll("{retention}", s.kyc_retention_days);
   const body = `<article class="doc"><nav class="crumbs"><a href="/help">المساعدة</a> ‹ <span>السياسات</span></nav><h1>${esc(p.title)}</h1>
-    <p class="muted">الإصدار ${esc(p.version)} • سارية من ${esc(p.date)}</p>${md(text)}
+    <p class="muted">الإصدار ${esc(p.version)} • سارية من ${esc(p.date)}</p><p class="note en-only">النص المعتمد لهذه الصفحة بالعربية؛ النسخة الإنجليزية الكاملة قريباً.</p>${md(text)}
     <nav class="doc-nav">${Object.entries(POLICIES).filter(([k]) => k !== "about").map(([k, x]) => `<a href="/policies/${k}"${k === c.params.slug ? ' aria-current="page"' : ""}>${esc(x.title)}</a>`).join("")}</nav></article>`;
   return html(layout(c, { title: p.title, body, canonical: c.params.slug === "about" ? "/about" : `/policies/${c.params.slug}` }), 200, { "cache-control": "public, max-age=600" });
 }
@@ -269,7 +269,7 @@ async function helpPage(c) {
   const h = HELP[c.params.slug];
   if (!h) throw notFound();
   const s = await settings(c.env);
-  const body = `<article class="doc"><nav class="crumbs"><a href="/help">المساعدة</a> ‹ <span>${esc(h.title)}</span></nav><h1>${esc(h.title)}</h1>${md(h.body.replaceAll("{security}", s.security_email).replaceAll("{support}", s.support_email).replaceAll("{commission}", s.commission_pct).replaceAll("{hold}", s.hold_days))}</article>`;
+  const body = `<article class="doc"><nav class="crumbs"><a href="/help">المساعدة</a> ‹ <span>${esc(h.title)}</span></nav><h1>${esc(h.title)}</h1><p class="note en-only">النص المعتمد لهذه الصفحة بالعربية؛ النسخة الإنجليزية الكاملة قريباً.</p>${md(h.body.replaceAll("{security}", s.security_email).replaceAll("{support}", s.support_email).replaceAll("{commission}", s.commission_pct).replaceAll("{hold}", s.hold_days))}</article>`;
   return html(layout(c, { title: h.title, desc: h.lead, body, canonical: `/help/${c.params.slug}` }));
 }
 async function contactPage(c) {

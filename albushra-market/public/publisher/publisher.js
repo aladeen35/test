@@ -12,7 +12,13 @@ function fail(e) {
 const NAV = [["#/", "الرئيسية"], ["#/new", "عمل جديد"], ["#/verify", "التوثيق"], ["#/earnings", "الأرباح والسحب"], ["#/store", "ملف المتجر"]];
 function nav() {
   const h = location.hash || "#/";
-  $("#pnav").innerHTML = NAV.map(([k, t]) => `<a href="${k}"${h === k || (k !== "#/" && h.startsWith(k)) ? ' aria-current="page"' : ""}>${t}</a>`).join("") + '<a href="/account">حسابي</a>';
+  $("#pnav").innerHTML = NAV.map(([k, t]) => `<a href="${k}"${h === k || (k !== "#/" && h.startsWith(k)) ? ' aria-current="page"' : ""}>${t}</a>`).join("") + '<a href="/account">حسابي</a><span class="hbtns"><button class="hbtn" type="button" data-lang-toggle>EN</button><button class="hbtn" type="button" data-theme-cycle>☾</button></span>';
+  import("/assets/i18n/client.js").then(({ setLang, setTheme }) => {
+    const en = document.documentElement.lang === "en";
+    $$("[data-lang-toggle]").forEach((b) => { b.textContent = en ? "ع" : "EN"; b.onclick = () => setLang(en ? "ar" : "en"); });
+    const dark = () => (document.documentElement.getAttribute("data-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark";
+    $$("[data-theme-cycle]").forEach((b) => { b.textContent = dark() ? "☀" : "☾"; b.onclick = () => { setTheme(dark() ? "light" : "dark"); b.textContent = dark() ? "☀" : "☾"; }; });
+  });
 }
 
 async function boot() {

@@ -104,3 +104,12 @@ body[data-page=home] .top .search{visibility:hidden}
   main.wrap{padding-bottom:130px}
 }
 .theme-btn{background:none;border:1px solid var(--line);color:var(--mute);border-radius:999px;min-height:36px;padding:0 12px;font:600 13px var(--font);cursor:pointer}
+
+.hbtns{display:flex;gap:6px;order:5}
+.hbtn{display:grid;place-items:center;min-width:40px;height:40px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:700 13px var(--font);cursor:pointer;box-shadow:var(--sh-1),var(--gloss)}
+.hbtn svg{width:18px;height:18px}
+@media (max-width:860px){.hbtns{order:2;margin-inline-start:auto}}
+[dir=ltr] .brand span{text-align:left}
+
+.en-only{display:none}html[lang=en] .en-only{display:block}
+html[lang=en] .doc>p,html[lang=en] .doc>ul,html[lang=en] .doc>ol,html[lang=en] .doc>h2{direction:rtl;text-align:right}

@@ -2,14 +2,15 @@
 export const $ = (s, el = document) => el.querySelector(s);
 export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-export const ar = (n) => Number(n || 0).toLocaleString("ar-EG");
+const LOC = () => (document.documentElement.lang === "en" ? "en-GB" : "ar-EG");
+export const ar = (n) => Number(n || 0).toLocaleString(LOC());
 export const money = (n) => (n > 0 ? `${ar(n)} ج.س` : "مجاني");
 export const sdg = (n) => `${ar(n)} ج.س`;
 export function size(b) { if (!b) return "—"; const mb = b / 1048576; return mb >= 1 ? `${ar(Math.round(mb * 10) / 10)} م.ب` : `${ar(Math.round(b / 1024))} ك.ب`; }
-export function date(ms, time = false) { return ms ? new Date(ms).toLocaleString("ar-EG", { year: "numeric", month: "short", day: "numeric", ...(time ? { hour: "2-digit", minute: "2-digit" } : {}) }) : "—"; }
+export function date(ms, time = false) { return ms ? new Date(ms).toLocaleString(LOC(), { year: "numeric", month: "short", day: "numeric", ...(time ? { hour: "2-digit", minute: "2-digit" } : {}) }) : "—"; }
 export function ago(ms) {
   if (!ms) return "—";
-  const s = Math.round((Date.now() - ms) / 1000), f = new Intl.RelativeTimeFormat("ar-EG", { numeric: "auto" });
+  const s = Math.round((Date.now() - ms) / 1000), f = new Intl.RelativeTimeFormat(LOC() === "en-GB" ? "en" : "ar-EG", { numeric: "auto" });
   if (Math.abs(s) < 60) return f.format(-s, "second");
   if (Math.abs(s) < 3600) return f.format(-Math.round(s / 60), "minute");
   if (Math.abs(s) < 86400) return f.format(-Math.round(s / 3600), "hour");
