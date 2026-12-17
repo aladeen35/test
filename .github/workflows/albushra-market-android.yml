@@ -1,0 +1,65 @@
+# Builds the AlBushra Market Android app (albushra-market/android) and, on request,
+# sends it to the market through the normal publishing pipeline (scan + your review).
+# Run from the phone: Actions → albushra-market-android → Run workflow.
+# Secrets (repository): MARKET_ANDROID_KEYSTORE (base64 of the .jks), MARKET_ANDROID_KEY_PASS,
+# and MARKET_PUBLISHER_TOKEN for publishing. The signing key must never change.
+name: albushra-market-android
+
+on:
+  push:
+    branches: [main]
+    paths: ["albushra-market/android/**"]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Send the built APK to the market for review"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    environment: production
+    defaults:
+      run:
+        working-directory: albushra-market
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Signing key
+        env:
+          KS_B64: ${{ secrets.MARKET_ANDROID_KEYSTORE }}
+        run: |
+          if [ -z "$KS_B64" ]; then echo "::error::MARKET_ANDROID_KEYSTORE is not set (see docs/OWNER-STEPS-AR.md section 14)"; exit 1; fi
+          mkdir -p "$RUNNER_TEMP/keys" && echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/keys/store.jks"
+      - name: Build APK
+        env:
+          KEYSTORE: ${{ runner.temp }}/keys/store.jks
+          KEY_PASS: ${{ secrets.MARKET_ANDROID_KEY_PASS }}
+        run: |
+          ls "$ANDROID_HOME/build-tools" "$ANDROID_HOME/platforms"
+          bash android/build.sh
+      - name: Check with the market's own scanner
+        run: node scripts/publish-our-apps.mjs --dry --only albushra-store
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AlBushraStore-apk
+          path: albushra-market/android/dist/*.apk
+          retention-days: 30
+      - name: Send to the market for review
+        if: ${{ inputs.publish }}
+        env:
+          MARKET_PUBLISHER_TOKEN: ${{ secrets.MARKET_PUBLISHER_TOKEN }}
+        run: node scripts/publish-our-apps.mjs --only albushra-store
+      - name: Clean up
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"
