@@ -64,7 +64,7 @@ export function publisherRoutes(r) {
     const { u, p } = await pubOf(c);
     const kyc = await all(c.env, "SELECT id, kind, status, reason, created_at, decided_at, challenge FROM kyc_cases WHERE user_id = ? ORDER BY created_at DESC LIMIT 10", u.id);
     const s = await settings(c.env);
-    const items = p ? await all(c.env, `SELECT i.id, i.slug, i.type, i.title, i.status, i.price, i.downloads, i.rating_sum, i.rating_count, i.icon_key,
+    const items = p ? await all(c.env, `SELECT i.id, i.slug, i.type, i.title, i.status, i.price, i.downloads, i.rating_sum, i.rating_count, i.icon_key, i.prereg_status, i.prereg_count, i.published_at,
         (SELECT json_object('id', v.id, 'stage', v.stage, 'risk', v.risk, 'seq', v.seq, 'submitted_at', v.submitted_at) FROM versions v WHERE v.item_id = i.id ORDER BY v.seq DESC LIMIT 1) AS latest
         FROM items i WHERE i.publisher_id = ? ORDER BY i.updated_at DESC`, u.id) : [];
     return json({
@@ -406,7 +406,7 @@ export function publisherRoutes(r) {
     if (!["human_review", "scanning", "changes_requested"].includes(v.stage)) throw bad("لا يمكن سحب هذا الإصدار");
     await batch(c.env, [
       stmt(c.env, "UPDATE versions SET stage = 'draft', claimed_by = NULL WHERE id = ?", v.id),
-      stmt(c.env, "UPDATE items SET status = CASE WHEN published_at IS NULL THEN 'draft' ELSE status END WHERE id = ?", v.item_id),
+      stmt(c.env, "UPDATE items SET status = CASE WHEN published_at IS NULL THEN (CASE WHEN prereg_status = 'approved' THEN 'coming_soon' ELSE 'draft' END) ELSE status END WHERE id = ?", v.item_id),
       audit(c.env, u.id, "version.withdrawn", `version:${v.id}`, {}, c.ip),
     ]);
     return json({ ok: true });

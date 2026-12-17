@@ -11,6 +11,7 @@ import { accountRoutes } from "./api/account.js";
 import { publisherRoutes } from "./api/publisher.js";
 import { adminRoutes, deleteKycFiles } from "./api/admin.js";
 import { pageRoutes } from "./market/pages.js";
+import { engageRoutes, engageAdminRoutes } from "./api/engage.js";
 import { scanVersion } from "./scan/pipeline.js";
 import { notifyStaff } from "./lib/notify.js";
 import { makeTranslator, translateHtml } from "../public/assets/i18n/engine.js";
@@ -22,12 +23,14 @@ authRoutes(market);
 publicRoutes(market);
 accountRoutes(market);
 publisherRoutes(market);
+engageRoutes(market);
 pageRoutes(market);
 
 const admin = new Router();
 authRoutes(admin);
 accountRoutes(admin); // push subscription + notifications for staff devices
 adminRoutes(admin);
+engageAdminRoutes(admin);
 
 export const isAdminHost = (env, host) => host === (env.ADMIN_HOST || "admin.albushra.app") || host.startsWith("admin.");
 
@@ -75,10 +78,11 @@ async function handle(request, env, ctx) {
         const st = await staticFile(request, env, url, adminHost);
         if (st) return st;
       }
-      if (url.pathname.startsWith("/api/")) assertSameOrigin(request, url, !!env.DEV_MODE);
+      const machine = url.pathname.startsWith("/api/v1/");
+      if (url.pathname.startsWith("/api/") && !machine) assertSameOrigin(request, url, !!env.DEV_MODE);
       const c = { env, request, url, ip: clientIp(request), waitUntil: (p) => ctx.waitUntil(p), user: null, params: {} };
       // Publisher API tokens: market host only, and only for publishing endpoints.
-      c.user = request.headers.get("authorization") && !adminHost && url.pathname.startsWith("/api/")
+      c.user = machine ? null : request.headers.get("authorization") && !adminHost && url.pathname.startsWith("/api/")
         ? await tokenSession(env, request, url)
         : await currentSession(env, request);
 

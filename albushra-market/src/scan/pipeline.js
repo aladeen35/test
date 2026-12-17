@@ -105,7 +105,7 @@ export async function scanVersion(env, ctx, versionId, { rescan = false } = {}) 
       audit(env, null, "scan.done", `version:${v.id}`, { risk, stage, sha }),
     ]);
     if (stage === "auto_rejected") {
-      await run(env, "UPDATE items SET status = CASE WHEN status = 'in_review' AND published_at IS NULL THEN 'draft' WHEN status = 'in_review' THEN 'published' ELSE status END WHERE id = ?", item.id);
+      await run(env, "UPDATE items SET status = CASE WHEN status = 'in_review' AND published_at IS NULL THEN (CASE WHEN prereg_status = 'approved' THEN 'coming_soon' ELSE 'draft' END) WHEN status = 'in_review' THEN 'published' ELSE status END WHERE id = ?", item.id);
       await notifyUser(env, ctx, item.publisher_id, "submission.auto_rejected", `رُفض «${item.title}» في الفحص الآلي`, hard.map((f) => f.ar).join(" • "), `/publisher#/releases/${v.id}`);
       if (hard.some((f) => ["malware", "blocked_file", "blocked_cert", "pirated_copy", "cert_changed"].includes(f.code))) {
         await notifyStaff(env, ctx, "submission.red", `رفض آلي خطير: «${item.title}»`, hard.map((f) => f.ar).join(" • "), `/review/${v.id}`);
