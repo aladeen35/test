@@ -15,6 +15,9 @@ export const ICON = {
   dl: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 20h16" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>',
   key: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9m-3 3 3 3m-6 0 2 2" stroke-linecap="round"/></svg>',
+  heart: '<svg viewBox="0 0 24 24" aria-hidden="true" class="hrt"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 8 3.6 4.5 7.2 4.5c2 0 3.5 1.1 4.8 2.8 1.3-1.7 2.8-2.8 4.8-2.8 3.6 0 5.8 3.5 4.5 6.8-1.8 4.6-9.3 9.2-9.3 9.2Z" stroke-linejoin="round"/></svg>',
+  bell: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2Zm4 4a2 2 0 0 0 4 0" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  thumb: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10v11H4V10h3Zm0 0 4-7c1.7 0 2.6 1.3 2.2 3L12.5 10H19a2 2 0 0 1 2 2.3l-1.2 6.6A2.5 2.5 0 0 1 17.3 21H7" stroke-linejoin="round"/></svg>',
   pin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l-1 6 4 4H6l4-4-1-6Zm3 10v8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
 
@@ -60,16 +63,16 @@ export function gcard(it) {
   return `<a class="gcard t-${it.type}" href="${esc(it.url)}">
     <span class="gic">${it.icon ? `<img src="${esc(it.icon)}" alt="" loading="lazy" decoding="async">` : `<span class="ph">${esc(it.title.slice(0, 1))}</span>`}</span>
     <b class="ti">${esc(it.title)}</b>
-    <span class="pb">${esc(it.store.name)}</span>
-    <span class="gfoot">${it.rating ? `<span class="rt">${ICON.star}${ar(it.rating)}</span>` : it.isNew ? '<span class="new">جديد</span>' : `<span class="sz">${size(it.size)}</span>`}
-      ${it.price ? `<span class="gprice">${money(it.price)}</span>` : `<span class="gget" aria-label="تنزيل مجاني">${ICON.dl}</span>`}</span></a>`;
+    <span class="pb">${it.sponsored ? '<span class="adtag">إعلان</span>' : ""}${esc(it.store.name)}</span>
+    <span class="gfoot">${it.soon ? `<span class="soon">قريباً</span>${it.preregs ? `<span class="sz">${compact(it.preregs)} مسجّل</span>` : ""}` : it.rating ? `<span class="rt">${ICON.star}${ar(it.rating)}</span>` : it.isNew ? '<span class="new">جديد</span>' : `<span class="sz">${size(it.size)}</span>`}
+      ${it.soon ? "" : it.price ? `<span class="gprice">${money(it.price)}</span>` : `<span class="gget" aria-label="تنزيل مجاني">${ICON.dl}</span>`}</span></a>`;
 }
 
 // Ranked row (Top charts): rank, icon, name, publisher · category, rating, action pill.
 export function rankRow(it, n) {
-  return `<a class="rrow" href="${esc(it.url)}"><span class="rk">${ar(n)}</span>
+  return `<a class="rrow${it.sponsored ? " spons" : ""}" href="${esc(it.url)}"><span class="rk">${n ? ar(n) : ""}</span>
     <span class="ric">${it.icon ? `<img src="${esc(it.icon)}" alt="" loading="lazy">` : `<span class="ph">${esc(it.title.slice(0, 1))}</span>`}</span>
-    <span class="rtx"><b class="ti">${esc(it.title)}</b><span class="pb">${esc(it.store.name)}${it.store.verified ? ICON.verified : ""}</span>
+    <span class="rtx"><b class="ti">${esc(it.title)}</b><span class="pb">${it.sponsored ? '<span class="adtag">إعلان</span>' : ""}${esc(it.store.name)}${it.store.verified ? ICON.verified : ""}</span>
       <span class="rmeta">${it.rating ? `<span class="rt">${ICON.star}${ar(it.rating)}</span>` : ""}<span>${esc(it.category_ar || "")}</span>${it.size ? `<span>${size(it.size)}</span>` : ""}</span></span>
     <span class="rbtn${it.price ? " paid" : ""}">${it.price ? money(it.price) : "تنزيل"}</span></a>`;
 }
@@ -88,7 +91,7 @@ export function bannerCarousel(slides) {
       ${s.shot ? `<span class="bbg" style="background-image:url('${esc(s.shot)}')"></span>` : ""}
       <span class="bshade"></span>
       ${s.shot ? `<span class="bphone"><img src="${esc(s.shot)}" alt="" loading="${i ? "lazy" : "eager"}"></span>` : ""}
-      <span class="btext"><span class="blabel">${s.price ? money(s.price) : s.type === "game" ? "لعبة مميزة" : s.type === "book" ? "كتاب مميز" : "تطبيق مميز"}</span>
+      <span class="btext"><span class="blabel">${s.sponsored ? '<span class="adtag">إعلان</span>' : ""}${s.price ? money(s.price) : s.type === "game" ? "لعبة مميزة" : s.type === "book" ? "كتاب مميز" : "تطبيق مميز"}</span>
         <span class="bt"><span class="bic">${s.icon ? `<img src="${esc(s.icon)}" alt="">` : ""}</span><b>${esc(s.title)}</b></span>
         ${s.summary ? `<span class="bsum">${esc(s.summary)}</span>` : ""}
         <span class="bcta">${s.price ? "عرض" : "تنزيل مجاني"}</span></span></a>`).join("")}</div>

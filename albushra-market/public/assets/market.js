@@ -19,9 +19,10 @@ function fail(e) {
 }
 
 // ------------------------------------------------------------ item page
-const item = $("[data-item]");
+const item = $("[data-item]") || $("[data-bundle]");
 if (item) {
-  const id = item.dataset.item, price = Number(item.dataset.price);
+  const id = item.dataset.item, bundleId = item.dataset.bundle, price = Number(item.dataset.price);
+  const target = bundleId ? { bundleId } : { itemId: id };
   $("[data-get]", item)?.addEventListener("click", async (ev) => {
     const btn = ev.currentTarget;
     btn.disabled = true;
@@ -30,19 +31,57 @@ if (item) {
       if (price > 0) {
         if (!me.user) return needLogin();
         let owned = false;
-        try { owned = (await api(`/api/items/${encodeURIComponent(location.pathname.split("/").pop())}`)).owned; } catch {}
+        if (!bundleId) try { owned = (await api(`/api/items/${encodeURIComponent(location.pathname.split("/").pop())}`)).owned; } catch {}
         if (!owned) {
-          const ok = await dialog({ title: "تأكيد الشراء", html: `<p>ستشتري <b>${esc(item.dataset.title)}</b> بمبلغ <b>${money(price)}</b> شاملاً كل الرسوم.</p><p class="muted small">الدفع بتحويل بنكك إلى حساب المنصة الظاهر في الصفحة التالية فقط. بعد تأكيد التحويل يظهر العمل في مكتبتك.</p><p class="note small">⚠️ لا تحوّل لأي رقم يصلك خارج صفحة الدفع الرسمية.</p>`, ok: "متابعة للدفع" });
+          const pending = dialog({ title: "تأكيد الشراء", html: `<p>ستشتري <b>${esc(item.dataset.title)}</b> بمبلغ <b data-final>${money(price)}</b> شاملاً كل الرسوم.</p>
+            <div class="coupon"><label>كود خصم (اختياري)<input name="coupon" maxlength="24" autocomplete="off" dir="ltr" style="text-transform:uppercase"></label><button type="button" class="btn sm" data-apply>تطبيق الكود</button></div><p class="small" data-cmsg></p>
+            <p class="muted small">الدفع بتحويل بنكك إلى حساب المنصة الظاهر في الصفحة التالية فقط. بعد تأكيد التحويل يظهر العمل في مكتبتك.</p><p class="note small">⚠️ لا تحوّل لأي رقم يصلك خارج صفحة الدفع الرسمية.</p>`, ok: "متابعة للدفع" });
+          const dlg = $$("dialog").pop();
+          $("[data-apply]", dlg)?.addEventListener("click", async () => {
+            const code = $("[name=coupon]", dlg).value.trim(), msg = $("[data-cmsg]", dlg);
+            if (!code) return;
+            try {
+              const r = await api("/api/coupons/check", { method: "POST", body: { ...target, code } });
+              $("[data-final]", dlg).innerHTML = r.price ? `${money(r.price)} <s class="muted">${money(r.list)}</s>` : `مجاناً <s class="muted">${money(r.list)}</s>`;
+              msg.className = "small ok"; msg.textContent = `✓ ${r.label}`;
+            } catch (er) { msg.className = "small err"; msg.textContent = er.message; }
+          });
+          const ok = await pending;
           if (!ok) return;
-          const o = await api("/api/orders", { method: "POST", body: { itemId: id } });
+          const o = await api("/api/orders", { method: "POST", body: { ...target, coupon: (ok.coupon || "").trim() || undefined } });
+          if (o.paid) { toast("تم! أصبح في مكتبتك", "ok"); return go("/account/library"); }
           return go(`/checkout/${o.number}`);
         }
+        if (bundleId) return;
       }
       const d = await api(`/api/items/${id}/download`, { method: "POST" });
       toast("بدأ التنزيل… طابق بصمة الملف في بطاقة الثقة إن أردت", "ok");
       location.href = d.url;
     } catch (e) { fail(e); } finally { btn.disabled = false; }
   });
+
+  // Wishlist, follow, pre-registration, helpful votes.
+  const storeId = item.dataset.store;
+  const press = (el, on) => { if (!el) return; el.setAttribute("aria-pressed", on ? "true" : "false"); el.classList.toggle("on", !!on); };
+  const followTxt = (el, on) => { if (el && !el.classList.contains("big")) el.textContent = on ? "تتابعه ✓" : "متابعة"; };
+  if (id) api(`/api/me/state?item=${encodeURIComponent(id)}${storeId ? `&store=${encodeURIComponent(storeId)}` : ""}`).then((s) => {
+    if (!s.user) return;
+    press($("[data-wish]", item), s.wish);
+    press($("[data-prereg]", item), s.prereg); if (s.prereg) $("[data-prereg]", item).lastChild.textContent = " مسجّل — سنبلغك";
+    $$("[data-follow]", item).forEach((b) => { press(b, s.follow); followTxt(b, s.follow); });
+    for (const rid of s.votes || []) press($(`[data-helpful="${rid}"]`, item), true);
+  }).catch(() => {});
+  $("[data-wish]", item)?.addEventListener("click", async (e) => {
+    const b = e.currentTarget, on = b.getAttribute("aria-pressed") !== "true";
+    try { await api(`/api/wishlist/${id}`, { method: "POST", body: { on } }); press(b, on); toast(on ? "أُضيف إلى قائمة أمنياتك — نبلغك إن نزل السعر" : "أُزيل من قائمة الأمنيات", "ok"); } catch (er) { fail(er); }
+  });
+  $("[data-prereg]", item)?.addEventListener("click", async (e) => {
+    const b = e.currentTarget, on = b.getAttribute("aria-pressed") !== "true";
+    try { await api(`/api/prereg/${id}`, { method: "POST", body: { on } }); press(b, on); b.lastChild.textContent = on ? " مسجّل — سنبلغك" : " سجّل مسبقاً"; toast(on ? "سجّلناك! يصلك إشعار يوم النشر" : "أُلغي التسجيل المسبق", "ok"); if (on) enablePush().catch(() => {}); } catch (er) { fail(er); }
+  });
+  $$("[data-helpful]", item).forEach((b) => b.addEventListener("click", async () => {
+    try { const r = await api(`/api/reviews/${b.dataset.helpful}/helpful`, { method: "POST", body: {} }); press(b, r.on); $("b", b).textContent = r.helpful ? ar(r.helpful) : ""; } catch (er) { fail(er); }
+  }));
 
   const rf = $("[data-review-form]");
   meReady.then(() => {
@@ -56,6 +95,48 @@ if (item) {
     });
   });
   $$(".hash[data-copy]").forEach((el) => el.addEventListener("click", () => navigator.clipboard?.writeText(el.textContent.trim()).then(() => toast("نُسخت البصمة"))));
+}
+
+{
+  const fb = $$("[data-follow]");
+  const sh = $(".store-h[data-store]");
+  if (sh) api(`/api/me/state?store=${encodeURIComponent(sh.dataset.store)}`).then((s) => { if (s.follow) fb.forEach((b) => { b.setAttribute("aria-pressed", "true"); b.classList.add("on"); }); }).catch(() => {});
+  fb.forEach((b) => b.addEventListener("click", async () => {
+    const on = b.getAttribute("aria-pressed") !== "true";
+    try {
+      await api(`/api/follow/${b.dataset.follow}`, { method: "POST", body: { on } });
+      fb.forEach((x) => { x.setAttribute("aria-pressed", on ? "true" : "false"); x.classList.toggle("on", on); if (!x.classList.contains("big")) x.textContent = on ? "تتابعه ✓" : "متابعة"; });
+      toast(on ? "تتابع المتجر الآن — يصلك إشعار بكل جديد" : "ألغيت المتابعة", "ok");
+      if (on) enablePush().catch(() => {});
+    } catch (er) { fail(er); }
+  }));
+}
+
+// ------------------------------------------------------------ search suggestions
+{
+  const inp = $("header.top input[name=q]");
+  if (inp) {
+    const box = document.createElement("div");
+    box.className = "suggest"; box.hidden = true; box.setAttribute("role", "listbox");
+    inp.closest("form").append(box);
+    let tmr, last = "";
+    inp.addEventListener("input", () => {
+      clearTimeout(tmr);
+      tmr = setTimeout(async () => {
+        const q = inp.value.trim();
+        if (q === last) return; last = q;
+        if (q.length < 2) { box.hidden = true; return; }
+        try {
+          const d = await api(`/api/suggest?q=${encodeURIComponent(q)}`);
+          if (inp.value.trim() !== q) return;
+          box.innerHTML = d.items.length ? d.items.map((x) => `<a role="option" href="${esc(x.url)}">${x.icon ? `<img src="${esc(x.icon)}" alt="">` : "<i></i>"}<span><b>${esc(x.title)}</b><small>${esc(x.store)}</small></span></a>`).join("") + `<a class="all" href="/search?q=${encodeURIComponent(q)}">كل النتائج لـ«${esc(q)}»</a>` : `<a class="all" href="/search?q=${encodeURIComponent(q)}">ابحث عن «${esc(q)}»</a>`;
+          box.hidden = false;
+        } catch {}
+      }, 180);
+    });
+    inp.addEventListener("blur", () => setTimeout(() => (box.hidden = true), 200));
+    inp.addEventListener("focus", () => { if (box.innerHTML && inp.value.trim().length > 1) box.hidden = false; });
+  }
 }
 
 $$("[data-report]").forEach((b) => b.addEventListener("click", async () => {
@@ -90,13 +171,13 @@ async function route() {
     if (p === "/verify") return verifyView(next);
     if (p.startsWith("/checkout/")) return checkoutView(decodeURIComponent(p.split("/")[2]));
     if (p.startsWith("/account/orders/")) return checkoutView(decodeURIComponent(p.split("/")[3]));
-    const views = { "/account": overview, "/account/library": library, "/account/orders": orders, "/account/settings": settingsView, "/account/support": support, "/account/notifications": notifications };
+    const views = { "/account": overview, "/account/library": library, "/account/orders": orders, "/account/settings": settingsView, "/account/support": support, "/account/notifications": notifications, "/account/wishlist": wishlist, "/account/following": following };
     return (views[p] || overview)();
   } catch (e) { app.innerHTML = `<div class="empty"><p>${esc(e.message)}</p></div>`; }
 }
 
 function nav(cur) {
-  const items = [["/account", "حسابي"], ["/account/library", "مكتبتي"], ["/account/orders", "طلباتي"], ["/account/notifications", `الإشعارات${me.unread ? ` (${ar(me.unread)})` : ""}`], ["/account/support", "الدعم"], ["/account/settings", "الأمان والإعدادات"]];
+  const items = [["/account", "حسابي"], ["/account/library", "مكتبتي"], ["/account/wishlist", "الأمنيات"], ["/account/following", "أتابعهم"], ["/account/orders", "طلباتي"], ["/account/notifications", `الإشعارات${me.unread ? ` (${ar(me.unread)})` : ""}`], ["/account/support", "الدعم"], ["/account/settings", "الأمان والإعدادات"]];
   return `<nav class="acc-nav">${items.map(([h, t]) => `<a href="${h}"${h === cur ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</nav>`;
 }
 
@@ -169,6 +250,19 @@ async function library() {
   const d = await api("/api/me/library");
   app.innerHTML = `${nav("/account/library")}<h2>مشترياتي</h2>${d.owned.length ? `<div class="list">${d.owned.map((i) => li(i, '<span class="pill ok">مملوك</span>')).join("")}</div>` : '<p class="muted">لم تشترِ شيئاً بعد.</p>'}
     <h2 style="margin-top:24px">تنزيلاتي المجانية</h2>${d.downloaded.length ? `<div class="list">${d.downloaded.map((i) => li(i)).join("")}</div>` : '<p class="muted">لا تنزيلات بعد.</p>'}`;
+}
+
+async function wishlist() {
+  app.innerHTML = nav("/account/wishlist") + '<div class="spin"></div>';
+  const d = await api("/api/me/wishlist");
+  app.innerHTML = `${nav("/account/wishlist")}<h2>قائمة الأمنيات</h2><p class="muted small">نرسل لك إشعاراً إن انخفض سعر أي عمل هنا أو نُشر عمل «قريباً».</p>
+    ${d.items.length ? `<div class="list">${d.items.map((i) => li(i, i.soon ? '<span class="pill info">قريباً</span>' : `<span class="pill">${money(i.price)}</span>`)).join("")}</div>` : '<div class="empty"><p>قائمتك فارغة. اضغط ♡ في صفحة أي عمل لإضافته.</p></div>'}`;
+}
+async function following() {
+  app.innerHTML = nav("/account/following") + '<div class="spin"></div>';
+  const d = await api("/api/me/following");
+  app.innerHTML = `${nav("/account/following")}<h2>متاجر أتابعها</h2><p class="muted small">يصلك إشعار عند نشر عمل جديد أو صفحة «قريباً» من هذه المتاجر.</p>
+    ${d.stores.length ? `<div class="list">${d.stores.map((s) => `<a class="li" href="/store/${esc(s.slug)}">${s.logo ? `<img src="${esc(s.logo)}" alt="">` : '<span class="phs"></span>'}<span><b>${esc(s.store_name)}</b><small>${ar(s.items)} عمل منشور</small></span><span></span></a>`).join("")}</div>` : '<div class="empty"><p>لا تتابع أي متجر بعد.</p></div>'}`;
 }
 
 const OSTAT = { awaiting_payment: ["warn", "بانتظار التحويل"], awaiting_verification: ["info", "قيد مطابقة التحويل"], needs_review: ["warn", "قيد المراجعة"], paid: ["ok", "مدفوع"], refunded: ["mute", "مسترد"], cancelled: ["mute", "ملغى"] };

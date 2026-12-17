@@ -9,7 +9,7 @@ function fail(e) {
   if (e instanceof ApiError && e.data && e.data.login) { location.href = `/login?next=${encodeURIComponent("/publisher" + location.hash)}`; return; }
   toast(e.message, "err");
 }
-const NAV = [["#/", "الرئيسية"], ["#/new", "عمل جديد"], ["#/verify", "التوثيق"], ["#/earnings", "الأرباح والسحب"], ["#/store", "ملف المتجر"]];
+const NAV = [["#/", "الرئيسية"], ["#/new", "عمل جديد"], ["#/reviews", "التقييمات"], ["#/offers", "العروض"], ["#/promote", "الترويج"], ["#/verify", "التوثيق"], ["#/earnings", "الأرباح والسحب"], ["#/store", "ملف المتجر"]];
 function nav() {
   const h = location.hash || "#/";
   $("#pnav").innerHTML = NAV.map(([k, t]) => `<a href="${k}"${h === k || (k !== "#/" && h.startsWith(k)) ? ' aria-current="page"' : ""}>${t}</a>`).join("") + '<a href="/account">حسابي</a><span class="hbtns"><button class="hbtn" type="button" data-lang-toggle>EN</button><button class="hbtn" type="button" data-theme-cycle>☾</button></span>';
@@ -41,6 +41,9 @@ async function route() {
     if (h === "/verify") return verify();
     if (h === "/new") return newItem();
     if (h === "/earnings") return earnings();
+    if (h === "/reviews") return reviewsView();
+    if (h === "/offers") return offersView();
+    if (h === "/promote") return promoteView();
     let m;
     if ((m = h.match(/^\/(?:edit|releases)\/([\w]+)(?:\/(\w+))?$/))) return editor(m[1], m[2] || "file");
     if ((m = h.match(/^\/item\/(\w+)\/update$/))) { const d = await api(`/api/publisher/items/${m[1]}/versions`, { method: "POST", body: {} }); location.hash = `#/edit/${d.versionId}`; return; }
@@ -72,8 +75,14 @@ function home() {
     <div class="kpis"><div class="kpi"><small>أعمال منشورة</small><b>${ar(live.length)}</b></div><div class="kpi"><small>التنزيلات</small><b>${ar(items.reduce((a, i) => a + i.downloads, 0))}</b></div>
       <div class="kpi"><small>قيد المراجعة</small><b>${ar(items.filter((i) => i.latest && ["scanning", "human_review"].includes(i.latest.stage)).length)}</b></div><div class="kpi"><small>العمولة</small><b>${ar(ov.commission)}٪</b><small>على المدفوع فقط</small></div></div>
     <header class="ph"><h2 style="margin:0">أعمالي وحالة المراجعة</h2><a class="btn primary" href="#/new">+ عمل جديد</a></header>
-    ${items.length ? `<div class="list">${items.map((i) => { const st = i.latest ? STAGE_AR[i.latest.stage] : ["mute", "—"]; return `<a class="li" href="#/edit/${esc(i.latest?.id)}">${i.icon ? `<img src="${esc(i.icon)}" alt="">` : '<span class="phs"></span>'}<span><b>${esc(i.title)}</b><small>${TYPE_AR[i.type]} • ${money(i.price)} • ${ar(i.downloads)} تنزيل${i.status === "published" ? " • منشور" : ""}</small></span><span style="display:grid;gap:4px;justify-items:end"><span class="pill ${st[0]}">${st[1]}</span>${i.status === "published" && i.latest && ["approved"].includes(i.latest.stage) ? `<button class="btn sm" data-upd="${esc(i.id)}">تحديث</button>` : ""}</span></a>`; }).join("")}</div>` : '<div class="empty"><p>لا أعمال بعد.</p></div>'}`;
+    ${items.length ? `<div class="list">${items.map((i) => { const st = i.latest ? STAGE_AR[i.latest.stage] : ["mute", "—"]; return `<a class="li" href="#/edit/${esc(i.latest?.id)}">${i.icon ? `<img src="${esc(i.icon)}" alt="">` : '<span class="phs"></span>'}<span><b>${esc(i.title)}</b><small>${TYPE_AR[i.type]} • ${money(i.price)} • ${ar(i.downloads)} تنزيل${i.status === "published" ? " • منشور" : ""}</small></span><span style="display:grid;gap:4px;justify-items:end"><span class="pill ${st[0]}">${st[1]}</span>${i.status === "published" && i.latest && ["approved"].includes(i.latest.stage) ? `<button class="btn sm" data-upd="${esc(i.id)}">تحديث</button>` : ""}${!i.published_at && p && p.level >= 2 ? (i.prereg_status === "approved" ? `<span class="pill info">قريباً • ${ar(i.prereg_count)} مسجّل</span>` : i.prereg_status === "requested" ? '<span class="pill warn">«قريباً» قيد الاعتماد</span>' : `<button class="btn sm ghost" data-prereg="${esc(i.id)}">صفحة «قريباً»</button>`) : ""}</span></a>`; }).join("")}</div>` : '<div class="empty"><p>لا أعمال بعد.</p></div>'}`;
   $$("[data-upd]").forEach((b) => b.addEventListener("click", (e) => { e.preventDefault(); location.hash = `#/item/${b.dataset.upd}/update`; }));
+  $$("[data-prereg]").forEach((b) => b.addEventListener("click", async (e) => {
+    e.preventDefault();
+    const ok = await dialog({ title: "صفحة «قريباً» والتسجيل المسبق", html: "<p>ننشر صفحة للعمل قبل اكتمال المراجعة، يضغط فيها الناس «سجّل مسبقاً» ويصلهم إشعار لحظة النشر. يظهر الاسم والوصف والأيقونة واللقطات من مسودتك الحالية بعد اعتماد فريق المحتوى.</p><p class='muted small'>لا يمكن تنزيل أي ملف قبل اجتياز الفحص والمراجعة.</p>", ok: "اطلب الاعتماد" });
+    if (!ok) return;
+    try { await api(`/api/publisher/items/${b.dataset.prereg}/prereg`, { method: "POST", body: {} }); toast("أُرسل الطلب لفريق المحتوى", "ok"); route(); } catch (er) { fail(er); }
+  }));
 }
 
 function store() {
@@ -427,3 +436,74 @@ async function earnings() {
 }
 
 boot();
+
+// ------------------------------------------------------------ reviews & replies
+async function reviewsView() {
+  const d = await api("/api/publisher/reviews");
+  view.innerHTML = `<h1 style="margin-top:18px">التقييمات والردود</h1><p class="muted">ردّك يظهر للجميع تحت التقييم ويصل لصاحبه إشعاراً. كن مهذباً ومحدداً؛ الروابط غير مسموحة.</p>
+    ${d.reviews.length ? `<div class="list rv-list">${d.reviews.map((r) => `<div class="li rvi" style="display:block"><header style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><b>${esc(r.name)}</b><span class="stars">${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)}</span><small class="muted">${esc(r.title)} • ${date(r.created_at)}${r.helpful ? ` • ${ar(r.helpful)} وجدوه مفيداً` : ""}</small>${r.reply ? '<span class="pill ok">تم الرد</span>' : '<span class="pill warn">بلا رد</span>'}</header>
+      ${r.body ? `<p>${esc(r.body)}</p>` : ""}<form data-reply="${esc(r.id)}" class="form" style="max-width:none"><textarea name="body" rows="2" maxlength="1000" placeholder="اكتب ردك…">${esc(r.reply || "")}</textarea><button class="btn sm">${r.reply ? "تحديث الرد" : "نشر الرد"}</button></form></div>`).join("")}</div>` : '<div class="empty"><p>لا تقييمات على أعمالك بعد.</p></div>'}`;
+  $$("[data-reply]").forEach((fm) => fm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try { await api(`/api/publisher/reviews/${fm.dataset.reply}/reply`, { method: "POST", body: { body: fm.body.value.trim() } }); toast("نُشر الرد", "ok"); reviewsView(); } catch (er) { fail(er); }
+  }));
+}
+
+// ------------------------------------------------------------ coupons & bundles
+async function offersView() {
+  const p = ov.publisher;
+  const [cp, bd] = await Promise.all([api("/api/publisher/coupons"), api("/api/publisher/bundles")]);
+  const paid = ov.items.filter((i) => i.price > 0 && i.status === "published");
+  const live = ov.items.filter((i) => i.status === "published");
+  const KIND = { percent: (v) => `${ar(v)}٪`, amount: (v) => sdg(v), free: () => "مجاني" };
+  view.innerHTML = `<h1 style="margin-top:18px">العروض</h1>
+    ${!p || p.level < 3 ? '<p class="note">أكواد الخصم والحزم للبائعين بعد <a href="#/verify">توثيق وسيلة استلام الأرباح</a>.</p>' : ""}
+    <section class="box"><header class="ph"><h2 style="margin:0">أكواد الخصم</h2><button class="btn primary sm" id="nc"${!p || p.level < 3 ? " disabled" : ""}>+ كود جديد</button></header>
+      <p class="muted small">وزّعها على متابعيك أو في حملاتك. الخصم من سعرك أنت، والعمولة تُحسب على المبلغ بعد الخصم. كود «مجاني» يمنح العمل فوراً (مناسب للمراجعين والجوائز).</p>
+      ${cp.coupons.length ? `<div class="list">${cp.coupons.map((c) => `<div class="li"><span class="code" dir="ltr">${esc(c.code)}</span><span><b>${KIND[c.kind](c.value)}</b><small>${c.title ? esc(c.title) : "كل أعمالي المدفوعة"} • ${ar(c.used)}/${ar(c.max_uses)} استخدام • حتى ${date(c.expires_at)}</small></span><span>${c.active ? `<button class="btn sm ghost" data-off="${esc(c.code)}">إيقاف الكود</button>` : '<span class="pill mute">موقوف</span>'}</span></div>`).join("")}</div>` : '<p class="muted">لا أكواد بعد.</p>'}</section>
+    <section class="box"><header class="ph"><h2 style="margin:0">الحزم</h2><button class="btn primary sm" id="nb"${!p || p.level < 3 || live.length < 2 ? " disabled" : ""}>+ حزمة جديدة</button></header>
+      <p class="muted small">اجمع عملين أو أكثر بسعر أقل من مجموعها. المشتري يحصل على كل الأعمال في مكتبته.</p>
+      ${bd.bundles.length ? `<div class="list">${bd.bundles.map((b) => `<div class="li"><span class="phs"></span><span><b><a href="/bundle/${esc(b.slug)}" target="_blank">${esc(b.title)}</a></b><small>${ar(b.n)} أعمال • ${sdg(b.price)} بدل ${sdg(b.worth || 0)}</small></span><span><button class="btn sm ghost" data-bst="${esc(b.id)}" data-on="${b.status === "active" ? 0 : 1}">${b.status === "active" ? "إخفاء" : "إظهار"}</button></span></div>`).join("")}</div>` : '<p class="muted">لا حزم بعد.</p>'}</section>`;
+  $("#nc")?.addEventListener("click", async () => {
+    const v = await dialog({ title: "كود خصم جديد", fields: [
+      { name: "code", label: "الكود (إنجليزي وأرقام)", required: true, min: 4, max: 24, dir: "ltr", placeholder: "EID2027" },
+      { name: "kind", label: "النوع", type: "select", options: [["percent", "نسبة مئوية"], ["amount", "مبلغ ثابت"], ["free", "مجاني بالكامل"]], required: true },
+      { name: "value", label: "القيمة (نسبة أو مبلغ — تُتجاهل في المجاني)", type: "number", inputmode: "numeric", value: 20 },
+      { name: "itemId", label: "ينطبق على", type: "select", options: [["", "كل أعمالي المدفوعة"], ...paid.map((i) => [i.id, i.title])] },
+      { name: "maxUses", label: "أقصى عدد استخدامات", type: "number", value: 100 },
+      { name: "days", label: "صالح لعدد أيام", type: "number", value: 30 }], ok: "إنشاء" });
+    if (!v) return;
+    try { await api("/api/publisher/coupons", { method: "POST", body: { ...v, value: Number(v.value || 0), maxUses: Number(v.maxUses), days: Number(v.days) } }); toast("أُنشئ الكود", "ok"); offersView(); } catch (er) { fail(er); }
+  });
+  $$("[data-off]").forEach((b) => b.addEventListener("click", async () => { try { await api(`/api/publisher/coupons/${b.dataset.off}/disable`, { method: "POST", body: {} }); offersView(); } catch (er) { fail(er); } }));
+  $("#nb")?.addEventListener("click", async () => {
+    const v = await dialog({ title: "حزمة جديدة", html: `<fieldset class="picks"><legend>اختر الأعمال (2 فأكثر)</legend>${live.map((i) => `<label class="check"><input type="checkbox" name="it_${esc(i.id)}"><span>${esc(i.title)} — ${money(i.price)}</span></label>`).join("")}</fieldset>`,
+      fields: [{ name: "title", label: "عنوان الحزمة", required: true, min: 3 }, { name: "price", label: "سعر الحزمة (ج.س)", type: "number", required: true }, { name: "description", label: "وصف قصير", type: "textarea", rows: 2 }], ok: "إنشاء الحزمة" });
+    if (!v) return;
+    const items = Object.keys(v).filter((k) => k.startsWith("it_") && v[k]).map((k) => k.slice(3));
+    try { await api("/api/publisher/bundles", { method: "POST", body: { title: v.title, price: Number(v.price), description: v.description, items } }); toast("أُنشئت الحزمة", "ok"); offersView(); } catch (er) { fail(er); }
+  });
+  $$("[data-bst]").forEach((b) => b.addEventListener("click", async () => { try { await api(`/api/publisher/bundles/${b.dataset.bst}/status`, { method: "POST", body: { active: b.dataset.on === "1" } }); offersView(); } catch (er) { fail(er); } }));
+}
+
+// ------------------------------------------------------------ sponsored placements
+async function promoteView() {
+  const d = await api("/api/publisher/promotions");
+  const live = ov.items.filter((i) => i.status === "published");
+  const ST = { requested: ["warn", "بانتظار تأكيد الدفع"], approved: ["ok", "معتمد"], rejected: ["bad", "مرفوض"], ended: ["mute", "منتهٍ"] };
+  view.innerHTML = `<h1 style="margin-top:18px">الترويج المموّل</h1>
+    <p class="muted">إعلانك يظهر بعلامة «إعلان» واضحة، ولا يتجاوز الفحص: العمل يجب أن يكون منشوراً ومفحوصاً. الدفع مقدماً بتحويل بنكك لحساب المنصة.</p>
+    <div class="kpis"><div class="kpi"><small>شريط الرئيسية</small><b>${sdg(d.prices.banner)}</b><small>لليوم</small></div><div class="kpi"><small>أعلى نتائج البحث</small><b>${sdg(d.prices.search)}</b><small>لليوم</small></div></div>
+    <p><button class="btn primary" id="np"${live.length ? "" : " disabled"}>+ طلب إعلان</button></p>
+    ${d.promotions.length ? `<div class="list">${d.promotions.map((x) => `<div class="li"><span class="phs"></span><span><b>${esc(x.title)}</b><small>${x.slot === "banner" ? "شريط الرئيسية" : "نتائج البحث"} • ${ar(x.days)} يوماً • ${sdg(x.price)}${x.starts_at ? ` • ${date(x.starts_at)} ← ${date(x.ends_at)}` : ""} • ${ar(x.impressions)} ظهور • ${ar(x.clicks)} نقرة${x.impressions ? ` (${ar(Math.round((x.clicks / x.impressions) * 1000) / 10)}٪)` : ""}${x.reason ? ` • ${esc(x.reason)}` : ""}</small></span><span class="pill ${ST[x.status][0]}">${ST[x.status][1]}</span></div>`).join("")}</div>` : '<p class="muted">لا طلبات بعد.</p>'}`;
+  $("#np")?.addEventListener("click", async () => {
+    const bank = d.bank || {};
+    const v = await dialog({ title: "طلب إعلان مموّل", html: `<p class="muted small">حوّل المبلغ إلى: <b>${esc(bank.name || "بنكك")}</b> — ${esc(bank.holder || "")} — <span dir="ltr">${esc(bank.account || "")}</span>، ثم اكتب رقم العملية.</p>`, fields: [
+      { name: "itemId", label: "العمل", type: "select", options: live.map((i) => [i.id, i.title]), required: true },
+      { name: "slot", label: "المكان", type: "select", options: [["banner", `شريط الرئيسية — ${sdg(d.prices.banner)}/يوم`], ["search", `أعلى نتائج البحث — ${sdg(d.prices.search)}/يوم`]], required: true },
+      { name: "days", label: "عدد الأيام (1–60)", type: "number", value: 7, required: true },
+      { name: "paymentRef", label: "رقم عملية التحويل", dir: "ltr", max: 40 }], ok: "إرسال الطلب" });
+    if (!v) return;
+    try { const r = await api("/api/publisher/promotions", { method: "POST", body: { ...v, days: Number(v.days) } }); toast(`أُرسل الطلب — المبلغ ${sdg(r.price)}`, "ok"); promoteView(); } catch (er) { fail(er); }
+  });
+}

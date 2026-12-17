@@ -8,6 +8,7 @@ import { notifyStaff, notifyUser } from "../lib/notify.js";
 import { vapid } from "../lib/push.js";
 import { sniffImage, sniffVideo, ownKey, mediaUrl } from "../lib/files.js";
 import { card, CARD_SQL } from "../lib/catalog.js";
+import { priceTarget, applyCoupon, grantStmts } from "./engage.js";
 
 export function accountRoutes(r) {
   r.on("GET", "/api/me/library", async (c) => {
@@ -20,7 +21,7 @@ export function accountRoutes(r) {
   r.on("GET", "/api/me/orders", async (c) => {
     const u = await requireUser(c);
     const rows = await all(c.env, `SELECT o.number, o.amount, o.currency, o.status, o.method, o.payment_ref, o.created_at, o.paid_at, o.expires_at, o.note,
-      i.title, i.slug, i.type, i.icon_key, (SELECT status FROM refunds WHERE order_id = o.id ORDER BY created_at DESC LIMIT 1) AS refund_status
+      COALESCE((SELECT title FROM bundles WHERE id = o.bundle_id), i.title) AS title, i.slug, i.type, i.icon_key, o.bundle_id, o.list_price, o.coupon_code, (SELECT status FROM refunds WHERE order_id = o.id ORDER BY created_at DESC LIMIT 1) AS refund_status
       FROM orders o JOIN items i ON i.id = o.item_id WHERE o.user_id = ? ORDER BY o.created_at DESC LIMIT 100`, u.id);
     return json({ ok: true, orders: rows.map((o) => ({ ...o, icon: mediaUrl(o.icon_key) })) });
   });
@@ -29,32 +30,47 @@ export function accountRoutes(r) {
     const u = await requireUser(c);
     if (!u.email_verified) throw new HttpError(403, "أكّد بريدك الإلكتروني قبل الشراء", { verifyEmail: true });
     const b = await body(c.request);
-    const it = await one(c.env, "SELECT * FROM items WHERE id = ? AND status = 'published'", String(b.itemId || ""));
-    if (!it) throw notFound("العمل غير متاح");
-    if (it.price <= 0) throw bad("هذا العمل مجاني، نزّله مباشرة");
-    if (it.publisher_id === u.id) throw bad("لا يمكنك شراء عملك");
-    if (await one(c.env, "SELECT 1 FROM entitlements WHERE user_id = ? AND item_id = ? AND revoked_at IS NULL", u.id, it.id)) throw bad("اشتريت هذا العمل مسبقاً، تجده في مكتبتك");
-    const open = await one(c.env, "SELECT number FROM orders WHERE user_id = ? AND item_id = ? AND status IN ('awaiting_payment','awaiting_verification','needs_review')", u.id, it.id);
-    if (open) return json({ ok: true, number: open.number, existing: true });
+    const target = await priceTarget(c.env, b);
+    const it = target.kind === "item" ? target.item : null;
+    if (target.kind === "bundle" && target.items.length < 2) throw bad("الحزمة غير متاحة حالياً");
+    if (target.price <= 0) throw bad("هذا العمل مجاني، نزّله مباشرة");
+    if (target.publisher_id === u.id) throw bad("لا يمكنك شراء عملك");
+    const ownedN = (await one(c.env, `SELECT COUNT(*) AS n FROM entitlements WHERE user_id = ? AND revoked_at IS NULL AND item_id IN (${target.items.map(() => "?").join(",")})`, u.id, ...target.items.map((x) => x.id))).n;
+    if (ownedN >= target.items.length) throw bad("اشتريت هذا العمل مسبقاً، تجده في مكتبتك");
+    const open = it
+      ? await one(c.env, "SELECT number FROM orders WHERE user_id = ? AND item_id = ? AND bundle_id IS NULL AND status IN ('awaiting_payment','awaiting_verification','needs_review')", u.id, it.id)
+      : await one(c.env, "SELECT number FROM orders WHERE user_id = ? AND bundle_id = ? AND status IN ('awaiting_payment','awaiting_verification','needs_review')", u.id, target.bundle.id);
+    if (open && !b.coupon) return json({ ok: true, number: open.number, existing: true });
     if (!(await limit(c.env, `order:${u.id}`, 10, 3600e3))) throw new HttpError(429, "طلبات كثيرة، حاول لاحقاً");
+    const q = await applyCoupon(c.env, u.id, target, b.coupon);
     const s = await settings(c.env);
-    const commission = Math.round((it.price * Number(s.commission_pct)) / 100);
+    const commission = Math.round((q.price * Number(s.commission_pct)) / 100);
     const number = `BM-${new Date().toISOString().slice(2, 7).replace("-", "")}-${digits(5)}`;
     const oid = id("o");
-    await batch(c.env, [
-      stmt(c.env, `INSERT INTO orders (id, number, user_id, item_id, publisher_id, amount, commission, method, status, created_at, expires_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 'bankak', 'awaiting_payment', ?, ?)`, oid, number, u.id, it.id, it.publisher_id, it.price, commission, now(), now() + Number(s.order_ttl_hours) * 3600e3),
-      audit(c.env, u.id, "order.created", `order:${oid}`, { number, amount: it.price }, c.ip),
-    ]);
-    return json({ ok: true, number });
+    const free = q.price === 0;
+    const ops = [
+      ...(open ? [stmt(c.env, "UPDATE orders SET status = 'cancelled', note = 'استُبدل بطلب بكود خصم' WHERE number = ? AND status = 'awaiting_payment'", open.number)] : []),
+      stmt(c.env, `INSERT INTO orders (id, number, user_id, item_id, publisher_id, amount, commission, method, status, created_at, expires_at, bundle_id, coupon_code, list_price, paid_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, oid, number, u.id, target.itemId, target.publisher_id, q.price, commission, free ? "coupon" : "bankak",
+        free ? "paid" : "awaiting_payment", now(), now() + Number(s.order_ttl_hours) * 3600e3, target.bundle?.id || null, q.code, target.price, free ? now() : null),
+      audit(c.env, u.id, "order.created", `order:${oid}`, { number, amount: q.price, list: target.price, coupon: q.code, bundle: target.bundle?.id }, c.ip),
+    ];
+    if (q.code) ops.push(
+      stmt(c.env, "INSERT INTO coupon_uses (code, user_id, order_id, created_at) VALUES (?, ?, ?, ?)", q.code, u.id, oid, now()),
+      stmt(c.env, "UPDATE coupons SET used = used + 1 WHERE code = ?", q.code),
+    );
+    if (free) ops.push(...grantStmts(c.env, { id: oid, user_id: u.id, item_id: target.itemId, bundle_id: target.bundle?.id || null }, target.items.map((x) => x.id)));
+    await batch(c.env, ops);
+    if (free) await notifyUser(c.env, c, target.publisher_id, "sale", "🎟️ استُخدم كود خصم مجاني", `${q.code} — ${(it || target.bundle).title}`, "/publisher#/offers");
+    return json({ ok: true, number, paid: free });
   });
 
   r.on("GET", "/api/orders/:number", async (c) => {
     const u = await requireUser(c);
-    const o = await one(c.env, "SELECT o.*, i.title, i.slug, i.type, i.icon_key FROM orders o JOIN items i ON i.id = o.item_id WHERE o.number = ? AND o.user_id = ?", c.params.number, u.id);
+    const o = await one(c.env, "SELECT o.*, COALESCE((SELECT title FROM bundles WHERE id = o.bundle_id), i.title) AS title, i.slug, i.type, i.icon_key FROM orders o JOIN items i ON i.id = o.item_id WHERE o.number = ? AND o.user_id = ?", c.params.number, u.id);
     if (!o) throw notFound();
     const s = await settings(c.env);
-    return json({ ok: true, order: { number: o.number, amount: o.amount, currency: o.currency, status: o.status, payment_ref: o.payment_ref, created_at: o.created_at, expires_at: o.expires_at, paid_at: o.paid_at, note: o.note, title: o.title, slug: o.slug, type: o.type, icon: mediaUrl(o.icon_key) }, bank: parse(s.bank_json) });
+    return json({ ok: true, order: { number: o.number, amount: o.amount, currency: o.currency, status: o.status, payment_ref: o.payment_ref, created_at: o.created_at, expires_at: o.expires_at, paid_at: o.paid_at, note: o.note, title: o.title, slug: o.slug, type: o.type, icon: mediaUrl(o.icon_key), list_price: o.list_price, coupon: o.coupon_code, bundle: !!o.bundle_id }, bank: parse(s.bank_json) });
   });
 
   // Bankak proof: transaction number (unique forever) + optional receipt photo.

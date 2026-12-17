@@ -33,6 +33,9 @@ const NAV = [
   ["payouts", "سحب الأرباح", "bank", "payouts", "finance"],
   ["reports", "البلاغات", "flag", "reports", "reports"],
   ["items", "الأعمال", "box", null, "content"],
+  ["collections", "المجموعات المختارة", "box", null, "content"],
+  ["prereg", "التسجيل المسبق", "review", null, "content"],
+  ["promotions", "الإعلانات المموّلة", "money", null, "finance"],
   ["publishers", "الناشرون", "store", null, "overview"],
   ["support", "الدعم", "chat", "tickets", "support"],
   ["audit", "سجل التدقيق", "log", null, "audit"],
@@ -144,7 +147,7 @@ async function render() {
   m.innerHTML = '<div class="spin"></div>';
   const [p0, p1] = path().split("/");
   try {
-    const views = { "": overview, review: p1 ? () => reviewOne(p1) : reviewQueue, kyc: p1 ? () => kycOne(p1) : kycQueue, payments, refunds, payouts, reports, items, publishers, support, audit, team, settings, feed, more };
+    const views = { "": overview, review: p1 ? () => reviewOne(p1) : reviewQueue, kyc: p1 ? () => kycOne(p1) : kycQueue, payments, refunds, payouts, reports, items, publishers, support, audit, team, settings, feed, more, collections, prereg, promotions };
     await (views[p0] || overview)();
     wireTop();
     m.focus?.();
@@ -549,6 +552,9 @@ async function settings() {
       <label>مهلة الدفع (ساعات)<input name="order_ttl_hours" type="number" value="${esc(s.order_ttl_hours)}" ${admin ? "" : "disabled"}></label>
       <label>مهلة مراجعة الأعمال (ساعات)<input name="review_sla_hours" type="number" value="${esc(s.review_sla_hours)}" ${admin ? "" : "disabled"}></label>
       <label>أقصى عدد أعمال في المراجعة لكل ناشر<input name="max_open_reviews" type="number" min="1" max="100" value="${esc(s.max_open_reviews || 10)}" ${admin ? "" : "disabled"}></label>
+      <label>سعر يوم الإعلان في شريط الرئيسية (ج.س)<input name="promo_banner_day" type="number" min="0" value="${esc(s.promo_banner_day || 2000)}" ${admin ? "" : "disabled"}></label>
+      <label>سعر يوم الإعلان أعلى البحث (ج.س)<input name="promo_search_day" type="number" min="0" value="${esc(s.promo_search_day || 1000)}" ${admin ? "" : "disabled"}></label>
+      <label>أقصى إعلانات في الشريط معاً<input name="promo_max_banner" type="number" min="0" max="5" value="${esc(s.promo_max_banner || 2)}" ${admin ? "" : "disabled"}></label>
       <label>مهلة التوثيق (ساعات)<input name="kyc_sla_hours" type="number" value="${esc(s.kyc_sla_hours)}" ${admin ? "" : "disabled"}></label>
       <label>حذف صور الهوية بعد (أيام، 0 = فوراً)<input name="kyc_retention_days" type="number" min="0" max="90" value="${esc(s.kyc_retention_days)}" ${admin ? "" : "disabled"}></label>
       <h3>حساب استلام المدفوعات (يظهر في صفحة الدفع فقط)</h3>
@@ -579,6 +585,73 @@ async function settings() {
     try { const r = await api("/api/admin/settings", { method: "PUT", body }); toast(r.changes.commission_next !== undefined ? "حُفظ. تغيير العمولة مجدول بعد 30 يوماً" : "حُفظت الإعدادات", "ok"); settings().then(wireTop); } catch (er) { fail(er); }
   });
 }
+// ------------------------------------------------------------ editorial collections
+async function collections() {
+  const d = await api("/api/admin/collections");
+  $("#main").innerHTML = top("المجموعات المختارة", '<button class="btn primary sm" id="newc">+ مجموعة</button>') + `<p class="muted small">قوائم يختارها فريق المحتوى وتظهر في الرئيسية بصفحة خاصة، مثل «أفضل تطبيقات رمضان» أو «كتب للأطفال».</p>
+    ${d.collections.length ? `<div class="tw"><table class="t"><thead><tr><th>المجموعة</th><th>الأعمال</th><th>الحالة</th><th></th></tr></thead><tbody>${d.collections.map((x) => `<tr><td><b>${esc(x.title)}</b><br><small class="muted" dir="ltr">/collection/${esc(x.slug)}</small></td><td>${ar(x.items.length)}</td><td><span class="pill ${x.status === "published" ? "ok" : "mute"}">${x.status === "published" ? "منشورة" : "مسودة"}</span>${x.on_home ? ' <span class="pill info">الرئيسية</span>' : ""}</td>
+      <td style="white-space:nowrap"><button class="btn sm" data-ce="${esc(x.id)}">تعديل</button> <button class="btn sm danger" data-cd="${esc(x.id)}">حذف</button></td></tr>`).join("")}</tbody></table></div>` : '<div class="empty"><p>لا مجموعات بعد.</p></div>'}`;
+  const edit = async (x) => {
+    const chosen = new Set((x?.items || []).map((i) => i.item_id));
+    const v = await dialog({ title: x ? "تعديل مجموعة" : "مجموعة جديدة", wide: true, fields: [
+      { name: "title", label: "عنوان المجموعة", required: true, min: 3, value: x?.title }, { name: "subtitle", label: "سطر وصفي", value: x?.subtitle },
+      { name: "slug", label: "الرابط (إنجليزي)", required: true, dir: "ltr", value: x?.slug, placeholder: "ramadan-apps" },
+      { name: "sort", label: "الترتيب", type: "number", value: x?.sort ?? 0 },
+      { name: "status", label: "الحالة", type: "select", options: [["draft", "مسودة"], ["published", "منشورة"]], value: x?.status || "draft" },
+      { name: "onHome", label: "تظهر في الرئيسية", type: "checkbox", value: x ? !!x.on_home : true }],
+      html: `<fieldset class="picks" style="max-height:40vh;overflow:auto"><legend>الأعمال (بالترتيب)</legend>${d.published.map((i) => `<label class="check"><input type="checkbox" name="it_${esc(i.id)}"${chosen.has(i.id) ? " checked" : ""}><span>${esc(i.title)} <small class="muted">${TYPE_AR[i.type]}</small></span></label>`).join("")}</fieldset>`, ok: "حفظ" });
+    if (!v) return;
+    const prev = (x?.items || []).map((i) => i.item_id);
+    const picked = Object.keys(v).filter((k) => k.startsWith("it_") && v[k]).map((k) => k.slice(3));
+    const items = [...prev.filter((i) => picked.includes(i)), ...picked.filter((i) => !prev.includes(i))];
+    try { await api("/api/admin/collections", { method: "POST", body: { id: x?.id, title: v.title, subtitle: v.subtitle, slug: v.slug, sort: Number(v.sort || 0), status: v.status, onHome: v.onHome, items } }); toast("حُفظت المجموعة", "ok"); collections().then(wireTop); } catch (er) { fail(er); }
+  };
+  $("#newc")?.addEventListener("click", () => edit(null));
+  $$("[data-ce]").forEach((b) => b.addEventListener("click", () => edit(d.collections.find((x) => x.id === b.dataset.ce))));
+  $$("[data-cd]").forEach((b) => b.addEventListener("click", async () => {
+    if (!(await dialog({ title: "حذف المجموعة؟", ok: "حذف", okClass: "danger" }))) return;
+    try { await api(`/api/admin/collections/${b.dataset.cd}/delete`, { method: "POST", body: {} }); collections().then(wireTop); } catch (er) { fail(er); }
+  }));
+}
+
+// ------------------------------------------------------------ pre-registration pages
+async function prereg() {
+  const d = await api("/api/admin/prereg");
+  const S = { requested: ["warn", "بانتظار القرار"], approved: ["ok", "معتمدة"], rejected: ["bad", "مرفوضة"] };
+  $("#main").innerHTML = top("التسجيل المسبق") + `<p class="muted small">صفحة «قريباً» تعرض الاسم والوصف واللقطات قبل النشر، بلا ملف قابل للتنزيل. راجع النص والصور كأي محتوى عام.</p>
+    ${d.items.length ? `<div class="cards">${d.items.map((x) => `<div class="panel"><div style="display:flex;gap:10px;align-items:center">${x.icon ? `<img src="${esc(x.icon)}" width="52" height="52" style="border-radius:12px" alt="">` : ""}<div><b>${esc(x.title || "—")}</b><br><small class="muted">${esc(x.store_name)} • ${TYPE_AR[x.type]}</small></div><span class="pill ${S[x.prereg_status][0]}" style="margin-inline-start:auto">${S[x.prereg_status][1]}${x.prereg_status === "approved" ? ` • ${ar(x.prereg_count)}` : ""}</span></div>
+      ${x.summary ? `<p><b>${esc(x.summary)}</b></p>` : ""}<p class="small">${esc((x.description || "").slice(0, 600))}</p>
+      ${x.shots.length ? `<div class="shots" style="display:flex;gap:6px;overflow:auto">${x.shots.map((s) => `<img src="${esc(s)}" style="height:120px;border-radius:8px" alt="">`).join("")}</div>` : ""}
+      ${x.prereg_status === "requested" ? `<p style="display:flex;gap:8px"><button class="btn ok sm" data-pr="${esc(x.id)}" data-d="approve">اعتماد</button><button class="btn danger sm" data-pr="${esc(x.id)}" data-d="reject">رفض</button></p>` : ""}</div>`).join("")}</div>` : '<div class="empty"><p>لا طلبات حالياً.</p></div>'}`;
+  $$("[data-pr]").forEach((b) => b.addEventListener("click", async () => {
+    const appr = b.dataset.d === "approve";
+    const r = await dialog({ title: appr ? "اعتماد صفحة «قريباً»" : "رفض الطلب", ok: appr ? "اعتماد ونشر الصفحة" : "رفض", okClass: appr ? "ok" : "danger", html: appr ? '<p class="small">ستُبلَّغ متابعات المتجر فوراً.</p>' : "", fields: appr ? [] : [{ name: "reason", label: "السبب (يصل للناشر)", type: "textarea", required: true, min: 5 }] });
+    if (!r) return;
+    try { await api(`/api/admin/prereg/${b.dataset.pr}/decide`, { method: "POST", body: { decision: b.dataset.d, reason: r.reason } }); toast("تم", "ok"); prereg().then(wireTop); } catch (er) { fail(er); }
+  }));
+}
+
+// ------------------------------------------------------------ sponsored placements
+async function promotions() {
+  const d = await api("/api/admin/promotions");
+  const S = { requested: ["warn", "بانتظار الدفع"], approved: ["ok", "معتمد"], rejected: ["bad", "مرفوض"], ended: ["mute", "منتهٍ"] };
+  const nowMs = Date.now();
+  $("#main").innerHTML = top("الإعلانات المموّلة") + `<p class="muted small">طابق رقم التحويل مع كشف بنكك قبل الاعتماد. الإعلان يظهر بعلامة «إعلان» ولا يتجاوز الفحص. الأسعار الحالية: الشريط ${sdg(d.prices.banner)}/يوم • البحث ${sdg(d.prices.search)}/يوم (تُعدّل من الإعدادات).</p>
+    ${d.items.length ? `<div class="tw"><table class="t"><thead><tr><th>العمل</th><th>المكان والمدة</th><th>المبلغ والتحويل</th><th>الأداء</th><th>الحالة</th><th></th></tr></thead><tbody>${d.items.map((x) => `<tr><td><b>${esc(x.title)}</b><br><small class="muted">${esc(x.store_name)}</small></td>
+      <td>${x.slot === "banner" ? "شريط الرئيسية" : "أعلى البحث"} • ${ar(x.days)} يوماً${x.starts_at ? `<br><small class="muted">${date(x.starts_at)} ← ${date(x.ends_at)}</small>` : ""}</td>
+      <td>${sdg(x.price)}<br><small class="muted" dir="ltr">${esc(x.payment_ref || "—")}</small></td>
+      <td><small>${ar(x.impressions)} ظهور • ${ar(x.clicks)} نقرة</small></td>
+      <td><span class="pill ${S[x.status][0]}">${x.status === "approved" && x.ends_at < nowMs ? "انتهت مدته" : S[x.status][1]}</span></td>
+      <td style="white-space:nowrap">${x.status === "requested" ? `<button class="btn ok sm" data-pm="${esc(x.id)}" data-d="approve">اعتماد</button> <button class="btn danger sm" data-pm="${esc(x.id)}" data-d="reject">رفض</button>` : x.status === "approved" && x.ends_at > nowMs ? `<button class="btn sm danger" data-pm="${esc(x.id)}" data-d="end">إنهاء</button>` : ""}</td></tr>`).join("")}</tbody></table></div>` : '<div class="empty"><p>لا طلبات حالياً.</p></div>'}`;
+  $$("[data-pm]").forEach((b) => b.addEventListener("click", async () => {
+    const dd = b.dataset.d;
+    const r = await dialog({ title: { approve: "اعتماد الإعلان", reject: "رفض الطلب", end: "إنهاء الإعلان مبكراً" }[dd], ok: "تنفيذ", okClass: dd === "approve" ? "ok" : "danger",
+      fields: dd === "approve" ? [{ name: "start", label: "تاريخ البدء", type: "date", value: new Date().toISOString().slice(0, 10) }, { name: "paymentRef", label: "رقم التحويل المطابق", dir: "ltr" }] : [{ name: "reason", label: "السبب (يصل للناشر)", type: "textarea", required: true, min: 5 }] });
+    if (!r) return;
+    try { await api(`/api/admin/promotions/${b.dataset.pm}/decide`, { method: "POST", body: { decision: dd, ...r } }); toast("تم", "ok"); promotions().then(wireTop); } catch (er) { fail(er); }
+  }));
+}
+
 const EVT = { "submission.new": "عمل جديد للمراجعة", "submission.red": "عمل مصنّف خطر / رفض آلي خطير", "submission.sla": "تجاوز مهلة المراجعة", "kyc.new": "طلب توثيق جديد", "kyc.sla": "تأخر طلب توثيق", "payment.new": "تحويل بانتظار المطابقة", "payment.mismatch": "رقم عملية مكرر / مبلغ مختلف", "refund.new": "طلب استرداد", "payout.new": "طلب سحب", "payout.second": "سحب يحتاج موافقتك الثانية", "report.new": "بلاغ جديد", "report.security": "بلاغ أمني عاجل", "rescan.alert": "خطر في عمل منشور / طوارئ", "ticket.new": "تذكرة دعم", system: "تغييرات النظام والفريق" };
 
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); window.__bip = e; });

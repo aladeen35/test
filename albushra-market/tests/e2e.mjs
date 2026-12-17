@@ -266,4 +266,143 @@ assert.notEqual((await tokenClient("/api/admin/me", { host: "admin.albushra.app"
 if (process.env.TOKEN_OUT) (await import("node:fs")).writeFileSync(process.env.TOKEN_OUT, tk);
 ok("publisher API token: works for publishing, refused for payouts, new tokens and the admin host");
 
+// ---------------------------------------------------------------- growth & engagement features
+const anon = async (path, opts = {}) => fetch(BASE + path, { redirect: "manual", ...opts });
+const fan = new Client("fan");
+await register(fan, "متابع تجريبي", "fan@example.com");
+const pkg1 = (await pub.get(`/api/publisher/versions/${v1}`)).data.version.package;
+
+// Smarter search: typo + missing hamza + package name, and live suggestions.
+let sg = (await fan.get(`/api/suggest?q=${encodeURIComponent("العاب اثيير")}`)).data.items;
+assert.ok(sg.some((x) => x.title === "ألعاب أثير وبشرى"), "typo/hamza tolerant");
+sg = (await fan.get(`/api/suggest?q=${encodeURIComponent(pkg1)}`)).data.items;
+assert.ok(sg.length && sg[0].title === "ألعاب أثير وبشرى", "package search");
+assert.ok((await (await anon(`/search?q=${encodeURIComponent("اثيير")}`)).text()).includes("ألعاب أثير وبشرى"));
+ok("search: typo- and hamza-tolerant, finds by package name, suggestions API");
+
+// Follow + wishlist.
+const pubId = (await pub.get("/api/auth/me")).data.user.id;
+await fan.post(`/api/follow/${pubId}`, { on: true });
+await fan.post(`/api/wishlist/${itemB}`, { on: true });
+let stt = (await fan.get(`/api/me/state?item=${itemB}&store=${pubId}`)).data;
+assert.ok(stt.wish && stt.follow);
+assert.equal((await fan.get("/api/me/wishlist")).data.items[0].id, itemB);
+assert.equal((await fan.get("/api/me/following")).data.stores[0].slug, "atheer-studio");
+await pub.post(`/api/follow/${pubId}`, { on: true }, { expect: 400 });
+ok("follow a store and wishlist a work (own store cannot be followed)");
+
+// Coupons: percent off, then a free code that grants the work at once; one use per person.
+await pub.post("/api/publisher/coupons", { code: "HALF50", kind: "percent", value: 50, itemId: itemB, maxUses: 10, days: 30 });
+await pub.post("/api/publisher/coupons", { code: "GIFT-FREE", kind: "free", maxUses: 1, days: 7 });
+const chk = (await adminAsBuyer.post("/api/coupons/check", { itemId: itemB, code: "half50" })).data;
+assert.equal(chk.price, 500);
+const oc = (await adminAsBuyer.post("/api/orders", { itemId: itemB, coupon: "HALF50" })).data;
+const ocd = (await adminAsBuyer.get(`/api/orders/${oc.number}`)).data.order;
+assert.equal(ocd.amount, 500); assert.equal(ocd.list_price, 1000);
+await adminAsBuyer.post("/api/orders", { itemId: itemB, coupon: "HALF50" }, { expect: 400 }); // used once already
+const fo = (await fan.post("/api/orders", { itemId: itemB, coupon: "GIFT-FREE" })).data;
+assert.equal(fo.paid, true);
+assert.equal((await fan.post(`/api/items/${itemB}/download`)).status, 200);
+await fan.post(`/api/items/${itemB}/reviews`, { rating: 4, body: "مفيد جداً" });
+await adminAsBuyer.post("/api/coupons/check", { itemId: itemB, code: "GIFT-FREE" }, { expect: 400 }); // max uses reached
+ok("coupons: 50% code → order of 500 (list 1000), one use per person; free code grants the book at once");
+
+// Bundle: two works, cheaper than their sum; confirmation grants both.
+await pub.post("/api/publisher/bundles", { title: "Starter pack", price: 1200, items: [item1, itemB] }, { expect: 400 }); // not cheaper
+const bnd = (await pub.post("/api/publisher/bundles", { title: "Starter pack", description: "اللعبة والدليل معاً", price: 800, items: [item1, itemB] })).data;
+const bundleId = (await pub.get("/api/publisher/bundles")).data.bundles[0].id;
+assert.ok((await (await anon(`/bundle/${bnd.slug}`)).text()).includes("Starter pack"));
+const ob = (await pub2.post("/api/orders", { bundleId })).data.number;
+await pub2.post(`/api/orders/${ob}/proof`, { ref: "TRXBUNDLE01", payerName: "سارة عثمان" });
+const pob = (await admin.get("/api/admin/payments")).data.items.find((x) => x.number === ob);
+assert.equal(pob.amount, 800);
+await admin.post(`/api/admin/payments/${pob.id}/decide`, { decision: "confirm", received: 800 });
+assert.equal((await pub2.post(`/api/items/${itemB}/download`)).status, 200);
+assert.equal((await pub2.get("/api/me/library")).data.owned.length, 2);
+ok("bundle (2 works, 800 instead of 1000): one Bankak transfer → both works in the library");
+
+// Licence token for an app the user owns, verified by the developer's server.
+const lic = (await pub2.get(`/api/me/license/${item1}`)).data.token;
+const ver = await (await anon("/api/v1/license/verify", { method: "POST", headers: { "content-type": "application/json", origin: "https://evil.example" }, body: JSON.stringify({ token: lic, package: pkg1 }) })).json();
+assert.equal(ver.valid, true); assert.equal(ver.package, pkg1);
+const bad = await (await anon("/api/v1/license/verify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token: lic.slice(0, -3) + "AAA" }) })).json();
+assert.equal(bad.valid, false);
+assert.equal((await (await anon("/.well-known/albushra-license-key.json")).json()).key.kty, "EC");
+await adminAsBuyer.get(`/api/me/license/${item1}`, { expect: 402 });
+ok("licence API: owner gets a signed token; public verify endpoint accepts it, rejects a forged one");
+
+// Updates API for the Android store app.
+const up = await (await anon("/api/v1/updates", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ apps: [{ package: pkg1, versionCode: 0, cert: v.cert }, { package: "com.unknown.app", versionCode: 1 }] }) })).json();
+assert.equal(up.updates.length, 1); assert.equal(up.updates[0].package, pkg1); assert.ok(up.updates[0].sha256);
+const mm = await (await anon("/api/v1/updates", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ apps: [{ package: pkg1, versionCode: 0, cert: "00".repeat(32) }] }) })).json();
+assert.equal(mm.updates.length, 0); assert.deepEqual(mm.mismatched, [pkg1]);
+ok("updates API: newer version offered with file + signer fingerprints; foreign-signed install flagged, not updated");
+
+// Reviews: helpful votes + the publisher's reply notifies the reviewer.
+const pr = (await pub.get("/api/publisher/reviews")).data.reviews[0];
+await adminAsBuyer.post(`/api/reviews/${pr.id}/helpful`);
+await pub.post(`/api/publisher/reviews/${pr.id}/reply`, { body: "شكراً لك! انظر www.x.com" }, { expect: 400 });
+await pub.post(`/api/publisher/reviews/${pr.id}/reply`, { body: "شكراً لك، يسعدنا أن الدليل أفادك." });
+const bookPage = await (await anon(`/book/${(await pub.get("/api/publisher/overview")).data.items.find((x) => x.id === itemB).slug}`)).text();
+assert.ok(bookPage.includes("يسعدنا أن الدليل أفادك") && bookPage.includes("Starter pack"));
+assert.ok((await fan.get("/api/me/notifications")).data.notifications.some((n) => n.kind === "review.reply"));
+ok("reviews: helpful vote, publisher reply (no links) shown on the page and sent to the reviewer");
+
+// Pre-registration: «coming soon» page, followers told, users register, launch notifies them.
+r = await pub.post("/api/publisher/items", { type: "app", category: "islamic", title: "تطبيق قادم" });
+const vSoon = r.data.versionId, itemSoon = r.data.itemId;
+await pub.post(`/api/publisher/items/${itemSoon}/prereg`, null, { expect: 400 }); // incomplete page
+await pub.put(`/api/publisher/versions/${vSoon}`, { meta: { title: "تطبيق قادم", summary: "قريباً", description: "وصف صفحة قريباً للتجربة.", icon: mediaKeys[0], shots: mediaKeys.slice(1), category: "islamic", price: 0 } });
+await pub.post(`/api/publisher/items/${itemSoon}/prereg`);
+const prq = (await admin.get("/api/admin/prereg")).data.items.find((x) => x.id === itemSoon);
+await admin.post(`/api/admin/prereg/${prq.id}/decide`, { decision: "approve" });
+assert.ok((await fan.get("/api/me/notifications")).data.notifications.some((n) => n.kind === "store.coming"));
+await fan.post(`/api/prereg/${itemSoon}`, { on: true });
+assert.ok([404, 410].includes((await fan.post(`/api/items/${itemSoon}/download`, null, { expect: null })).status));
+assert.ok((await (await anon("/")).text()).includes("تطبيق قادم"));
+await chunkedUpload(pub, vSoon, process.env.APK2, "soon.apk");
+await pub.put(`/api/publisher/versions/${vSoon}`, { releaseNotes: "أول إصدار", ownership: { note: "أنا مطوّر التطبيق، والكود في مستودعي الخاص منذ 2025، ومفتاح التوقيع عندي." } });
+await pub.post(`/api/publisher/versions/${vSoon}/submit`, { declare: true });
+await waitStage(pub, vSoon);
+assert.equal((await admin.get("/api/admin/items")).data.items.find((x) => x.id === itemSoon).status, "coming_soon");
+const rs = (await admin.get(`/api/admin/reviews/${vSoon}`)).data;
+await admin.post(`/api/admin/reviews/${vSoon}/claim`);
+for (const [k] of rs.checklist) await admin.post(`/api/admin/reviews/${vSoon}/checklist`, { key: k, value: true });
+await admin.post(`/api/admin/reviews/${vSoon}/decide`, { decision: "approve", reason: "راجعنا الأذونات الحساسة ووجدنا مبرراً واضحاً في وظيفة التطبيق." });
+assert.ok((await fan.get("/api/me/notifications")).data.notifications.some((n) => n.kind === "prereg.launch"));
+ok("pre-registration: «coming soon» page approved, followers told, no download before review, registrants notified at launch");
+
+// Editorial collection on the home page.
+await admin.post("/api/admin/collections", { title: "اختيارات الأسبوع", subtitle: "مختارة بعناية", slug: "week-picks", status: "published", onHome: true, items: [item1, itemB] });
+assert.ok((await (await anon("/")).text()).includes("اختيارات الأسبوع"));
+assert.equal((await anon("/collection/week-picks")).status, 200);
+ok("editorial collection: on the home page with its own page");
+
+// Sponsored placement: requested, approved by finance, labelled «إعلان», clicks counted.
+const promo = (await pub.post("/api/publisher/promotions", { itemId: item1, slot: "banner", days: 3, paymentRef: "TRXPROMO1" })).data;
+assert.equal(promo.price, 6000);
+const pq = (await admin.get("/api/admin/promotions")).data.items[0];
+await admin.post(`/api/admin/promotions/${pq.id}/decide`, { decision: "approve" });
+const home2 = await (await anon("/")).text();
+assert.ok(home2.includes("إعلان") && home2.includes(`/go/p/${pq.id}`));
+assert.equal((await anon(`/go/p/${pq.id}`)).status, 302);
+const pq2 = (await pub.get("/api/publisher/promotions")).data.promotions[0];
+assert.ok(pq2.impressions >= 1 && pq2.clicks === 1);
+ok("sponsored banner: approved after payment, shown with «إعلان», impressions and clicks counted");
+
+// Wishlist price drop: a new version at a lower price notifies people who wished for it.
+await adminAsBuyer.post(`/api/wishlist/${itemB}`, { on: true });
+const vb2 = (await pub.post(`/api/publisher/items/${itemB}/versions`)).data.versionId;
+await chunkedUpload(pub, vb2, process.env.PDF, "guide.pdf");
+await pub.put(`/api/publisher/versions/${vb2}`, { meta: { price: 600 } });
+await pub.post(`/api/publisher/versions/${vb2}/submit`, { declare: true });
+await waitStage(pub, vb2);
+const rb2 = (await admin.get(`/api/admin/reviews/${vb2}`)).data;
+await admin.post(`/api/admin/reviews/${vb2}/claim`);
+for (const [k] of rb2.checklist) await admin.post(`/api/admin/reviews/${vb2}/checklist`, { key: k, value: true });
+await admin.post(`/api/admin/reviews/${vb2}/decide`, { decision: "approve" });
+assert.ok((await adminAsBuyer.get("/api/me/notifications")).data.notifications.some((n) => n.kind === "wish.price"));
+ok("wishlist: price drop from 1000 to 600 notifies whoever wished for it");
+
+if (process.env.SECRETS_OUT) (await import("node:fs")).writeFileSync(process.env.SECRETS_OUT, JSON.stringify({ admin: adminSecret, pub: pubSecret }));
 console.log(`\nall ${step} steps passed`);

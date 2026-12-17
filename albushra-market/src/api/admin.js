@@ -1,6 +1,7 @@
 // Admin API. Every decision needs a reason and lands in the append-only
 // audit log. Roles are separated: content, identity and money.
 import { one, all, run, now, settings, setSetting, audit, batch, stmt, parse, auditNow, normalizeAr, limit } from "../lib/db.js";
+import { grantStmts, afterPublish } from "./engage.js";
 import { json, body, str, bad, notFound, HttpError, int, forbidden } from "../lib/http.js";
 import { requireStaff, CAN, ROLE_AR, STAFF_ROLES } from "../lib/auth.js";
 import { id } from "../lib/crypto.js";
@@ -195,7 +196,7 @@ export function adminRoutes(r) {
       const stage = decision === "changes" ? "changes_requested" : "rejected";
       await batch(c.env, [
         stmt(c.env, "UPDATE versions SET stage = ?, reviewer_id = ?, decision_reason = ?, decided_at = ?, claimed_by = NULL WHERE id = ?", stage, u.id, reason, now(), v.id),
-        stmt(c.env, "UPDATE items SET status = CASE WHEN published_at IS NULL THEN 'draft' ELSE status END, updated_at = ? WHERE id = ?", now(), it.id),
+        stmt(c.env, "UPDATE items SET status = CASE WHEN published_at IS NULL THEN (CASE WHEN prereg_status = 'approved' THEN 'coming_soon' ELSE 'draft' END) ELSE status END, updated_at = ? WHERE id = ?", now(), it.id),
         audit(c.env, u.id, decision === "changes" ? "review.changes_requested" : "review.rejected", `version:${v.id}`, { reason }, c.ip),
       ]);
       const meta = parse(v.meta_json);
@@ -310,7 +311,7 @@ export function adminRoutes(r) {
   r.on("POST", "/api/admin/payments/:id/decide", async (c) => {
     const u = await requireStaff(c, "finance");
     const b = await body(c.request);
-    const o = await one(c.env, "SELECT o.*, i.title FROM orders o JOIN items i ON i.id = o.item_id WHERE o.id = ?", c.params.id);
+    const o = await one(c.env, "SELECT o.*, COALESCE((SELECT title FROM bundles WHERE id = o.bundle_id), i.title) AS title FROM orders o JOIN items i ON i.id = o.item_id WHERE o.id = ?", c.params.id);
     if (!o || !["awaiting_verification", "needs_review"].includes(o.status)) throw bad("الطلب ليس بانتظار المطابقة");
     if (o.publisher_id === u.id || o.user_id === u.id) throw forbidden("لا تعتمد طلباً أنت طرف فيه");
     const s = await settings(c.env);
@@ -324,7 +325,7 @@ export function adminRoutes(r) {
       const avail = now() + Number(s.hold_days) * DAY;
       await batch(c.env, [
         stmt(c.env, "UPDATE orders SET status = 'paid', paid_at = ?, verified_by = ?, note = ? WHERE id = ?", now(), u.id, str(b.note, { max: 300 }) || null, o.id),
-        stmt(c.env, "INSERT INTO entitlements (user_id, item_id, order_id, granted_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, item_id) DO UPDATE SET order_id = excluded.order_id, granted_at = excluded.granted_at, revoked_at = NULL", o.user_id, o.item_id, o.id, now()),
+        ...grantStmts(c.env, o, o.bundle_id ? (await all(c.env, "SELECT item_id FROM bundle_items WHERE bundle_id = ?", o.bundle_id)).map((x) => x.item_id) : [o.item_id]),
         stmt(c.env, "INSERT INTO ledger (id, publisher_id, kind, amount, order_id, available_at, note, created_at) VALUES (?, ?, 'sale', ?, ?, ?, ?, ?)", id("l"), o.publisher_id, o.amount, o.id, avail, o.number, now()),
         stmt(c.env, "INSERT INTO ledger (id, publisher_id, kind, amount, order_id, available_at, note, created_at) VALUES (?, ?, 'commission', ?, ?, ?, ?, ?)", id("l"), o.publisher_id, -o.commission, o.id, avail, `عمولة ${s.commission_pct}%`, now()),
         audit(c.env, u.id, "payment.confirmed", `order:${o.id}`, { amount: o.amount, ref: o.payment_ref }, c.ip),
@@ -362,7 +363,7 @@ export function adminRoutes(r) {
       await batch(c.env, [
         stmt(c.env, "UPDATE refunds SET status = 'approved', decided_by = ?, decision = ?, decided_at = ? WHERE id = ?", u.id, reason, now(), rf.id),
         stmt(c.env, "UPDATE orders SET status = 'refunded' WHERE id = ?", rf.order_id),
-        stmt(c.env, "UPDATE entitlements SET revoked_at = ? WHERE user_id = ? AND item_id = ?", now(), rf.buyer_id, rf.item_id),
+        stmt(c.env, "UPDATE entitlements SET revoked_at = ? WHERE user_id = ? AND (order_id = ? OR item_id = ?)", now(), rf.buyer_id, rf.order_id, rf.item_id),
         stmt(c.env, "INSERT INTO ledger (id, publisher_id, kind, amount, order_id, available_at, note, created_at) VALUES (?, ?, 'refund', ?, ?, ?, ?, ?)", id("l"), rf.publisher_id, -rf.amount, rf.order_id, now(), `استرداد ${rf.number}`, now()),
         stmt(c.env, "INSERT INTO ledger (id, publisher_id, kind, amount, order_id, available_at, note, created_at) VALUES (?, ?, 'refund_commission', ?, ?, ?, ?, ?)", id("l"), rf.publisher_id, rf.commission, rf.order_id, now(), "إرجاع العمولة", now()),
         audit(c.env, u.id, "refund.approved", `order:${rf.order_id}`, { reason, amount: rf.amount }, c.ip),
@@ -601,7 +602,7 @@ export function adminRoutes(r) {
     const b = await body(c.request);
     const s = await settings(c.env, true);
     const changes = {};
-    const nums = { max_open_reviews: [1, 100], hold_days: [7, 60], min_payout: [500, 1e7], four_eyes_above: [0, 1e9], order_ttl_hours: [1, 168], kyc_retention_days: [0, 90], review_sla_hours: [12, 240], kyc_sla_hours: [12, 240], max_apk_mb: [10, 2000], max_book_mb: [5, 500] };
+    const nums = { max_open_reviews: [1, 100], hold_days: [7, 60], min_payout: [500, 1e7], four_eyes_above: [0, 1e9], order_ttl_hours: [1, 168], kyc_retention_days: [0, 90], review_sla_hours: [12, 240], kyc_sla_hours: [12, 240], max_apk_mb: [10, 2000], max_book_mb: [5, 500], promo_banner_day: [0, 1e7], promo_search_day: [0, 1e7], promo_max_banner: [0, 5] };
     for (const [k, [mn, mx]] of Object.entries(nums)) if (b[k] !== undefined && String(b[k]) !== s[k]) { changes[k] = int(b[k], { min: mn, max: mx, name: k }); }
     // Commission never changes retroactively or overnight: it is scheduled 30 days ahead.
     if (b.commission_pct !== undefined && String(b.commission_pct) !== s.commission_pct) {
@@ -643,6 +644,7 @@ async function approve(c, u, v, it, reason, featured) {
     audit(c.env, u.id, "review.approved", `version:${v.id}`, { reason, risk: v.risk, featured }, c.ip),
   ];
   await batch(c.env, ops);
+  try { await afterPublish(c.env, c, it, meta, !!it.published_at && it.status === "published"); } catch (e) { console.error("afterPublish", e); }
   const email = (await one(c.env, "SELECT email FROM users WHERE id = ?", it.publisher_id)).email;
   await notifyUser(c.env, c, it.publisher_id, "review.approved", `🎉 نُشر «${meta.title || it.title}»`, prevCurrent ? "الإصدار الجديد متاح الآن للمستخدمين" : "عملك منشور الآن في سوق بشرى", `/${it.type}/${it.slug}`, { email });
   // Tell people who own/downloaded it that an update is out.
@@ -670,7 +672,7 @@ async function setItemStatus(c, u, itemId, status, reason, { refund = false } = 
         await batch(c.env, [
           stmt(c.env, "INSERT INTO refunds (id, order_id, user_id, reason, details, status, decided_by, decision, created_at, decided_at) VALUES (?, ?, ?, 'other', ?, 'approved', ?, ?, ?, ?)", id("rf"), o.id, o.user_id, "استرداد تلقائي بعد إيقاف العمل", u.id, reason, now(), now()),
           stmt(c.env, "UPDATE orders SET status = 'refunded' WHERE id = ?", o.id),
-          stmt(c.env, "UPDATE entitlements SET revoked_at = ? WHERE user_id = ? AND item_id = ?", now(), o.user_id, o.item_id),
+          stmt(c.env, "UPDATE entitlements SET revoked_at = ? WHERE user_id = ? AND (order_id = ? OR item_id = ?)", now(), o.user_id, o.id, o.item_id),
           stmt(c.env, "INSERT INTO ledger (id, publisher_id, kind, amount, order_id, available_at, note, created_at) VALUES (?, ?, 'refund', ?, ?, ?, ?, ?)", id("l"), o.publisher_id, -o.amount, o.id, now(), "استرداد تلقائي", now()),
           stmt(c.env, "INSERT INTO ledger (id, publisher_id, kind, amount, order_id, available_at, note, created_at) VALUES (?, ?, 'refund_commission', ?, ?, ?, ?, ?)", id("l"), o.publisher_id, o.commission, o.id, now(), "إرجاع العمولة", now()),
         ]);
