@@ -299,7 +299,7 @@ export function adminRoutes(r) {
       FROM orders o JOIN items i ON i.id = o.item_id JOIN users u ON u.id = o.user_id JOIN publishers p ON p.user_id = o.publisher_id
       WHERE o.status = ? ORDER BY o.created_at ASC LIMIT 200`, status);
     const bank = parse((await settings(c.env)).bank_json);
-    return json({ ok: true, bank, items: rows.map((o) => ({ id: o.id, number: o.number, amount: o.amount, commission: o.commission, status: o.status, ref: o.payment_ref, payer: o.payer_name, buyer: o.buyer, buyerEmail: o.buyer_email, buyerPaid: o.buyer_paid, buyerRefunds: o.buyer_refunds, title: o.title, type: o.type, store: o.store_name, created_at: o.created_at, receipt: o.receipt_key ? `/api/admin/payments/${o.id}/receipt` : null, note: o.note, nameMatch: normalizeAr(o.payer_name || "") === normalizeAr(o.buyer || "") })) });
+    return json({ ok: true, bank, items: rows.map((o) => ({ id: o.id, number: o.number, amount: o.amount, commission: o.commission, status: o.status, ref: o.payment_ref, payer: o.payer_name, buyer: o.buyer, buyerEmail: o.buyer_email, buyerPaid: o.buyer_paid, buyerRefunds: o.buyer_refunds, title: o.title, type: o.type, store: o.store_name, created_at: o.created_at, receipt: o.receipt_key ? `/api/admin/payments/${o.id}/receipt` : null, note: o.note, nameMatch: normalizeAr(o.payer_name || "") === normalizeAr(o.buyer || ""), ocr: parse(o.ocr_json, null) })) });
   });
   r.on("GET", "/api/admin/payments/:id/receipt", async (c) => {
     const u = await requireStaff(c, "finance");
@@ -308,6 +308,33 @@ export function adminRoutes(r) {
     await auditNow(c.env, u.id, "payment.receipt_opened", `order:${c.params.id}`, {}, c.ip);
     return privateImage(c, o.receipt_key);
   });
+  // Result of reading the receipt in the admin's browser (Tesseract). The server does the
+  // comparison and checks the reference against every other order; a human still decides.
+  r.on("POST", "/api/admin/payments/:id/ocr", async (c) => {
+    const u = await requireStaff(c, "finance");
+    const b = await body(c.request, 50_000);
+    const o = await one(c.env, "SELECT id, amount, payment_ref, payer_name FROM orders WHERE id = ?", c.params.id);
+    if (!o) throw notFound();
+    const digitsOf = (s) => String(s || "").replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/\D/g, "");
+    const refs = [...new Set((Array.isArray(b.refs) ? b.refs : []).map(digitsOf).filter((x) => x.length >= 6 && x.length <= 24))].slice(0, 8);
+    const amounts = [...new Set((Array.isArray(b.amounts) ? b.amounts : []).map(Number).filter((x) => Number.isFinite(x) && x > 0 && x < 1e9))].slice(0, 8);
+    const want = digitsOf(o.payment_ref);
+    const refMatch = !!want && refs.some((r) => r === want || (r.length >= 8 && (r.includes(want) || want.includes(r))));
+    const amountMatch = amounts.includes(o.amount);
+    let dup = null;
+    for (const r of refs) {
+      const other = await one(c.env, "SELECT number FROM orders WHERE id != ? AND payment_ref IS NOT NULL AND REPLACE(REPLACE(payment_ref, ' ', ''), '-', '') LIKE ?", o.id, `%${r}%`);
+      if (other) { dup = other.number; break; }
+    }
+    const res = { refs, amounts, refMatch, amountMatch, dup, confidence: Math.round(Number(b.confidence) || 0), at: now(), by: u.id };
+    await batch(c.env, [
+      stmt(c.env, "UPDATE orders SET ocr_json = ? WHERE id = ?", JSON.stringify(res), o.id),
+      audit(c.env, u.id, "payment.ocr", `order:${o.id}`, { refMatch, amountMatch, dup }, c.ip),
+    ]);
+    if (dup) await notifyStaff(c.env, c, "payment.mismatch", "إيصال مستخدم في طلب آخر؟", `رقم العملية في الإيصال يظهر أيضاً في ${dup}`, "/payments?status=needs_review");
+    return json({ ok: true, ocr: res });
+  });
+
   r.on("POST", "/api/admin/payments/:id/decide", async (c) => {
     const u = await requireStaff(c, "finance");
     const b = await body(c.request);

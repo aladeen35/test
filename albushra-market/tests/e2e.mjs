@@ -404,5 +404,40 @@ await admin.post(`/api/admin/reviews/${vb2}/decide`, { decision: "approve" });
 assert.ok((await adminAsBuyer.get("/api/me/notifications")).data.notifications.some((n) => n.kind === "wish.price"));
 ok("wishlist: price drop from 1000 to 600 notifies whoever wished for it");
 
+// ---------------------------------------------------------------- book reader, receipt OCR, Android app APIs
+const { PDFDocument } = await import("pdf-lib");
+const rdA = await (await anon(`/api/items/${itemB}/read`, { method: "POST", headers: { "content-type": "application/json", "x-bushra": "1" }, body: "{}" })).json();
+assert.equal(rdA.mode, "sample");
+const sampleBytes = new Uint8Array(await (await anon(rdA.url)).arrayBuffer());
+const fullPages = (await PDFDocument.load(file(process.env.PDF), { ignoreEncryption: true })).getPageCount();
+const samplePdf = await PDFDocument.load(sampleBytes, { ignoreEncryption: true });
+assert.ok(samplePdf.getPageCount() < fullPages && samplePdf.getPageCount() === rdA.samplePages, `sample ${samplePdf.getPageCount()} of ${fullPages}`);
+const rdF = (await fan.post(`/api/items/${itemB}/read`)).data;
+assert.equal(rdF.mode, "full"); assert.ok(rdF.watermark.includes("fa•••@example.com"));
+const part = await anon(rdF.url, { headers: { range: "bytes=0-4" } });
+assert.equal(part.status, 206); assert.equal(new TextDecoder().decode(new Uint8Array(await part.arrayBuffer())), "%PDF-");
+assert.equal((await anon(rdF.url.replace(/.$/, "x"))).status, 410);
+assert.equal((await anon(`/read/${(await pub.get("/api/publisher/overview")).data.items.find((x) => x.id === itemB).slug}`)).status, 200);
+ok(`book reader: anonymous reader gets a ${samplePdf.getPageCount()}-page sample cut on the server (of ${fullPages}); the buyer streams the full book with a personal watermark`);
+
+const oOcr = (await adminAsBuyer.get("/api/me/orders")).data.orders.find((x) => x.status === "awaiting_payment" && x.amount === 500);
+await adminAsBuyer.post(`/api/orders/${oOcr.number}/proof`, { ref: "TRX55667788", payerName: "محتال" });
+const pOcr = (await admin.get("/api/admin/payments")).data.items.find((x) => x.number === oOcr.number);
+let ocr = (await admin.post(`/api/admin/payments/${pOcr.id}/ocr`, { refs: ["٥٥٦٦٧٧٨٨"], amounts: [500, 12], confidence: 81 })).data.ocr;
+assert.ok(ocr.refMatch && ocr.amountMatch && !ocr.dup);
+ocr = (await admin.post(`/api/admin/payments/${pOcr.id}/ocr`, { refs: ["778899"], amounts: [5000] })).data.ocr;
+assert.ok(!ocr.refMatch && !ocr.amountMatch && ocr.dup);
+assert.ok((await admin.get("/api/admin/payments")).data.items.find((x) => x.id === pOcr.id).ocr.dup);
+ok("receipt OCR: Arabic digits read and matched to the order; a reference already used in another order is flagged");
+
+const pk = await (await anon("/api/v1/packages")).json();
+assert.ok(pk.packages.includes(pkg1));
+const up2 = await (await anon("/api/v1/updates", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ apps: [{ package: pkg1, versionCode: 999999, cert: v.cert }] }) })).json();
+assert.equal(up2.updates.length, 0); assert.equal(up2.apps[0].package, pkg1);
+assert.equal((await anon("/android")).status, 200);
+const gp = await (await anon(`/game/${rv.item.slug}`)).text();
+assert.ok(gp.includes(`data-pkg="${pkg1}"`) && gp.includes("data-cert="));
+ok("Android app APIs: catalogue packages, up-to-date check with app info, install data on app pages, /android page");
+
 if (process.env.SECRETS_OUT) (await import("node:fs")).writeFileSync(process.env.SECRETS_OUT, JSON.stringify({ admin: adminSecret, pub: pubSecret }));
 console.log(`\nall ${step} steps passed`);

@@ -394,18 +394,41 @@ async function payments() {
   const d = await api(`/api/admin/payments?status=${status}`);
   $("#main").innerHTML = top("مطابقة المدفوعات") + moneyTabs("payments") + `<nav class="tabs">${[["awaiting_verification", "بانتظار المطابقة"], ["needs_review", "تحتاج مراجعة"], ["paid", "مدفوعة"], ["awaiting_payment", "بانتظار التحويل"], ["cancelled", "ملغاة"]].map(([k, t]) => `<a href="/payments?status=${k}" data-nav${k === status ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</nav>
     <p class="muted small">قارن في كشف حساب بنكك: <b>رقم العملية</b> و<b>المبلغ</b> و<b>اسم المحوِّل</b> قبل التأكيد. الحساب الرسمي: ${esc(d.bank.account || "—")} (${esc(d.bank.holder || "")}).</p>
+    ${d.items.some((o) => o.receipt && !o.ocr && ["awaiting_verification", "needs_review"].includes(o.status)) ? '<p><button class="btn sm" id="readall">قراءة كل الإيصالات آلياً</button> <span class="muted small">تُقرأ الصور على جهازك، ويُرسل للخادم الرقم والمبلغ فقط للمطابقة. القرار لك دائماً.</span></p>' : ""}
     <div class="cards">${d.items.map((o) => `<div class="qc ${o.nameMatch ? "green" : "yellow"}" style="grid-template-columns:1fr auto">
       <span><b>${sdg(o.amount)} — ${esc(o.title)}</b><small>${esc(o.number)} • المشتري ${esc(o.buyer)} • ${ago(o.created_at)}</small>
         <span class="meta"><span class="pill info" dir="ltr">${esc(o.ref || "—")}</span><span class="pill ${o.nameMatch ? "ok" : "warn"}">المحوِّل: ${esc(o.payer || "—")}</span>${o.buyerRefunds ? `<span class="pill warn">${ar(o.buyerRefunds)} استرداد سابق</span>` : ""}${o.buyerPaid ? `<span class="pill mute">${ar(o.buyerPaid)} شراء سابق</span>` : '<span class="pill mute">أول شراء</span>'}${o.note ? `<span class="pill mute">${esc(o.note)}</span>` : ""}</span></span>
-      <span style="display:grid;gap:6px">${o.receipt ? `<a class="btn sm" href="${o.receipt}" target="_blank">الإشعار</a>` : ""}${["awaiting_verification", "needs_review"].includes(o.status) ? `<button class="btn sm ok" data-pay="confirm" data-id="${o.id}" data-amt="${o.amount}">تأكيد</button><button class="btn sm" data-pay="reject" data-id="${o.id}">رفض</button>` : ""}</span></div>`).join("") || '<div class="panel"><p class="muted" style="text-align:center">لا شيء</p></div>'}</div>`;
+      ${o.receipt ? `<div class="ocrbox" data-ocr="${o.id}">${ocrHtml(o)}</div>` : ""}
+      <span style="display:grid;gap:6px">${o.receipt ? `<a class="btn sm" href="${o.receipt}" target="_blank">الإشعار</a>${["awaiting_verification", "needs_review"].includes(o.status) ? `<button class="btn sm" data-read="${o.id}">قراءة آلية</button>` : ""}` : ""}${["awaiting_verification", "needs_review"].includes(o.status) ? `<button class="btn sm ok" data-pay="confirm" data-id="${o.id}" data-amt="${o.amount}">تأكيد</button><button class="btn sm" data-pay="reject" data-id="${o.id}">رفض</button>` : ""}</span></div>`).join("") || '<div class="panel"><p class="muted" style="text-align:center">لا شيء</p></div>'}</div>`;
+  const readOne = async (oid) => {
+    const box = $(`[data-ocr="${oid}"]`), o = d.items.find((x) => x.id === oid);
+    if (!box || !o) return;
+    box.innerHTML = '<span class="muted small">جارٍ قراءة الإيصال… (أول مرة تحمّل أداة القراءة)</span>';
+    try {
+      const { readReceipt } = await import("/ocr.js");
+      const r = await readReceipt(o.receipt, (m) => { if (m.status === "recognizing text" && box.firstChild) box.firstChild.textContent = `جارٍ القراءة ${ar(Math.round(m.progress * 100))}٪`; });
+      const res = await api(`/api/admin/payments/${oid}/ocr`, { method: "POST", body: { refs: r.refs, amounts: r.amounts, confidence: r.confidence } });
+      o.ocr = res.ocr;
+      box.innerHTML = ocrHtml(o);
+    } catch (er) { box.innerHTML = `<span class="pill bad">${esc(er.message)}</span>`; }
+  };
+  $$("[data-read]").forEach((b) => b.addEventListener("click", () => readOne(b.dataset.read)));
+  $("#readall")?.addEventListener("click", async (e) => { e.target.disabled = true; for (const o of d.items) if (o.receipt && !o.ocr && ["awaiting_verification", "needs_review"].includes(o.status)) await readOne(o.id); e.target.disabled = false; });
   $$("[data-pay]").forEach((b) => b.addEventListener("click", async () => {
     const conf = b.dataset.pay === "confirm";
+    const oo = d.items.find((x) => x.id === b.dataset.id), oc = oo && oo.ocr;
     const r = await dialog({ title: conf ? "تأكيد استلام التحويل" : "رفض الإثبات", okClass: conf ? "ok" : "danger", ok: conf ? "تأكيد وفتح التنزيل" : "رفض",
-      html: conf ? '<p class="small muted">أدخل المبلغ كما ظهر في كشف الحساب. أي اختلاف ينقل الطلب لـ«تحتاج مراجعة» دون فتح التنزيل.</p>' : "",
-      fields: conf ? [{ name: "received", label: "المبلغ المستلم فعلاً", type: "number", required: true, value: b.dataset.amt }, { name: "note", label: "ملاحظة داخلية (اختياري)" }] : [{ name: "reason", label: "السبب (يصل للمشتري)", type: "textarea", required: true, min: 10, value: "لم نجد تحويلاً بهذا الرقم والمبلغ في كشف الحساب." }] });
+      html: conf ? `${oc ? `<p class="small">${oc.refMatch && oc.amountMatch ? "✓ قراءة الإيصال تطابق رقم العملية والمبلغ." : "⚠️ قراءة الإيصال لا تطابق تماماً — تأكد من كشف الحساب."}</p>` : ""}<p class="small muted">أدخل المبلغ كما ظهر في كشف الحساب. أي اختلاف ينقل الطلب لـ«تحتاج مراجعة» دون فتح التنزيل.</p>` : "",
+      fields: conf ? [{ name: "received", label: "المبلغ المستلم فعلاً", type: "number", required: true, value: oc && oc.amounts && oc.amounts.length && !oc.amountMatch ? oc.amounts[0] : b.dataset.amt }, { name: "note", label: "ملاحظة داخلية (اختياري)" }] : [{ name: "reason", label: "السبب (يصل للمشتري)", type: "textarea", required: true, min: 10, value: "لم نجد تحويلاً بهذا الرقم والمبلغ في كشف الحساب." }] });
     if (!r) return;
     try { const res = await api(`/api/admin/payments/${b.dataset.id}/decide`, { method: "POST", body: conf ? { decision: "confirm", received: Number(r.received), note: r.note } : { decision: "reject", reason: r.reason } }); toast(res.mismatch ? "المبلغ مختلف — نُقل للمراجعة" : "تم", res.mismatch ? "err" : "ok"); refreshBadges(); payments().then(wireTop); } catch (er) { fail(er); }
   }));
+}
+function ocrHtml(o) {
+  const r = o.ocr;
+  if (!r) return "";
+  const pill = (ok, yes, no) => `<span class="pill ${ok ? "ok" : "warn"}">${ok ? "✓" : "✗"} ${ok ? yes : no}</span>`;
+  return `<span class="meta">${pill(r.refMatch, "رقم العملية مطابق", `رقم العملية: ${r.refs[0] ? `<span dir="ltr">${esc(r.refs[0])}</span>` : "لم يُقرأ"}`)}${pill(r.amountMatch, `المبلغ ${sdg(o.amount)} مطابق`, `المبلغ المقروء: ${r.amounts[0] ? sdg(r.amounts[0]) : "لم يُقرأ"}`)}${r.dup ? `<span class="pill bad">⚠️ الرقم موجود في ${esc(r.dup)}</span>` : ""}${r.refMatch && r.amountMatch && !r.dup ? '<span class="pill info">مقترح: تأكيد بعد مراجعة كشف الحساب</span>' : ""}</span>`;
 }
 async function refunds() {
   const status = new URLSearchParams(location.search).get("status") || "open";

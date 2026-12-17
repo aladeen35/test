@@ -12,6 +12,7 @@ import { publisherRoutes } from "./api/publisher.js";
 import { adminRoutes, deleteKycFiles } from "./api/admin.js";
 import { pageRoutes } from "./market/pages.js";
 import { engageRoutes, engageAdminRoutes } from "./api/engage.js";
+import { readerRoutes } from "./api/reader.js";
 import { scanVersion } from "./scan/pipeline.js";
 import { notifyStaff } from "./lib/notify.js";
 import { makeTranslator, translateHtml } from "../public/assets/i18n/engine.js";
@@ -24,6 +25,7 @@ publicRoutes(market);
 accountRoutes(market);
 publisherRoutes(market);
 engageRoutes(market);
+readerRoutes(market);
 pageRoutes(market);
 
 const admin = new Router();
@@ -114,7 +116,7 @@ async function staticFile(request, env, url, adminHost) {
     if (path === "/" || path === "/index.html") return null; // shell rendered with nonce-free CSP below
     if (path === "/sw.js") path = "/admin/sw.js";
     else if (path === "/manifest.webmanifest") path = "/admin/manifest.webmanifest";
-    else if (/^\/(admin\.(js|css)|charts\.js|icons\/.+)$/.test(path)) path = "/admin" + path;
+    else if (/^\/(admin\.(js|css)|charts\.js|ocr\.js|icons\/.+)$/.test(path)) path = "/admin" + path;
     else if (!path.startsWith("/assets/") && !path.startsWith("/vendor/")) return null;
   } else {
     if (path.startsWith("/admin/")) return null; // admin files only on the admin host
