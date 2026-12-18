@@ -1,0 +1,56 @@
+# Asmar network, step 2 of linking a channel: turn the one-time code into a
+# refresh token and save it as YT_REFRESH_<CHANNEL>. The token is never
+# printed. The temporary YT_AUTH_CODE secret is deleted at the end.
+#
+# Needs:
+#   variable YT_CLIENT_ID
+#   secret   YT_CLIENT_SECRET
+#   secret   YT_AUTH_CODE        - pasted by the owner just before the run
+#   secret   ASMAR_ADMIN_TOKEN   - fine-grained token for this repository only,
+#                                  permission "Secrets: Read and write"
+
+name: asmar-oauth-exchange
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "Channel the code belongs to"
+        required: true
+        type: choice
+        options: [asmar, minbar, edu]
+
+concurrency:
+  group: asmar-oauth
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  exchange:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: asmar-network/tool
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: asmar-network/tool/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Exchange code and save refresh token
+        env:
+          YT_CLIENT_ID: ${{ vars.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_AUTH_CODE: ${{ secrets.YT_AUTH_CODE }}
+          GH_TOKEN: ${{ secrets.ASMAR_ADMIN_TOKEN }}
+        run: node src/index.js oauth-exchange --channel='${{ inputs.channel }}'
+      - name: Delete the one-time code
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.ASMAR_ADMIN_TOKEN }}
+        run: gh secret delete YT_AUTH_CODE --repo "$GITHUB_REPOSITORY" || true
