@@ -133,7 +133,7 @@ ${SPLASH}
 <main id="main" class="wrap">${body}</main>
 <footer class="foot"><div class="wrap">
   <div class="fbrand"><img src="/assets/brand/mark-96.webp" alt="" width="40" height="40"><div><b>سوق بشرى الرقمي</b><p>منصة من <a href="https://albushra.app">البشرى للتكنولوجيا</a>. كل ناشر موثّق الهوية، وكل عمل مفحوص قبل النشر.</p></div></div>
-  <nav aria-label="روابط"><div><h3>السوق</h3><a href="/apps">التطبيقات</a><a href="/games">الألعاب</a><a href="/books">الكتب</a><a href="/transparency">تقرير الشفافية</a></div>
+  <nav aria-label="روابط"><div><h3>السوق</h3><a href="/apps">التطبيقات</a><a href="/games">الألعاب</a><a href="/books">الكتب</a><a href="/transparency">تقرير الشفافية</a><a href="/android">تطبيق أندرويد</a></div>
   <div><h3>للناشرين</h3><a href="/publisher">لوحة الناشر</a><a href="/help/publish-app">نشر تطبيق</a><a href="/help/publish-book">نشر كتاب</a><a href="/policies/publisher">اتفاقية الناشر</a></div>
   <div><h3>المساعدة</h3><a href="/help">مركز المساعدة</a><a href="/contact">تواصل معنا</a><a href="/policies/refunds">الاسترداد</a><a href="/help/security">الإبلاغ عن ثغرة</a></div>
   <div><h3>السياسات</h3><a href="/policies/terms">شروط الاستخدام</a><a href="/policies/privacy">الخصوصية</a><a href="/policies/content">سياسة المحتوى</a><a href="/policies/copyright">الملكية الفكرية</a></div></nav>
@@ -145,6 +145,6 @@ ${SPLASH}
     : `<a href="${h}"${tab === k ? ' aria-current="page"' : ""}>${i}<span>${t}</span></a>`).join("")}</nav>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="/assets/i18n/client.js" type="module"></script>
-<script src="/assets/market.js" type="module"></script>
+<script src="/assets/market.js" type="module"></script>${page === "reader" ? '\n<script src="/assets/reader.js" type="module"></script>' : ""}
 </body></html>`;
 }

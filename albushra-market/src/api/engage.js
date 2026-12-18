@@ -244,7 +244,7 @@ export function engageRoutes(r) {
     if (!(await limit(c.env, `upd:${c.ip}`, 120, 3600e3))) throw new HttpError(429, "طلبات كثيرة");
     const b = await body(c.request, 200_000);
     const apps = (Array.isArray(b.apps) ? b.apps : []).slice(0, 400).filter((a) => a && typeof a.package === "string" && /^[\w.]{3,200}$/.test(a.package));
-    if (!apps.length) return json({ ok: true, updates: [], known: [] });
+    if (!apps.length) return json({ ok: true, updates: [], known: [], mismatched: [], apps: [] });
     const rows = await all(c.env, `SELECT i.id, i.slug, i.type, i.title, i.icon_key, i.price, i.package_name, i.cert_sha256, v.version_code, v.version_name, v.size, v.sha256, v.release_notes, v.published_at
       FROM items i JOIN versions v ON v.id = i.current_version_id WHERE i.status = 'published' AND i.package_name IN (${apps.map(() => "?").join(",")})`, ...apps.map((a) => a.package));
     const known = rows.map((x) => x.package_name);
@@ -252,9 +252,16 @@ export function engageRoutes(r) {
       .map((x) => ({ itemId: x.id, package: x.package_name, title: x.title, icon: mediaUrl(x.icon_key), versionCode: x.version_code, versionName: x.version_name, size: x.size, sha256: x.sha256, cert: x.cert_sha256, notes: x.release_notes, url: `/${x.type}/${x.slug}`, paid: x.price > 0, publishedAt: x.published_at }));
     // Installed apps signed by someone else than the approved publisher are flagged.
     const mismatched = rows.filter((x) => { const a = apps.find((y) => y.package === x.package_name); return a && a.cert && x.cert_sha256 && a.cert.toUpperCase() !== x.cert_sha256; }).map((x) => x.package_name);
-    return json({ ok: true, updates, known, mismatched });
+    const appsOut = rows.map((x) => ({ package: x.package_name, itemId: x.id, title: x.title, icon: mediaUrl(x.icon_key), url: `/${x.type}/${x.slug}`, versionName: x.version_name, versionCode: x.version_code }));
+    return json({ ok: true, updates, known, mismatched, apps: appsOut });
   };
   r.on("POST", "/api/updates", updates);
+  // The catalogue's package names: the phone keeps its installed list to itself and only
+  // asks about apps that exist here.
+  r.on("GET", "/api/v1/packages", async (c) => {
+    const rows = await all(c.env, "SELECT package_name FROM items WHERE status = 'published' AND package_name IS NOT NULL");
+    return json({ ok: true, packages: rows.map((x) => x.package_name) }, 200, { "cache-control": "public, max-age=900" });
+  });
   r.on("POST", "/api/v1/updates", updates);
 
   // ---------------------------------------------------------------- licences for paid apps

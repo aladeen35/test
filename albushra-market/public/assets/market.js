@@ -11,6 +11,29 @@ meReady.then(() => {
 });
 
 const go = (p) => { location.href = p; };
+
+// ------------------------------------------------------------ Android store app (native installer)
+const NATIVE = window.AlBushraNative || null;
+const natJson = (fn, ...a) => { try { return JSON.parse(NATIVE[fn](...a)); } catch { return null; } };
+const natListeners = new Set();
+window.__bmNative = (s) => {
+  let e;
+  try { e = typeof s === "string" ? JSON.parse(s) : s; } catch { return; }
+  natListeners.forEach((f) => f(e));
+  if (e.type === "toast") toast(e.message);
+};
+if (NATIVE) document.documentElement.classList.add("native");
+async function nativeInstall({ itemId, pkg, sha, cert, title, vc }) {
+  if (!NATIVE.canInstall()) {
+    const ok = await dialog({ title: "السماح بالتثبيت", html: "<p>لتثبيت التطبيقات مباشرة يحتاج سوق بشرى إذناً لمرة واحدة من أندرويد: «السماح من هذا المصدر».</p><p class='muted small'>نفحص كل ملف ونطابق بصمته وتوقيع ناشره على جهازك قبل تسليمه لأندرويد.</p>", ok: "فتح الإعدادات" });
+    if (ok) NATIVE.openInstallSettings();
+    return false;
+  }
+  const d = await api(`/api/items/${itemId}/download`, { method: "POST" });
+  NATIVE.install(JSON.stringify({ url: location.origin + d.url, sha256: sha, cert, package: pkg, title, versionCode: vc }));
+  return true;
+}
+const NSTEP = { verifying: "يتحقق من البصمة والتوقيع…", installing: "جارٍ التثبيت…" };
 const needLogin = () => go(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);
 function fail(e) {
   if (e instanceof ApiError && e.data && e.data.login) return needLogin();
@@ -54,11 +77,56 @@ if (item) {
         }
         if (bundleId) return;
       }
+      if (NATIVE && item.dataset.pkg) {
+        if (await nativeInstall({ itemId: id, pkg: item.dataset.pkg, sha: item.dataset.sha, cert: item.dataset.cert, title: item.dataset.title, vc: Number(item.dataset.vc) })) btn.textContent = "جارٍ التنزيل…";
+        return;
+      }
       const d = await api(`/api/items/${id}/download`, { method: "POST" });
       toast("بدأ التنزيل… طابق بصمة الملف في بطاقة الثقة إن أردت", "ok");
       location.href = d.url;
     } catch (e) { fail(e); } finally { btn.disabled = false; }
   });
+
+  // In the Android app: install / update / open, with live progress from the native installer.
+  if (NATIVE && item.dataset.pkg) {
+    const pkg = item.dataset.pkg, vc = Number(item.dataset.vc), btn = $("[data-get]", item), label0 = btn.textContent;
+    let mode = "get";
+    const note = document.createElement("p");
+    note.className = "fine nstate";
+    btn.closest(".iact2").after(note);
+    const paint = () => {
+      if (NATIVE.busy(pkg)) return;
+      const info = natJson("appInfo", pkg) || {};
+      btn.disabled = false;
+      note.innerHTML = "";
+      if (!info.installed) { mode = "get"; btn.textContent = label0 === "تنزيل" ? "تثبيت" : label0; return; }
+      if (info.cert && item.dataset.cert && info.cert.toUpperCase() !== item.dataset.cert.toUpperCase()) {
+        mode = "foreign"; btn.textContent = "مثبّت من مصدر آخر";
+        note.innerHTML = '⚠️ النسخة على جهازك موقّعة بمفتاح غير مفتاح الناشر المعتمد هنا. <button class="link" data-un>إزالتها</button> ثم التثبيت من السوق.';
+      } else if (Number(info.versionCode) < vc) {
+        mode = "update"; btn.textContent = `تحديث إلى ${item.dataset.vname || ""}`.trim();
+        note.textContent = `المثبّت: ${info.versionName || info.versionCode}`;
+      } else {
+        mode = "open"; btn.textContent = "فتح";
+        note.innerHTML = `مثبّت على جهازك${info.versionName ? ` • ${esc(info.versionName)}` : ""} • <button class="link" data-un>إزالة</button>`;
+      }
+      $("[data-un]", note)?.addEventListener("click", () => NATIVE.uninstall(pkg));
+    };
+    btn.addEventListener("click", (e) => {
+      if (mode === "open") { e.stopImmediatePropagation(); NATIVE.open(pkg); }
+      else if (mode === "foreign") { e.stopImmediatePropagation(); NATIVE.uninstall(pkg); }
+    }, true);
+    natListeners.add((e) => {
+      if (e.type === "resume") return paint();
+      if (e.package !== pkg) return;
+      if (e.type === "progress") { btn.disabled = true; btn.textContent = `جارٍ التنزيل ${ar(e.pct)}٪`; }
+      else if (NSTEP[e.type]) { btn.disabled = true; btn.textContent = NSTEP[e.type]; }
+      else if (e.type === "installed") { toast("تم التثبيت ✓ ملف مفحوص وموقّع من الناشر المعتمد", "ok"); paint(); }
+      else if (e.type === "error") { toast(e.message, "err"); paint(); }
+      else if (e.type === "done" || e.type === "cancelled") paint();
+    });
+    paint();
+  }
 
   // Wishlist, follow, pre-registration, helpful votes.
   const storeId = item.dataset.store;
@@ -171,13 +239,13 @@ async function route() {
     if (p === "/verify") return verifyView(next);
     if (p.startsWith("/checkout/")) return checkoutView(decodeURIComponent(p.split("/")[2]));
     if (p.startsWith("/account/orders/")) return checkoutView(decodeURIComponent(p.split("/")[3]));
-    const views = { "/account": overview, "/account/library": library, "/account/orders": orders, "/account/settings": settingsView, "/account/support": support, "/account/notifications": notifications, "/account/wishlist": wishlist, "/account/following": following };
+    const views = { "/account": overview, "/account/library": library, "/account/orders": orders, "/account/settings": settingsView, "/account/support": support, "/account/notifications": notifications, "/account/wishlist": wishlist, "/account/following": following, "/account/apps": myApps };
     return (views[p] || overview)();
   } catch (e) { app.innerHTML = `<div class="empty"><p>${esc(e.message)}</p></div>`; }
 }
 
 function nav(cur) {
-  const items = [["/account", "حسابي"], ["/account/library", "مكتبتي"], ["/account/wishlist", "الأمنيات"], ["/account/following", "أتابعهم"], ["/account/orders", "طلباتي"], ["/account/notifications", `الإشعارات${me.unread ? ` (${ar(me.unread)})` : ""}`], ["/account/support", "الدعم"], ["/account/settings", "الأمان والإعدادات"]];
+  const items = [["/account", "حسابي"], ...(NATIVE ? [["/account/apps", "تطبيقاتي"]] : []), ["/account/library", "مكتبتي"], ["/account/wishlist", "الأمنيات"], ["/account/following", "أتابعهم"], ["/account/orders", "طلباتي"], ["/account/notifications", `الإشعارات${me.unread ? ` (${ar(me.unread)})` : ""}`], ["/account/support", "الدعم"], ["/account/settings", "الأمان والإعدادات"]];
   return `<nav class="acc-nav">${items.map(([h, t]) => `<a href="${h}"${h === cur ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</nav>`;
 }
 
@@ -250,6 +318,52 @@ async function library() {
   const d = await api("/api/me/library");
   app.innerHTML = `${nav("/account/library")}<h2>مشترياتي</h2>${d.owned.length ? `<div class="list">${d.owned.map((i) => li(i, '<span class="pill ok">مملوك</span>')).join("")}</div>` : '<p class="muted">لم تشترِ شيئاً بعد.</p>'}
     <h2 style="margin-top:24px">تنزيلاتي المجانية</h2>${d.downloaded.length ? `<div class="list">${d.downloaded.map((i) => li(i)).join("")}</div>` : '<p class="muted">لا تنزيلات بعد.</p>'}`;
+}
+
+async function myApps() {
+  app.innerHTML = nav("/account/apps") + '<div class="spin"></div>';
+  if (!NATIVE) {
+    app.innerHTML = `${nav("/account/apps")}<div class="empty"><p>إدارة التطبيقات المثبتة والتحديثات التلقائية متاحة في تطبيق سوق بشرى لأندرويد.</p><a class="btn" href="/android">حمّل التطبيق</a></div>`;
+    return;
+  }
+  const pk = await api("/api/v1/packages");
+  const mine = natJson("installedOf", JSON.stringify(pk.packages)) || [];
+  const d = mine.length ? await api("/api/v1/updates", { method: "POST", body: { apps: mine } }) : { updates: [], apps: [], mismatched: [] };
+  const ups = new Map(d.updates.map((u) => [u.package, u]));
+  const auto = NATIVE.getAutoUpdate(), wifi = NATIVE.getWifiOnly(), notif = NATIVE.notificationsAllowed();
+  const row = (a) => {
+    const u = ups.get(a.package), inst = mine.find((x) => x.package === a.package), bad = d.mismatched.includes(a.package);
+    return `<div class="li napp" data-pkg="${esc(a.package)}">${a.icon ? `<img src="${esc(a.icon)}" alt="">` : '<span class="phs"></span>'}<span><b><a href="${esc(a.url)}">${esc(a.title)}</a></b>
+      <small>${bad ? '<span class="err">⚠️ موقّع بمفتاح آخر — أزله وثبّت من السوق</span>' : u ? `${esc(u.versionName || "")} متاح • ${esc(u.notes ? u.notes.slice(0, 80) : "إصدار مفحوص")}` : `محدّث • ${esc(a.versionName || "")}`}</small></span>
+      <span>${bad ? `<button class="btn sm ghost" data-un="${esc(a.package)}">إزالة</button>` : u ? `<button class="btn sm primary" data-up="${esc(a.package)}">تحديث</button>` : `<button class="btn sm ghost" data-open="${esc(a.package)}">فتح</button>`}</span></div>`;
+  };
+  app.innerHTML = `${nav("/account/apps")}<h2>تطبيقاتي</h2>
+    <section class="box nset"><label class="check"><input type="checkbox" id="au"${auto ? " checked" : ""}><span><b>تحديث تلقائي</b><small>للتطبيقات المجانية التي ثبّتها السوق، بعد مطابقة البصمة والتوقيع</small></span></label>
+      <label class="check"><input type="checkbox" id="wf"${wifi ? " checked" : ""}><span><b>على الواي فاي فقط</b><small>لتوفير باقة البيانات</small></span></label>
+      ${notif ? "" : '<p class="note small">الإشعارات متوقفة. <button class="link" id="nt">اسمح بالإشعارات</button> ليصلك إشعار التحديثات ونزول الأسعار.</p>'}</section>
+    ${d.updates.length ? `<p><button class="btn primary" id="all">تحديث الكل (${ar(d.updates.length)})</button></p>` : ""}
+    ${d.apps.length ? `<div class="list">${d.apps.map(row).join("")}</div>` : '<div class="empty"><p>لا تطبيقات من السوق مثبتة على جهازك بعد.</p><a class="btn" href="/apps">تصفّح التطبيقات</a></div>'}
+    <p class="muted small">قائمة تطبيقات جهازك لا تغادر جوالك؛ يسأل السوق فقط عن التطبيقات الموجودة فيه.</p>`;
+  $("#au").addEventListener("change", (e) => NATIVE.setAutoUpdate(e.target.checked));
+  $("#wf").addEventListener("change", (e) => NATIVE.setWifiOnly(e.target.checked));
+  $("#nt")?.addEventListener("click", () => NATIVE.askNotifications());
+  $$("[data-open]").forEach((b) => b.addEventListener("click", () => NATIVE.open(b.dataset.open)));
+  $$("[data-un]").forEach((b) => b.addEventListener("click", () => NATIVE.uninstall(b.dataset.un)));
+  const doUp = async (pkg) => {
+    const u = ups.get(pkg);
+    const b = $(`[data-up="${pkg}"]`);
+    if (b) { b.disabled = true; b.textContent = "…"; }
+    try { await nativeInstall({ itemId: u.itemId, pkg, sha: u.sha256, cert: u.cert, title: u.title, vc: u.versionCode }); } catch (e) { fail(e); if (b) b.disabled = false; }
+  };
+  $$("[data-up]").forEach((b) => b.addEventListener("click", () => doUp(b.dataset.up)));
+  $("#all")?.addEventListener("click", async () => { for (const p of ups.keys()) await doUp(p); });
+  natListeners.add((e) => {
+    const b = e.package && $(`.napp[data-pkg="${e.package}"] .btn`);
+    if (e.type === "progress" && b) b.textContent = `${ar(e.pct)}٪`;
+    else if (NSTEP[e.type] && b) b.textContent = "…";
+    else if (e.type === "installed" && location.pathname === "/account/apps") { toast("تم التحديث ✓", "ok"); myApps(); }
+    else if (e.type === "error") { toast(e.message, "err"); if (location.pathname === "/account/apps") myApps(); }
+  });
 }
 
 async function wishlist() {

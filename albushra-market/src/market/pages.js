@@ -21,6 +21,8 @@ export function pageRoutes(r) {
   r.on("GET", "/store/:slug", storePage);
   r.on("GET", "/search", searchPage);
   r.on("GET", "/collection/:slug", collectionPage);
+  r.on("GET", "/android", androidPage);
+  r.on("GET", "/read/:slug", readerPage);
   r.on("GET", "/bundle/:slug", bundlePage);
   r.on("GET", "/transparency", transparencyPage);
   r.on("GET", "/policies/:slug", policyPage);
@@ -31,7 +33,7 @@ export function pageRoutes(r) {
   r.on("GET", "/robots.txt", (c) => new Response(`User-agent: *\n${c.env.NOINDEX ? "Disallow: /" : "Disallow: /account\nDisallow: /publisher\nDisallow: /api/\nDisallow: /dl/"}\nSitemap: ${c.url.origin}/sitemap.xml\n`, { headers: { "content-type": "text/plain" } }));
   r.on("GET", "/sitemap.xml", sitemap);
   // Client-rendered account area (same shell; /assets/market.js draws it).
-  for (const p of ["/account", "/account/library", "/account/orders", "/account/orders/:n", "/account/settings", "/account/support", "/account/notifications", "/account/wishlist", "/account/following", "/login", "/register", "/forgot", "/verify", "/checkout/:n"]) {
+  for (const p of ["/account", "/account/library", "/account/orders", "/account/orders/:n", "/account/settings", "/account/support", "/account/notifications", "/account/wishlist", "/account/following", "/account/apps", "/login", "/register", "/forgot", "/verify", "/checkout/:n"]) {
     r.on("GET", p, (c) => html(layout(c, { title: "حسابي", body: '<div id="app" class="app-shell"><div class="spin" aria-label="جارٍ التحميل"></div></div>', tab: "account", noindex: true, page: "account" })));
   }
 }
@@ -119,6 +121,35 @@ async function bundlePage(c) {
   return html(layout(c, { title: b.title, desc: b.description, body, canonical: `/bundle/${b.slug}`, og: items[0]?.icon, page: "item" }));
 }
 
+async function readerPage(c) {
+  const it = await itemDetail(c.env, c.params.slug, { viewer: c.user });
+  if (!it || it.type !== "book" || it.soon) throw notFound("الكتاب غير موجود");
+  const body = `<div class="reader" data-reader="${esc(it.id)}" data-title="${esc(it.title)}" data-price="${it.price}" data-back="${esc(it.url)}">
+    <header class="rbar"><a class="rback" href="${esc(it.url)}" aria-label="رجوع">‹</a><b class="rtitle">${esc(it.title)}</b>
+      <span class="rpage" aria-live="polite"></span>
+      <span class="rtools"><button type="button" data-z="-1" aria-label="تصغير">−</button><button type="button" data-z="1" aria-label="تكبير">+</button><button type="button" data-night aria-label="قراءة ليلية">☾</button></span></header>
+    <div class="rmsg"><div class="spin" aria-label="جارٍ التحميل"></div></div>
+    <div class="rpages" dir="ltr"></div>
+    <div class="rend" hidden></div></div>`;
+  return html(layout(c, { title: `قراءة: ${it.title}`, body, noindex: true, page: "reader" }));
+}
+
+async function androidPage(c) {
+  const app = await one(c.env, `${CARD_SQL} WHERE i.package_name = 'app.albushra.store' AND i.status = 'published'`);
+  const it = app ? card(app) : null;
+  const body = `<article class="doc android-page"><header class="colh"><span class="blabel">تطبيق أندرويد</span><h1>سوق بشرى على جوالك</h1><p class="muted">تثبيت مباشر بلا Chrome، وتحديثات تلقائية، وتحقق من كل ملف على جهازك قبل تثبيته.</p></header>
+    <ul class="feat">
+      <li>${ICON.shield}<b>تحقق قبل التثبيت</b><span>يطابق التطبيق بصمة الملف وشهادة توقيع الناشر المعتمد على جهازك، ويرفض أي ملف مختلف.</span></li>
+      <li>${ICON.dl}<b>تحديثات تلقائية</b><span>يفحص تطبيقاتك المثبتة من السوق ويحدّثها بإصدارات مفحوصة فقط، على الواي فاي إن أردت.</span></li>
+      <li>${ICON.bell}<b>إشعارات فورية</b><span>نزول الأسعار، والإصدارات الجديدة من متاجر تتابعها، وحالة طلباتك.</span></li>
+      <li>${ICON.lock}<b>خصوصيتك أولاً</b><span>قائمة تطبيقاتك تبقى في جوالك؛ يسأل التطبيق فقط عن التطبيقات الموجودة في السوق.</span></li>
+    </ul>
+    ${it ? `<p><a class="btn install" href="${esc(it.url)}">تنزيل تطبيق سوق بشرى ${it.version ? `(${esc(it.version)})` : ""}</a></p><p class="fine">التطبيق نفسه منشور في السوق ومر بنفس الفحص والمراجعة. بعد التنزيل اسمح للمتصفح بالتثبيت مرة واحدة.</p>`
+      : '<p class="note">التطبيق قيد المراجعة النهائية وسيُتاح هنا قريباً.</p>'}
+  </article>`;
+  return html(layout(c, { title: "تطبيق أندرويد", desc: "تثبيت مباشر وتحديثات تلقائية وتحقق من التوقيع على جهازك", body, canonical: "/android" }));
+}
+
 async function topPage(c) {
   const type = TYPES[c.url.searchParams.get("in")] || null;
   const items = await listItems(c.env, { type, sort: "top", limit: 50 });
@@ -179,10 +210,12 @@ async function itemPage(c, type) {
   const d = it.disclosures || {};
   const isBook = type === "book";
   const bk = it.book || {};
+  const ownsBook = isBook && it.price > 0 && c.user ? !!(await one(c.env, "SELECT 1 FROM entitlements WHERE user_id = ? AND item_id = ? AND revoked_at IS NULL", c.user.id, it.id)) : false;
+  const readBtn = isBook && !it.soon && it.status === "published" ? `<a class="btn read" href="/read/${esc(it.slug)}">${it.price > 0 && !ownsBook ? "اقرأ عيّنة مجانية" : "اقرأ داخل الموقع"}</a>` : "";
   const stars = it.rating ? `<span class="big">${ar(it.rating)}</span>${ICON.star}<small>${ar(it.ratings)} تقييم</small>` : '<span class="big">جديد</span>';
   const body = `
   ${it.status !== "published" && it.status !== "coming_soon" ? `<p class="banner warn">معاينة: هذا العمل ${it.status === "suspended" ? "موقوف" : "غير منشور"} ولا يراه الجمهور.</p>` : ""}
-  <article class="item" data-item="${esc(it.id)}" data-price="${it.price}" data-title="${esc(it.title)}" data-store="${esc(it.publisherId)}"${it.soon ? " data-soon" : ""}>
+  <article class="item" data-item="${esc(it.id)}" data-price="${it.price}" data-title="${esc(it.title)}" data-store="${esc(it.publisherId)}"${it.soon ? " data-soon" : ""}${!isBook && v.package && t.cert ? ` data-pkg="${esc(v.package)}" data-vc="${v.code || 0}" data-vname="${esc(v.name || "")}" data-sha="${esc(v.sha256 || "")}" data-cert="${esc(t.cert)}"` : ""}>
     <header class="ih2">
       <div class="iicon${isBook ? " cover" : ""}">${it.icon ? `<img src="${esc(it.icon)}" alt="${esc(it.title)}">` : `<span class="ph">${esc(it.title.slice(0, 1))}</span>`}</div>
       <div class="imeta">
@@ -194,6 +227,7 @@ async function itemPage(c, type) {
     <div class="iact2">${it.soon
       ? `<button class="btn install" data-prereg aria-pressed="false">${ICON.bell} سجّل مسبقاً</button>`
       : `<button class="btn install" data-get>${it.price ? `شراء بـ ${money(it.price)}` : isBook ? "تنزيل الكتاب" : "تنزيل"}</button>`}<button class="wish" type="button" data-wish aria-pressed="false" aria-label="قائمة الأمنيات">${ICON.heart}</button></div>
+    ${readBtn ? `<div class="iact3">${readBtn}</div>` : ""}
     ${it.soon ? `<p class="fine">قريباً: ${it.preregs ? `${ar(it.preregs)} شخص سجّلوا مسبقاً. ` : ""}نرسل لك إشعاراً لحظة نشره بعد اكتمال الفحص والمراجعة.</p>` : ""}
     ${it.bundles.length ? `<div class="bundles">${it.bundles.map((b) => `<a class="bnd" href="/bundle/${esc(b.slug)}"><span class="blabel">حزمة</span><b>${esc(b.title)}</b><span>${ar(b.n)} أعمال بـ ${money(b.price)}${b.worth > b.price ? ` <s>${money(b.worth)}</s>` : ""}</span></a>`).join("")}</div>` : ""}
     ${it.price ? '<p class="fine">السعر نهائي بلا رسوم مخفية. الدفع داخل المنصة فقط. <a href="/policies/refunds">الاسترداد خلال 7 أيام</a> إن لم يعمل أو اختلف عن وصفه.</p>' : ""}

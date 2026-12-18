@@ -38,6 +38,16 @@ async function api(path, { method = "GET", body, raw, type } = {}) {
 }
 
 async function getApk(app) {
+  // An APK built earlier in the same CI run (the store app itself): pinned by its signing certificate.
+  if (app.apk.file) {
+    const bytes = new Uint8Array(readFileSync(new URL(app.apk.file, root)));
+    const scan = await analyzeApk(bytesReader(bytes), bytes.length);
+    if (scan.manifest.package !== app.apk.package) throw new Error(`package is ${scan.manifest.package}, catalog says ${app.apk.package}`);
+    if (app.apk.cert && scan.signing.certSha256 !== app.apk.cert) throw new Error(`signing certificate changed (got ${scan.signing.certSha256}): the store app must keep its key`);
+    const red = scan.findings.filter((f) => f.level === "red");
+    if (red.length) throw new Error("local scan found red issues: " + red.map((f) => f.ar).join(" • "));
+    return { bytes, versionCode: scan.manifest.versionCode, versionName: scan.manifest.versionName, cert: scan.signing.certSha256 };
+  }
   const file = new URL(`${app.id}.apk`, cacheDir);
   let bytes = existsSync(file) ? new Uint8Array(readFileSync(file)) : null;
   const sha = (b) => createHash("sha256").update(b).digest("hex");
