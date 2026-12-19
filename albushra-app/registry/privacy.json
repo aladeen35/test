@@ -618,15 +618,17 @@
       "kids": true,
       "data": {
         "ar": [
-          "لا شيء يُرسل. التقدّم والإعدادات (اللغة، الصوت، الحركة) محفوظة على الجهاز فقط، والتطبيق لا يتصل بالإنترنت ولا يعرض إعلانات ولا يطلب أي صلاحية."
+          "لا حساب ولا إعلانات. تقدّمك ونتائجك ولغتك وإعداد الصوت والحركة تُحفظ على جهازك فقط.",
+          "تطبيق أندرويد لا يطلب أي صلاحية ولا يتصل بالإنترنت."
         ],
         "en": [
-          "Nothing is sent. Progress and settings (language, sound, motion) stay on the device only; the app does not connect to the internet, shows no ads and asks for no permission."
+          "No account and no ads. Your progress, results, language, sound and motion settings stay on your device only.",
+          "The Android app asks for no permission and does not connect to the internet."
         ]
       },
       "where": {
-        "ar": "جهازك فقط.",
-        "en": "Your device only."
+        "ar": "جهازك فقط. اللعبة لا تتصل بأي خدمة خارجية.",
+        "en": "Your device only. The game connects to no outside service."
       },
       "third": {
         "ar": [],

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">سوق بشرى</string>
+    <string name="ch_updates">تحديثات التطبيقات</string>
+    <string name="ch_installs">التثبيت</string>
+    <string name="ch_alerts">إشعارات السوق</string>
+</resources>

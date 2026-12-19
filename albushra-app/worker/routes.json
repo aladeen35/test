@@ -1,6 +1,6 @@
 {
   "apex": "albushra.app",
-  "generated": "2026-12-19T22:57:39.250Z",
+  "generated": "2026-12-19T23:05:55.916Z",
   "appIds": [
     "bushra",
     "khulood",
@@ -23,7 +23,6 @@
     "store",
     "jenan",
     "kids-games",
-    "nile",
     "abujanan",
     "keyboard",
     "fullmark",
@@ -31,6 +30,7 @@
     "tools",
     "hamli",
     "natija",
+    "nile",
     "rug-empire"
   ],
   "hosts": {
@@ -183,7 +183,7 @@
         "/ameer-gift/"
       ]
     },
-    "store": {
+    "shop": {
       "id": "store",
       "mode": "redirect",
       "target": "https://albushra.app/apps/store/",
@@ -199,12 +199,6 @@
       "id": "kids-games",
       "mode": "redirect",
       "target": "https://albushra.app/apps/kids-games/",
-      "keepPath": false
-    },
-    "nile": {
-      "id": "nile",
-      "mode": "redirect",
-      "target": "https://albushra.app/apps/nile/",
       "keepPath": false
     },
     "abujanan": {
@@ -259,11 +253,18 @@
         "/Games/"
       ]
     },
+    "nile": {
+      "id": "nile",
+      "mode": "proxy",
+      "target": "https://albushra-app.pages.dev/play/nile/",
+      "homeButton": "middle-left"
+    },
     "rug": {
       "id": "rug-empire",
       "mode": "proxy",
       "target": "https://albushra-app.pages.dev/play/rug-empire/",
       "homeButton": "middle-left"
     }
-  }
+  },
+  "csp": "script-src 'sha256-7n/xv06gt+X+e6NZijHfAUXIwClH398+jNvilsyOo7Y=' 'sha256-Oxg1RvRxkB/eUAia3kMXKtnVc/sZ0h2bcbG95Mu5mrc=' 'sha256-Qe8Mpk0MwwFqph9twXhIZOg7vgLwA2yec2+QQZp7l8w=' 'sha256-WYchVoZCseYDnXFyDr3IBf6ai+3kR98UCkCm/ZPbvIo=' 'sha256-ePBugRwN6rCHl/3Im+DLIXUXZni4NE4gyGaDS+Wuyig=' 'sha256-f8pfmFkEfty27see4ajc/bGOY12znkcRc8G6yfiVFPQ=' 'sha256-fBxq6OTWGhYYsMh+1/44jZ2NBmHLOvearGZE+0xfO2A=' 'strict-dynamic' 'unsafe-inline' https:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'; upgrade-insecure-requests"
 }

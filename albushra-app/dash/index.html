@@ -6,23 +6,21 @@
 <meta name="robots" content="noindex">
 <title>لوحة التطبيقات — البشرى للتكنولوجيا</title>
 <link rel="icon" href="/brand/mark-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="preload" href="/fonts/alexandria-500-800-arabic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/site.css">
 <link rel="stylesheet" href="/dash/dash.css">
-<script>(function(){try{var l=localStorage.getItem('ab-lang');if(l==='en'){var d=document.documentElement;d.setAttribute('data-lang','en');d.lang='en';d.dir='ltr';}var th=localStorage.getItem('ab-theme');if(th)document.documentElement.setAttribute('data-theme',th);}catch(e){}})();</script>
+<script>(function(){var d=document.documentElement;try{var l=localStorage.getItem('ab-lang');if(l==='en'){d.setAttribute('data-lang','en');d.lang='en';d.dir='ltr';}var th=localStorage.getItem('ab-theme');if(th)d.setAttribute('data-theme',th);}catch(e){}function add(src){var s=document.createElement('script');s.src=src;s.async=false;document.head.appendChild(s);}document.addEventListener('DOMContentLoaded',function(){add('/assets/site.js');add('/dash/dash.js');});})();</script>
 </head>
 <body class="dash">
 <header class="topbar">
   <div class="wrap topbar-in">
     <a class="brand" href="https://albushra.app/">
-      <img src="/brand/mark-192.png" width="40" height="40" alt="">
+      <img src="/brand/mark-96.webp" width="40" height="40" alt="">
       <span class="brand-txt"><span class="l-ar">لوحة التطبيقات</span><span class="l-en">Apps dashboard</span><small>ALBUSHRA</small></span>
     </a>
     <div class="tools" style="margin-inline-start:auto">
       <button class="btn-ghost" type="button" id="refresh" aria-label="Refresh"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.65 6.35A8 8 0 1 0 19.73 14h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z"/></svg></button>
-      <button class="btn-ghost" type="button" data-toggle-lang aria-label="Language"><span class="l-ar">EN</span><span class="l-en">ع</span></button>
+      <button class="btn-ghost" type="button" data-toggle-lang title="Language"><span class="l-ar">EN</span><span class="l-en">ع</span></button>
       <button class="btn-ghost" type="button" data-toggle-theme aria-label="Theme"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg></button>
     </div>
   </div>
@@ -36,7 +34,5 @@
   <section id="list" class="dash-list"></section>
   <p class="muted small" id="gen"></p>
 </main>
-<script src="/assets/site.js" defer></script>
-<script src="/dash/dash.js" defer></script>
 </body>
 </html>

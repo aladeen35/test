@@ -1,0 +1,68 @@
+# Asmar network, phase 1: READ-ONLY inventory of the three channels, then the
+# proposed mapping.csv and SUMMARY-AR.md. Nothing is changed on YouTube.
+# Results are committed to a new branch asmar-inventory/run-<n>.
+#
+# This repository is public. By default descriptions and tags of private and
+# unlisted videos are left out of the committed files (titles stay, so they
+# can be mapped).
+
+name: asmar-inventory
+
+on:
+  workflow_dispatch:
+    inputs:
+      include_non_public:
+        description: "Also store descriptions/tags of private and unlisted videos (public repo!)"
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: asmar-inventory
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: asmar-network/tool
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: asmar-network/tool/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Inventory (read-only)
+        env:
+          YT_CLIENT_ID: ${{ vars.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_ASMAR: ${{ secrets.YT_REFRESH_ASMAR }}
+          YT_REFRESH_MINBAR: ${{ secrets.YT_REFRESH_MINBAR }}
+          YT_REFRESH_EDU: ${{ secrets.YT_REFRESH_EDU }}
+        run: |
+          extra=""
+          if [ "${{ inputs.include_non_public }}" = "true" ]; then extra="--include-non-public"; fi
+          node src/index.js inventory $extra
+      - name: Proposed mapping
+        run: node src/index.js plan
+      - name: Run summary
+        run: cat ../inventory/SUMMARY-AR.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Commit results to a new branch
+        working-directory: .
+        run: |
+          branch="asmar-inventory/run-${GITHUB_RUN_NUMBER}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add asmar-network/inventory asmar-network/mapping.csv
+          git commit -m "Asmar inventory run ${GITHUB_RUN_NUMBER} (read-only)"
+          git push origin "$branch"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "النتائج في الفرع: \`$branch\`" >> "$GITHUB_STEP_SUMMARY"
