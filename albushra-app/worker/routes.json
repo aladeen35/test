@@ -1,6 +1,6 @@
 {
   "apex": "albushra.app",
-  "generated": "2026-12-08T18:08:44.901Z",
+  "generated": "2026-12-19T23:05:55.916Z",
   "appIds": [
     "bushra",
     "khulood",
@@ -183,7 +183,7 @@
         "/ameer-gift/"
       ]
     },
-    "store": {
+    "shop": {
       "id": "store",
       "mode": "redirect",
       "target": "https://albushra.app/apps/store/",
@@ -266,5 +266,5 @@
       "homeButton": "middle-left"
     }
   },
-  "csp": "script-src 'sha256-2PQYO4A2ZRepwfEGub58L76auDYdRaPsL75zFL6V9us=' 'sha256-7n/xv06gt+X+e6NZijHfAUXIwClH398+jNvilsyOo7Y=' 'sha256-JSjhyQ3UmewX5CD24ezcr3TX+KaPmpNeva/x2IqcLYQ=' 'sha256-ePBugRwN6rCHl/3Im+DLIXUXZni4NE4gyGaDS+Wuyig=' 'sha256-f8pfmFkEfty27see4ajc/bGOY12znkcRc8G6yfiVFPQ=' 'sha256-fBxq6OTWGhYYsMh+1/44jZ2NBmHLOvearGZE+0xfO2A=' 'sha256-gJD+9cS1osL1FNK6jz68u+WoDkyZEcW4HADHH4R0bxA=' 'strict-dynamic' 'unsafe-inline' https:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'; upgrade-insecure-requests"
+  "csp": "script-src 'sha256-7n/xv06gt+X+e6NZijHfAUXIwClH398+jNvilsyOo7Y=' 'sha256-Oxg1RvRxkB/eUAia3kMXKtnVc/sZ0h2bcbG95Mu5mrc=' 'sha256-Qe8Mpk0MwwFqph9twXhIZOg7vgLwA2yec2+QQZp7l8w=' 'sha256-WYchVoZCseYDnXFyDr3IBf6ai+3kR98UCkCm/ZPbvIo=' 'sha256-ePBugRwN6rCHl/3Im+DLIXUXZni4NE4gyGaDS+Wuyig=' 'sha256-f8pfmFkEfty27see4ajc/bGOY12znkcRc8G6yfiVFPQ=' 'sha256-fBxq6OTWGhYYsMh+1/44jZ2NBmHLOvearGZE+0xfO2A=' 'strict-dynamic' 'unsafe-inline' https:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'; upgrade-insecure-requests"
 }

@@ -618,10 +618,12 @@
       "kids": true,
       "data": {
         "ar": [
-          "لا حساب ولا إعلانات. تقدّمك ونتائجك ولغتك وإعداد الصوت تُحفظ على جهازك فقط."
+          "لا حساب ولا إعلانات. تقدّمك ونتائجك ولغتك وإعداد الصوت والحركة تُحفظ على جهازك فقط.",
+          "تطبيق أندرويد لا يطلب أي صلاحية ولا يتصل بالإنترنت."
         ],
         "en": [
-          "No account and no ads. Your progress, results, language and sound setting stay on your device only."
+          "No account and no ads. Your progress, results, language, sound and motion settings stay on your device only.",
+          "The Android app asks for no permission and does not connect to the internet."
         ]
       },
       "where": {
