@@ -1,6 +1,6 @@
 {
   "apex": "albushra.app",
-  "generated": "2026-11-30T23:38:07.893Z",
+  "generated": "2026-12-19T22:57:39.250Z",
   "appIds": [
     "bushra",
     "khulood",
@@ -23,6 +23,7 @@
     "store",
     "jenan",
     "kids-games",
+    "nile",
     "abujanan",
     "keyboard",
     "fullmark",
@@ -198,6 +199,12 @@
       "id": "kids-games",
       "mode": "redirect",
       "target": "https://albushra.app/apps/kids-games/",
+      "keepPath": false
+    },
+    "nile": {
+      "id": "nile",
+      "mode": "redirect",
+      "target": "https://albushra.app/apps/nile/",
       "keepPath": false
     },
     "abujanan": {

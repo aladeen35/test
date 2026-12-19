@@ -613,6 +613,25 @@
           "Original news source sites (when you open a link)"
         ]
       }
+    },
+    "nile": {
+      "kids": true,
+      "data": {
+        "ar": [
+          "لا شيء يُرسل. التقدّم والإعدادات (اللغة، الصوت، الحركة) محفوظة على الجهاز فقط، والتطبيق لا يتصل بالإنترنت ولا يعرض إعلانات ولا يطلب أي صلاحية."
+        ],
+        "en": [
+          "Nothing is sent. Progress and settings (language, sound, motion) stay on the device only; the app does not connect to the internet, shows no ads and asks for no permission."
+        ]
+      },
+      "where": {
+        "ar": "جهازك فقط.",
+        "en": "Your device only."
+      },
+      "third": {
+        "ar": [],
+        "en": []
+      }
     }
   }
 }

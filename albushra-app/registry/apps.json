@@ -1516,6 +1516,47 @@
       }
     },
     {
+      "id": "nile",
+      "subdomain": "nile",
+      "name": {
+        "ar": "مغامرة النيل",
+        "en": "Nile Adventure"
+      },
+      "tagline": {
+        "ar": "خمس ألعاب سودانية في تطبيق واحد، دون إنترنت",
+        "en": "Five Sudanese games in one app, offline"
+      },
+      "description": {
+        "ar": "مغامرة منصات عبر ٢٤ مدينة سودانية، وخرزات النيل، وقطار عطبرة ثلاثي الأبعاد، وطوب الدفوفة، وقافلة الجمال — دون إنترنت وبلا إعلانات ولا حسابات.",
+        "en": "A platform adventure across 24 Sudanese cities, Nile Beads, the 3D Atbara Train, Deffufa Bricks and Camel Caravan — offline, ad-free, no accounts."
+      },
+      "category": "kids",
+      "status": "beta",
+      "platforms": [
+        "Android"
+      ],
+      "icon": "nile.webp",
+      "color": "#1E88C8",
+      "version": {
+        "current": "2.0.1"
+      },
+      "links": {
+        "privacy": "https://albushra.app/apps/nile/privacy/"
+      },
+      "hosting": {
+        "provider": "Android APK / Google Play",
+        "repo": "aladeen35/Games"
+      },
+      "route": {
+        "mode": "redirect",
+        "target": "https://albushra.app/apps/nile/",
+        "keepPath": false
+      },
+      "backend": "None",
+      "envVars": [],
+      "android": "com.albushra.nile"
+    },
+    {
       "id": "abujanan",
       "subdomain": "abujanan",
       "name": {
