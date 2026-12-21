@@ -5,8 +5,8 @@
 # The signing key must never change, or phones will refuse the next update.
 set -euo pipefail
 
-VERSION_CODE=1
-VERSION_NAME=1.0.0
+VERSION_CODE=2
+VERSION_NAME=1.1.0
 PKG=app.albushra.store
 ALIAS=albushra-store
 

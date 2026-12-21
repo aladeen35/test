@@ -33,6 +33,28 @@ public class UpdateJob extends JobService {
         SharedPreferences sp = Store.prefs(c);
         if (!force && System.currentTimeMillis() - sp.getLong("last_check", 0) < UPDATE_EVERY) return;
         try { updates(c, force); sp.edit().putLong("last_check", System.currentTimeMillis()).apply(); } catch (Exception ignore) {}
+        if (force || System.currentTimeMillis() - sp.getLong("last_security", 0) > 7 * 86400 * 1000L) {
+            try { security(c); sp.edit().putLong("last_security", System.currentTimeMillis()).apply(); } catch (Exception ignore) {}
+        }
+    }
+
+    /** Weekly: store apps that were pulled, or installed copies signed by another key. */
+    private static void security(Context c) throws Exception {
+        JSONObject pk = Store.http("GET", "/api/v1/packages", null, false);
+        JSONArray all = new JSONArray();
+        JSONArray a = pk.optJSONArray("packages"), w = pk.optJSONArray("watch");
+        if (a != null) for (int i = 0; i < a.length(); i++) all.put(a.get(i));
+        if (w != null) for (int i = 0; i < w.length(); i++) all.put(w.get(i));
+        JSONArray mine = Store.installedOf(c, all);
+        if (mine.length() == 0) return;
+        JSONObject r = Store.http("POST", "/api/v1/security-report", new JSONObject().put("apps", mine).toString(), false);
+        JSONArray issues = r.optJSONArray("issues");
+        if (issues == null) return;
+        int red = 0;
+        String first = null;
+        for (int i = 0; i < issues.length(); i++) if ("red".equals(issues.getJSONObject(i).optString("level"))) { red++; if (first == null) first = issues.getJSONObject(i).optString("title"); }
+        if (red == 0) return;
+        Store.notify(c, Store.CH_ALERTS, 88, "تنبيه أمان من سوق بشرى", (red == 1 ? "«" + first + "» يحتاج انتباهك" : red + " تطبيقات تحتاج انتباهك") + " — اضغط لعرض التقرير", Store.openPath(c, "/account/security", 88));
     }
 
     private static boolean signedIn() {
