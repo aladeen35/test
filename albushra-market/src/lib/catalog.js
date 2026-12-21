@@ -6,7 +6,7 @@ export const TYPE_AR = { app: "تطبيق", game: "لعبة", book: "كتاب" }
 export const TYPE_PATH = { app: "app", game: "game", book: "book" };
 
 export const CARD_SQL = `SELECT i.id, i.slug, i.type, i.title, i.summary, i.price, i.category, i.icon_key, i.downloads, i.rating_sum, i.rating_count,
-  i.featured, i.pinned, i.published_at, i.status, i.prereg_count, i.publisher_id, p.store_name, p.slug AS store_slug, p.verified_at, v.size, v.version_name, v.risk, c.name_ar AS category_ar
+  i.featured, i.pinned, i.published_at, i.status, i.prereg_count, i.publisher_id, i.age_rating AS age, i.format, p.store_name, p.slug AS store_slug, p.verified_at, v.size, v.version_name, v.risk, c.name_ar AS category_ar
   FROM items i JOIN publishers p ON p.user_id = i.publisher_id LEFT JOIN versions v ON v.id = i.current_version_id
   LEFT JOIN categories c ON c.slug = i.category`;
 
@@ -16,7 +16,7 @@ export function card(r) {
     icon: mediaUrl(r.icon_key), downloads: r.downloads, rating: r.rating_count ? Math.round((r.rating_sum / r.rating_count) * 10) / 10 : null,
     ratings: r.rating_count, size: r.size, version: r.version_name, risk: r.risk, isNew: r.published_at && Date.now() - r.published_at < 14 * 86400e3,
     store: { name: r.store_name, slug: r.store_slug, verified: !!r.verified_at }, url: `/${TYPE_PATH[r.type]}/${r.slug}`, pinned: !!r.pinned,
-    soon: r.status === "coming_soon", preregs: r.prereg_count || 0, publisherId: r.publisher_id,
+    soon: r.status === "coming_soon", preregs: r.prereg_count || 0, publisherId: r.publisher_id, age: r.age || "4+", audio: r.format === "audio",
   };
 }
 
@@ -38,7 +38,7 @@ export async function listItems(env, { type, category, q, sort = "new", limit = 
 }
 
 export async function itemDetail(env, slug, { viewer } = {}) {
-  const r = await one(env, `${CARD_SQL.replace("SELECT i.id,", "SELECT i.description, i.age_rating, i.disclosures_json, i.book_json, i.video_url, i.current_version_id, i.package_name, i.cert_sha256, i.updated_at, p.bio AS store_bio, p.country, i.id,")} WHERE i.slug = ?`, slug);
+  const r = await one(env, `${CARD_SQL.replace("SELECT i.id,", "SELECT i.description, i.age_rating AS age_rating2, i.disclosures_json, i.book_json, i.video_url, i.current_version_id, i.package_name, i.cert_sha256, i.updated_at, p.bio AS store_bio, p.country, i.id,")} WHERE i.slug = ?`, slug);
   if (!r) return null;
   const visible = r.status === "published" || r.status === "coming_soon" || (viewer && (viewer.id === r.publisher_id || ["content_reviewer", "sysadmin"].includes(viewer.role)));
   if (!visible) return null;
@@ -54,7 +54,7 @@ export async function itemDetail(env, slug, { viewer } = {}) {
   const dist = [5, 4, 3, 2, 1].map((s) => ({ stars: s, n: (distRows.find((x) => x.rating === s) || {}).n || 0 }));
   return {
     ...card(r),
-    description: r.description, age: r.age_rating, disclosures: parse(r.disclosures_json), book: parse(r.book_json), status: r.status,
+    description: r.description, age: r.age, disclosures: parse(r.disclosures_json), book: parse(r.book_json), status: r.status,
     video: r.video_url, shots: media.filter((m) => m.kind === "shot").map((m) => mediaUrl(m.key)),
     store: { ...card(r).store, bio: r.store_bio, country: r.country, verifiedAt: r.verified_at },
     version: v && {
@@ -64,7 +64,7 @@ export async function itemDetail(env, slug, { viewer } = {}) {
     trust: v && {
       risk: v.risk, scannedAt: v.scanned_at, cert: v.cert_sha256, certSubject: scan.signing?.cert?.subject || null, schemes: scan.signing?.schemes || [],
       permissions: parse(v.permissions_json, []), trackers: scan.trackers || [], av: scan.virustotal || null,
-      pdf: scan.kind === "pdf" ? { pages: scan.pages, version: scan.version } : null, reviewedAt: v.decided_at,
+      pdf: scan.kind === "pdf" ? { pages: scan.pages, version: scan.version } : null, audio: scan.kind === "audio" ? { minutes: scan.minutes, bitrate: scan.bitrate } : null, reviewedAt: v.decided_at,
       findings: (scan.findings || []).filter((f) => f.level === "ok" || f.code === "trackers" || f.code === "cleartext"),
     },
     history, reviews, dist, bundles,

@@ -32,7 +32,7 @@ const mk = async (admin) => {
 
 // storefront (anonymous)
 let c = await mk(false), p = await c.newPage();
-for (const path of ["/", "/apps", "/games", "/books", "/category/islamic", "/search?q=العاب", "/transparency", "/help", "/help/safe-download", "/contact", "/login", "/register", "/forgot", "/store/atheer-studio", "/collection/week-picks", "/nope"]) {
+for (const path of ["/", "/apps", "/games", "/books", "/category/islamic", "/search?q=العاب", "/transparency", "/help", "/help/safe-download", "/contact", "/login", "/register", "/forgot", "/store/atheer-studio", "/collection/week-picks", "/android", "/offline", "/gift/AAAA-BBBB-CCCC", "/nope"]) {
   await p.goto(BASE + path); await collect(p, path);
 }
 await p.goto(BASE + "/games"); await p.click(".gcard >> nth=0"); await collect(p, "item");
@@ -41,7 +41,7 @@ await p.goto(BASE + "/store/atheer-studio"); if (await p.locator(".bnd").count()
 await p.goto(BASE + "/"); await p.fill("header.top input[name=q]", "اثير"); await p.waitForTimeout(900); await collect(p, "suggest");
 // buyer area
 await p.goto(BASE + "/login"); await p.fill("[name=email]", "fan@example.com"); await p.fill("[name=password]", "Strong-pass-2026!"); await p.click("button.primary"); await p.waitForTimeout(800);
-for (const path of ["/account", "/account/library", "/account/orders", "/account/notifications", "/account/wishlist", "/account/following", "/account/support", "/account/settings"]) { await p.goto(BASE + path); await collect(p, path); }
+for (const path of ["/account", "/account/library", "/account/orders", "/account/notifications", "/account/wishlist", "/account/following", "/account/wallet", "/account/lists", "/account/kids", "/account/support", "/account/settings"]) { await p.goto(BASE + path); await collect(p, path); }
 await p.goto(BASE + "/account/orders"); if (await p.locator(".li").count()) { await p.click(".li >> nth=0"); await collect(p, "order"); }
 await c.close();
 
@@ -50,7 +50,7 @@ c = await mk(false); p = await c.newPage();
 await p.goto(BASE + "/login?next=/publisher"); await p.fill("[name=email]", "publisher@example.com"); await p.fill("[name=password]", "Strong-pass-2026!"); await p.click("button.primary");
 await p.waitForTimeout(600); if (await p.locator("#totp:not([hidden])").count()) { await p.fill("[name=code]", await totp(process.env.PUB_TOTP)); await p.click("button.primary"); }
 await p.waitForTimeout(800);
-for (const h of ["#/", "#/new", "#/reviews", "#/offers", "#/promote", "#/verify", "#/earnings", "#/store"]) { await p.goto(BASE + "/publisher" + h); await collect(p, "publisher" + h); }
+for (const h of ["#/", "#/stats", "#/new", "#/reviews", "#/offers", "#/promote", "#/verify", "#/earnings", "#/store"]) { await p.goto(BASE + "/publisher" + h); await collect(p, "publisher" + h); }
 await p.goto(BASE + "/publisher#/"); await p.waitForTimeout(600); if (await p.locator(".li").count()) { await p.click(".li >> nth=0"); await collect(p, "publisher-version"); for (const t of ["details", "media", "own"]) { const u = p.url().replace(/\/(file|details|media|own)$/, ""); } }
 await c.close();
 
@@ -58,7 +58,7 @@ await c.close();
 c = await mk(true); p = await c.newPage();
 await p.goto(BASE + "/"); await p.fill("[name=email]", "owner@example.com"); await p.fill("[name=password]", "Strong-pass-2026!"); await p.fill("[name=code]", await totp(process.env.ADMIN_TOTP)); await p.click("button.primary"); await p.waitForSelector(".kpis");
 await collect(p, "admin-dashboard");
-for (const path of ["/review", "/review?stage=approved", "/review?stage=auto_rejected", "/kyc", "/kyc?status=approved", "/payments", "/payments?status=paid", "/refunds", "/refunds?status=approved", "/payouts", "/reports", "/items", "/publishers", "/support", "/audit", "/team", "/settings", "/feed", "/more", "/collections", "/prereg", "/promotions"]) {
+for (const path of ["/review", "/review?stage=approved", "/review?stage=auto_rejected", "/kyc", "/kyc?status=approved", "/payments", "/payments?status=paid", "/refunds", "/refunds?status=approved", "/payouts", "/reports", "/items", "/publishers", "/support", "/audit", "/team", "/settings", "/feed", "/more", "/collections", "/prereg", "/promotions", "/topups?status=paid", "/fraud"]) {
   await p.goto(BASE + path); await p.waitForTimeout(500); await collect(p, "admin" + path);
 }
 await p.goto(BASE + "/review"); await p.waitForTimeout(600); if (await p.locator(".qc").count()) { await p.click(".qc >> nth=0"); await p.waitForSelector(".ws"); await collect(p, "admin-review-one"); }

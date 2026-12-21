@@ -22,9 +22,11 @@ export function readerRoutes(r) {
     const staff = u && isStaff(u), owner = u && u.id === it.publisher_id;
     if (it.status !== "published" && !owner && !staff) throw new HttpError(410, "هذا الكتاب غير متاح حالياً");
     if (!(await limit(c.env, `read:${u ? u.id : c.ip}`, 120, 3600e3))) throw new HttpError(429, "طلبات كثيرة، حاول بعد قليل");
-    const total = parse(it.scan_json).pages || null;
+    const scan = parse(it.scan_json);
+    const audio = scan.kind === "audio";
+    const total = scan.pages || null;
     const secret = await appSecret(c.env);
-    const link = async (key, name) => `/rd/${await sign(secret, { k: key, n: name, exp: now() + 30 * 60e3 })}`;
+    const link = async (key, name, max) => `/rd/${await sign(secret, { k: key, n: name, exp: now() + (audio ? 6 * 3600e3 : 30 * 60e3), ...(audio ? { a: 1 } : {}), ...(max ? { max } : {}) })}`;
 
     let full = it.price <= 0 || owner || staff, order = null;
     if (!full && u) {
@@ -33,7 +35,12 @@ export function readerRoutes(r) {
     }
     if (full) {
       const watermark = it.price > 0 ? (owner || staff ? "نسخة مراجعة — سوق بشرى" : [u.name, maskEmail(u.email), order].filter(Boolean).join(" • ")) : null;
-      return json({ ok: true, mode: "full", url: await link(it.file_key, it.slug), pages: total, watermark });
+      return json({ ok: true, mode: "full", url: await link(it.file_key, it.slug), pages: total, watermark, audio, minutes: scan.minutes || null });
+    }
+    // Audiobook sample: the first ~10% (at most 5 minutes) of the MP3 stream.
+    if (audio) {
+      const max = Math.max(64 * 1024, Math.min(Math.ceil(it.size * 0.1), Math.round(((scan.bitrate || 64) * 1000) / 8) * 300));
+      return json({ ok: true, mode: "sample", audio: true, url: await link(it.file_key, `${it.slug}-sample`, max), minutes: scan.minutes || null, sampleMinutes: Math.max(1, Math.round((max * 8) / ((scan.bitrate || 64) * 1000) / 60)), price: it.price, login: !u });
     }
     // Sample: cut once per version and keep it in R2.
     const key = `samples/${it.vid}.pdf`;
@@ -63,11 +70,21 @@ export function readerRoutes(r) {
   r.on("GET", "/rd/:token", async (c) => {
     const t = await unsign(await appSecret(c.env), c.params.token);
     if (!t || !t.k) throw new HttpError(410, "انتهت صلاحية رابط القراءة، أعد فتح الكتاب");
-    const range = c.request.headers.get("range");
-    const obj = await c.env.FILES.get(t.k, range ? { range: c.request.headers } : undefined);
+    let range = c.request.headers.get("range");
+    let obj;
+    if (t.max) {
+      // Sample: never serve past the cut, whatever range is asked.
+      const m = /bytes=(\d*)-(\d*)/.exec(range || "");
+      const start = m && m[1] ? Math.min(Number(m[1]), t.max - 1) : 0;
+      const end = Math.min(m && m[2] ? Number(m[2]) : t.max - 1, t.max - 1);
+      obj = await c.env.FILES.get(t.k, { range: { offset: start, length: Math.max(1, end - start + 1) } });
+      if (!obj) throw notFound();
+      return new Response(obj.body, { status: range ? 206 : 200, headers: new Headers({ "content-type": "audio/mpeg", "cache-control": "private, no-store", "accept-ranges": "bytes", "content-length": String(end - start + 1), ...(range ? { "content-range": `bytes ${start}-${end}/${t.max}` } : {}), "x-content-type-options": "nosniff" }) });
+    }
+    obj = await c.env.FILES.get(t.k, range ? { range: c.request.headers } : undefined);
     if (!obj) throw notFound();
     const h = new Headers({
-      "content-type": "application/pdf", "content-disposition": `inline; filename="${String(t.n || "book").replace(/[^\w.-]/g, "")}.pdf"`,
+      "content-type": t.a ? "audio/mpeg" : "application/pdf", "content-disposition": `inline; filename="${String(t.n || "book").replace(/[^\w.-]/g, "")}.${t.a ? "mp3" : "pdf"}"`,
       "cache-control": "private, no-store", "accept-ranges": "bytes", "x-content-type-options": "nosniff", "x-robots-tag": "noindex",
     });
     if (obj.range && range) {

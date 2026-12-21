@@ -7,8 +7,12 @@ import { layout, rail, cardHtml, gcard, rankRow, ptabs, bannerCarousel, ICON, ar
 import { POLICIES, HELP } from "../content/policies.js";
 import { transparency } from "../api/public.js";
 import { liveSponsored } from "../api/engage.js";
+import { ageOk, trackView, listPage } from "../api/content.js";
+import { giftView } from "../api/wallet.js";
 
 const TYPES = { apps: "app", games: "game", books: "book" };
+// Kids mode: only works rated for the chosen age.
+const kf = (c, arr) => (c.user && c.user.kids_age ? arr.filter((x) => ageOk(x.age, c.user.kids_age)) : arr);
 const TYPE_TITLE = { app: "التطبيقات", game: "الألعاب", book: "الكتب" };
 
 export function pageRoutes(r) {
@@ -23,6 +27,9 @@ export function pageRoutes(r) {
   r.on("GET", "/collection/:slug", collectionPage);
   r.on("GET", "/android", androidPage);
   r.on("GET", "/read/:slug", readerPage);
+  r.on("GET", "/list/:id", (c) => listPage(c, layout, rankRow));
+  r.on("GET", "/gift/:code", giftPage);
+  r.on("GET", "/offline", offlinePage);
   r.on("GET", "/bundle/:slug", bundlePage);
   r.on("GET", "/transparency", transparencyPage);
   r.on("GET", "/policies/:slug", policyPage);
@@ -33,7 +40,7 @@ export function pageRoutes(r) {
   r.on("GET", "/robots.txt", (c) => new Response(`User-agent: *\n${c.env.NOINDEX ? "Disallow: /" : "Disallow: /account\nDisallow: /publisher\nDisallow: /api/\nDisallow: /dl/"}\nSitemap: ${c.url.origin}/sitemap.xml\n`, { headers: { "content-type": "text/plain" } }));
   r.on("GET", "/sitemap.xml", sitemap);
   // Client-rendered account area (same shell; /assets/market.js draws it).
-  for (const p of ["/account", "/account/library", "/account/orders", "/account/orders/:n", "/account/settings", "/account/support", "/account/notifications", "/account/wishlist", "/account/following", "/account/apps", "/login", "/register", "/forgot", "/verify", "/checkout/:n"]) {
+  for (const p of ["/account", "/account/library", "/account/orders", "/account/orders/:n", "/account/settings", "/account/support", "/account/notifications", "/account/wishlist", "/account/following", "/account/apps", "/account/wallet", "/account/topups/:n", "/account/lists", "/account/kids", "/account/security", "/account/stats", "/login", "/register", "/forgot", "/verify", "/checkout/:n"]) {
     r.on("GET", p, (c) => html(layout(c, { title: "حسابي", body: '<div id="app" class="app-shell"><div class="spin" aria-label="جارٍ التحميل"></div></div>', tab: "account", noindex: true, page: "account" })));
   }
 }
@@ -53,6 +60,11 @@ async function home(c) {
     homeCollections(c.env),
     liveSponsored(c.env, c, "banner", Number(st.promo_max_banner || 2)),
   ]);
+  const K = (a) => kf(c, a);
+  [apps, games, books, top, ours, soon].forEach((a) => { const f = [...K(a)]; a.length = 0; a.push(...f); });
+  for (const col of cols) col.items = K(col.items);
+  spons.splice(0, spons.length, ...[...K(spons)]);
+  bn.splice(0, bn.length, ...[...K(bn)]);
   const guide = pinned ? card(pinned) : null;
   const trustSlide = { html: `<div class="deco"><i></i><i></i><i></i></div><span class="btext"><span class="blabel">${ICON.shield} ثقة يمكنك التحقق منها</span>
     <span class="bt"><b>كل ناشر موثّق، وكل عمل مفحوص قبل أن يصلك</b></span>
@@ -84,7 +96,8 @@ async function home(c) {
   </section>`;
   return html(layout(c, {
     body, canonical: "/", tab: "home", page: "home",
-    jsonld: { "@context": "https://schema.org", "@type": "WebSite", name: "سوق بشرى الرقمي", url: c.url.origin, potentialAction: { "@type": "SearchAction", target: `${c.url.origin}/search?q={q}`, "query-input": "required name=q" } },
+    jsonld: [{ "@context": "https://schema.org", "@type": "WebSite", name: "سوق بشرى الرقمي", url: c.url.origin, inLanguage: ["ar", "en"], potentialAction: { "@type": "SearchAction", target: `${c.url.origin}/search?q={q}`, "query-input": "required name=q" } },
+      { "@context": "https://schema.org", "@type": "Organization", name: "البشرى للتكنولوجيا", alternateName: "Al-Bushra Technology", url: "https://albushra.app", logo: `${c.url.origin}/assets/brand/mark-512.png` }],
   }), 200, { "cache-control": "public, max-age=60" });
 }
 
@@ -99,7 +112,7 @@ async function homeCollections(env) {
 async function collectionPage(c) {
   const col = await one(c.env, "SELECT * FROM collections WHERE slug = ? AND status = 'published'", c.params.slug);
   if (!col) throw notFound("المجموعة غير موجودة");
-  const items = (await all(c.env, `${CARD_SQL} JOIN collection_items ci ON ci.item_id = i.id WHERE ci.collection_id = ? AND i.status IN ('published','coming_soon') ORDER BY ci.sort`, col.id)).map(card);
+  const items = kf(c, (await all(c.env, `${CARD_SQL} JOIN collection_items ci ON ci.item_id = i.id WHERE ci.collection_id = ? AND i.status IN ('published','coming_soon') ORDER BY ci.sort`, col.id)).map(card));
   const body = `${ptabs("")}<header class="colh"><span class="blabel">مجموعة مختارة</span><h1>${esc(col.title)}</h1>${col.subtitle ? `<p class="muted">${esc(col.subtitle)}</p>` : ""}</header>
     ${items.length ? `<div class="rlist">${items.map((x, i) => rankRow(x, i + 1)).join("")}</div>` : '<div class="empty"><p>لا أعمال في هذه المجموعة حالياً.</p></div>'}`;
   return html(layout(c, { title: col.title, desc: col.subtitle, body, canonical: `/collection/${col.slug}`, og: items[0]?.icon }), 200, { "cache-control": "public, max-age=120" });
@@ -124,14 +137,45 @@ async function bundlePage(c) {
 async function readerPage(c) {
   const it = await itemDetail(c.env, c.params.slug, { viewer: c.user });
   if (!it || it.type !== "book" || it.soon) throw notFound("الكتاب غير موجود");
+  if (it.audio) {
+    const abody = `<div class="listen" data-listen="${esc(it.id)}" data-title="${esc(it.title)}" data-price="${it.price}" data-back="${esc(it.url)}">
+      <header class="rbar"><a class="rback" href="${esc(it.url)}" aria-label="رجوع">‹</a><b class="rtitle">${esc(it.title)}</b></header>
+      <div class="lcard">${it.icon ? `<img class="lcover" src="${esc(it.icon)}" alt="">` : ""}<h1>${esc(it.title)}</h1><p class="muted">${esc((it.book || {}).author || it.store.name)}</p>
+        <div class="lmsg"><div class="spin" aria-label="جارٍ التحميل"></div></div>
+        <audio preload="metadata" hidden></audio>
+        <div class="lctl" hidden><input type="range" class="lseek" min="0" max="1000" value="0" aria-label="موضع الاستماع"><div class="ltime"><span class="lcur">0:00</span><span class="ldur">0:00</span></div>
+          <div class="lbtns"><button type="button" data-skip="-15" aria-label="رجوع 15 ثانية">−١٥</button><button type="button" class="lplay" aria-label="تشغيل">${ICON.play}</button><button type="button" data-skip="30" aria-label="تقديم 30 ثانية">+٣٠</button></div>
+          <div class="lrate"><button type="button" data-rate>١×</button><button type="button" data-save hidden>حفظ للاستماع دون اتصال</button></div></div>
+        <div class="rend" hidden></div></div></div>`;
+    return html(layout(c, { title: `استماع: ${it.title}`, body: abody, noindex: true, page: "reader" }));
+  }
   const body = `<div class="reader" data-reader="${esc(it.id)}" data-title="${esc(it.title)}" data-price="${it.price}" data-back="${esc(it.url)}">
     <header class="rbar"><a class="rback" href="${esc(it.url)}" aria-label="رجوع">‹</a><b class="rtitle">${esc(it.title)}</b>
       <span class="rpage" aria-live="polite"></span>
-      <span class="rtools"><button type="button" data-z="-1" aria-label="تصغير">−</button><button type="button" data-z="1" aria-label="تكبير">+</button><button type="button" data-night aria-label="قراءة ليلية">☾</button></span></header>
+      <span class="rtools"><button type="button" data-z="-1" aria-label="تصغير">−</button><button type="button" data-z="1" aria-label="تكبير">+</button><button type="button" data-night aria-label="قراءة ليلية">☾</button><button type="button" data-save hidden aria-label="حفظ للقراءة دون اتصال">${ICON.dl}</button></span></header>
     <div class="rmsg"><div class="spin" aria-label="جارٍ التحميل"></div></div>
     <div class="rpages" dir="ltr"></div>
     <div class="rend" hidden></div></div>`;
   return html(layout(c, { title: `قراءة: ${it.title}`, body, noindex: true, page: "reader" }));
+}
+
+async function giftPage(c) {
+  const g = await giftView(c.env, c.params.code);
+  if (!g) throw notFound("رمز الهدية غير صحيح");
+  const what = g.kind === "credit" ? `بطاقة هدية بقيمة <b>${money(g.amount)}</b>` : `<b>${esc(g.title || "")}</b>`;
+  const body = `<article class="giftcard" data-gift="${esc(g.code)}"><div class="gbox">${ICON.gift}<span class="blabel">هدية من سوق بشرى</span>
+    ${g.icon ? `<img class="gicon" src="${esc(g.icon)}" alt="">` : ""}<h1>${g.from ? `${esc(g.from)} أهداك` : "وصلتك هدية"}</h1><p class="gwhat">${what}</p>
+    ${g.message ? `<blockquote>${esc(g.message)}</blockquote>` : ""}
+    ${g.status === "active" ? '<button class="btn install" type="button" data-claim>استلم الهدية</button><p class="fine">تحتاج حساباً في السوق (مجاني). تُضاف الهدية لمكتبتك أو محفظتك فوراً.</p>'
+      : `<p class="note">${g.status === "claimed" ? "استُلمت هذه الهدية." : "هذه الهدية لم تعد صالحة."}</p>`}
+    ${g.url ? `<p><a href="${esc(g.url)}">عن ${esc(g.title)}</a></p>` : ""}</div></article>`;
+  return html(layout(c, { title: "هدية لك", desc: "وصلتك هدية من سوق بشرى الرقمي", body, noindex: true, page: "gift" }));
+}
+
+function offlinePage(c) {
+  const body = `<section class="offline" data-offline><header class="colh"><span class="blabel">دون اتصال</span><h1>مكتبتي على هذا الجهاز</h1><p class="muted">الكتب والكتب الصوتية التي حفظتها تعمل بلا إنترنت. احفظ أي كتاب اشتريته من زر الحفظ في القارئ.</p></header>
+    <div class="olist"><div class="spin" aria-label="جارٍ التحميل"></div></div></section>`;
+  return html(layout(c, { title: "مكتبتي دون اتصال", body, noindex: true, page: "offline" }), 200, { "cache-control": "no-cache" });
 }
 
 async function androidPage(c) {
@@ -152,7 +196,7 @@ async function androidPage(c) {
 
 async function topPage(c) {
   const type = TYPES[c.url.searchParams.get("in")] || null;
-  const items = await listItems(c.env, { type, sort: "top", limit: 50 });
+  const items = kf(c, await listItems(c.env, { type, sort: "top", limit: 50 }));
   const body = `${ptabs("top")}
     <header class="ph"><h1>الأكثر تحميلاً</h1><nav class="seg">${[["", "الكل"], ["apps", "تطبيقات"], ["games", "ألعاب"], ["books", "كتب"]].map(([k, t]) => `<a href="/top${k ? `?in=${k}` : ""}"${(c.url.searchParams.get("in") || "") === k ? ' aria-current="true"' : ""}>${t}</a>`).join("")}</nav></header>
     <p class="muted small">الترتيب بالتنزيلات الحقيقية: تنزيل واحد لكل حساب أو جهاز، لا نقرات.</p>
@@ -174,7 +218,7 @@ function sortTabs(c, base) {
 
 async function typePage(c, type) {
   const cats = await all(c.env, "SELECT * FROM categories WHERE type = ? ORDER BY sort", type);
-  const items = await listItems(c.env, { type, sort: c.url.searchParams.get("sort") || "new", limit: 48 });
+  const items = kf(c, await listItems(c.env, { type, sort: c.url.searchParams.get("sort") || "new", limit: 48 }));
   const path = Object.keys(TYPES).find((k) => TYPES[k] === type);
   const body = `${ptabs(path)}<header class="ph"><h1>${TYPE_TITLE[type]}</h1>${sortTabs(c, `/${path}`)}</header>
     <nav class="chips" aria-label="الفئات">${cats.map((k) => `<a href="/category/${k.slug}">${esc(k.name_ar)}</a>`).join("")}</nav>
@@ -185,7 +229,7 @@ async function typePage(c, type) {
 async function categoryPage(c) {
   const cat = await one(c.env, "SELECT * FROM categories WHERE slug = ?", c.params.slug);
   if (!cat) throw notFound();
-  const items = await listItems(c.env, { category: cat.slug, sort: c.url.searchParams.get("sort") || "new", limit: 48 });
+  const items = kf(c, await listItems(c.env, { category: cat.slug, sort: c.url.searchParams.get("sort") || "new", limit: 48 }));
   const path = Object.keys(TYPES).find((k) => TYPES[k] === cat.type);
   const body = `<nav class="crumbs"><a href="/${path}">${TYPE_TITLE[cat.type]}</a> ‹ <span>${esc(cat.name_ar)}</span></nav>
     <header class="ph"><h1>${esc(cat.name_ar)}</h1>${sortTabs(c, `/category/${cat.slug}`)}</header>
@@ -200,6 +244,10 @@ function empty(type) {
 async function itemPage(c, type) {
   const it = await itemDetail(c.env, c.params.slug, { viewer: c.user });
   if (!it || it.type !== type) throw notFound("هذا العمل غير موجود أو أُوقف");
+  if (c.user && c.user.kids_age && !ageOk(it.age, c.user.kids_age)) {
+    return html(layout(c, { title: "غير متاح في وضع الأطفال", body: `<div class="empty kidsblock">${ICON.shield}<h1>هذا العمل لعمر ${esc(it.age)}</h1><p>وضع الأطفال مفعّل على هذا الحساب (حتى ${esc(c.user.kids_age)}). يستطيع ولي الأمر تغيير ذلك من الإعدادات.</p><a class="btn" href="/">العودة للرئيسية</a> <a class="btn ghost" href="/account/kids">الإعدادات</a></div>`, noindex: true }));
+  }
+  if (it.status === "published" && (!c.user || c.user.id !== it.publisherId)) c.waitUntil(trackView(c.env, it.id, c.request.cf && c.request.cf.country).catch(() => {}));
   const v = it.version || {};
   const t = it.trust || {};
   const [riskCls, riskTxt] = RISK[t.risk] || ["", "غير مفحوص"];
@@ -210,8 +258,9 @@ async function itemPage(c, type) {
   const d = it.disclosures || {};
   const isBook = type === "book";
   const bk = it.book || {};
-  const ownsBook = isBook && it.price > 0 && c.user ? !!(await one(c.env, "SELECT 1 FROM entitlements WHERE user_id = ? AND item_id = ? AND revoked_at IS NULL", c.user.id, it.id)) : false;
-  const readBtn = isBook && !it.soon && it.status === "published" ? `<a class="btn read" href="/read/${esc(it.slug)}">${it.price > 0 && !ownsBook ? "اقرأ عيّنة مجانية" : "اقرأ داخل الموقع"}</a>` : "";
+  const owns = it.price > 0 && c.user ? !!(await one(c.env, "SELECT 1 FROM entitlements WHERE user_id = ? AND item_id = ? AND revoked_at IS NULL", c.user.id, it.id)) : false;
+  const ownsBook = isBook && owns;
+  const readBtn = isBook && !it.soon && it.status === "published" ? `<a class="btn read" href="/read/${esc(it.slug)}">${it.audio ? (it.price > 0 && !ownsBook ? "استمع لعيّنة مجانية" : "استمع الآن") : it.price > 0 && !ownsBook ? "اقرأ عيّنة مجانية" : "اقرأ داخل الموقع"}</a>` : "";
   const stars = it.rating ? `<span class="big">${ar(it.rating)}</span>${ICON.star}<small>${ar(it.ratings)} تقييم</small>` : '<span class="big">جديد</span>';
   const body = `
   ${it.status !== "published" && it.status !== "coming_soon" ? `<p class="banner warn">معاينة: هذا العمل ${it.status === "suspended" ? "موقوف" : "غير منشور"} ولا يراه الجمهور.</p>` : ""}
@@ -226,8 +275,9 @@ async function itemPage(c, type) {
     </header>
     <div class="iact2">${it.soon
       ? `<button class="btn install" data-prereg aria-pressed="false">${ICON.bell} سجّل مسبقاً</button>`
-      : `<button class="btn install" data-get>${it.price ? `شراء بـ ${money(it.price)}` : isBook ? "تنزيل الكتاب" : "تنزيل"}</button>`}<button class="wish" type="button" data-wish aria-pressed="false" aria-label="قائمة الأمنيات">${ICON.heart}</button></div>
+      : `<button class="btn install" data-get>${owns ? `في مكتبتك — ${isBook ? "تنزيل الكتاب" : "تنزيل"}` : it.price ? `شراء بـ ${money(it.price)}` : isBook ? "تنزيل الكتاب" : "تنزيل"}</button>`}<button class="wish" type="button" data-wish aria-pressed="false" aria-label="قائمة الأمنيات">${ICON.heart}</button></div>
     ${readBtn ? `<div class="iact3">${readBtn}</div>` : ""}
+    <div class="iact4"><button type="button" class="chipbtn" data-share data-title="${esc(it.title)}">${ICON.share}<span>مشاركة</span></button><button type="button" class="chipbtn" data-addlist="${esc(it.id)}">${ICON.list}<span>أضف لقائمة</span></button>${it.price > 0 && !it.soon ? `<button type="button" class="chipbtn" data-giftbuy>${ICON.gift}<span>أهدِه لشخص</span></button>` : ""}</div>
     ${it.soon ? `<p class="fine">قريباً: ${it.preregs ? `${ar(it.preregs)} شخص سجّلوا مسبقاً. ` : ""}نرسل لك إشعاراً لحظة نشره بعد اكتمال الفحص والمراجعة.</p>` : ""}
     ${it.bundles.length ? `<div class="bundles">${it.bundles.map((b) => `<a class="bnd" href="/bundle/${esc(b.slug)}"><span class="blabel">حزمة</span><b>${esc(b.title)}</b><span>${ar(b.n)} أعمال بـ ${money(b.price)}${b.worth > b.price ? ` <s>${money(b.worth)}</s>` : ""}</span></a>`).join("")}</div>` : ""}
     ${it.price ? '<p class="fine">السعر نهائي بلا رسوم مخفية. الدفع داخل المنصة فقط. <a href="/policies/refunds">الاسترداد خلال 7 أيام</a> إن لم يعمل أو اختلف عن وصفه.</p>' : ""}
@@ -235,7 +285,7 @@ async function itemPage(c, type) {
       <div><dd>${it.rating ? `${ar(it.rating)} ${ICON.star}` : "جديد"}</dd><dt>${it.ratings ? `${ar(it.ratings)} تقييم` : "لا تقييمات بعد"}</dt></div>
       <div><dd>${compact(it.downloads)}</dd><dt>مرات التنزيل</dt></div>
       <div><dd>${esc(it.age || "4+")}</dd><dt>الفئة العمرية</dt></div>
-      <div><dd>${isBook ? (bk.pages ? ar(bk.pages) : t.pdf?.pages ? ar(t.pdf.pages) : "—") : size(v.size)}</dd><dt>${isBook ? "صفحة" : "الحجم"}</dt></div>
+      <div><dd>${it.audio ? (t.audio?.minutes ? ar(t.audio.minutes) : "—") : isBook ? (bk.pages ? ar(bk.pages) : t.pdf?.pages ? ar(t.pdf.pages) : "—") : size(v.size)}</dd><dt>${it.audio ? "دقيقة" : isBook ? "صفحة" : "الحجم"}</dt></div>
     </dl>
     ${it.summary ? `<p class="isum2">${esc(it.summary)}</p>` : ""}
     ${it.video ? `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${esc(it.video)}" title="فيديو تعريفي" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>` : ""}
@@ -297,13 +347,14 @@ async function itemPage(c, type) {
   const jsonld = isBook
     ? { "@context": "https://schema.org", "@type": "Book", name: it.title, author: bk.author ? { "@type": "Person", name: bk.author } : undefined, publisher: it.store.name, isbn: bk.isbn || undefined, image: it.icon ? c.url.origin + it.icon : undefined, offers: { "@type": "Offer", price: it.price, priceCurrency: "SDG" }, ...(it.rating ? { aggregateRating: { "@type": "AggregateRating", ratingValue: it.rating, ratingCount: it.ratings } } : {}) }
     : { "@context": "https://schema.org", "@type": type === "game" ? "VideoGame" : "SoftwareApplication", name: it.title, operatingSystem: "Android", applicationCategory: type === "game" ? "GameApplication" : "Application", softwareVersion: v.name, fileSize: size(v.size), image: it.icon ? c.url.origin + it.icon : undefined, author: { "@type": "Organization", name: it.store.name }, offers: { "@type": "Offer", price: it.price, priceCurrency: "SDG" }, ...(it.rating ? { aggregateRating: { "@type": "AggregateRating", ratingValue: it.rating, ratingCount: it.ratings } } : {}) };
-  return html(layout(c, { title: it.title, desc: it.summary || it.description.slice(0, 160), body, canonical: it.url, og: it.icon, jsonld, tab: Object.keys(TYPES).find((k) => TYPES[k] === type), page: "item", noindex: it.status !== "published" }));
+  const crumbs = { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "سوق بشرى", item: c.url.origin + "/" }, { "@type": "ListItem", position: 2, name: TYPE_TITLE[type], item: `${c.url.origin}/${Object.keys(TYPES).find((k) => TYPES[k] === type)}` }, { "@type": "ListItem", position: 3, name: it.title, item: c.url.origin + it.url }] };
+  return html(layout(c, { title: it.title, desc: it.summary || it.description.slice(0, 160), body, canonical: it.url, og: it.shots[0] || it.icon, jsonld: [jsonld, crumbs], tab: Object.keys(TYPES).find((k) => TYPES[k] === type), page: "item", noindex: it.status !== "published" }));
 }
 
 async function storePage(c) {
   const p = await one(c.env, "SELECT * FROM publishers WHERE slug = ? AND status IN ('verified','pending','draft')", c.params.slug);
   if (!p || p.level < 2) throw notFound("المتجر غير موجود");
-  const items = await listItems(c.env, { store: p.slug, limit: 60 });
+  const items = kf(c, await listItems(c.env, { store: p.slug, limit: 60 }));
   const tot = items.reduce((a, i) => a + (i.downloads || 0), 0);
   const followers = (await one(c.env, "SELECT COUNT(*) AS n FROM follows WHERE publisher_id = ?", p.user_id)).n;
   const bundles = await all(c.env, "SELECT b.slug, b.title, b.price, (SELECT COUNT(*) FROM bundle_items x WHERE x.bundle_id = b.id) AS n FROM bundles b WHERE b.publisher_id = ? AND b.status = 'active' ORDER BY b.created_at DESC LIMIT 6", p.user_id);
@@ -322,8 +373,8 @@ async function storePage(c) {
 async function searchPage(c) {
   const q = (c.url.searchParams.get("q") || "").slice(0, 80);
   const type = TYPES[c.url.searchParams.get("in")] || null;
-  const items = q ? await listItems(c.env, { q, type, sort: "top", limit: 60 }) : [];
-  const spons = q && items.length ? (await liveSponsored(c.env, c, "search", 1)).filter((s) => !type || s.type === type) : [];
+  const items = q ? kf(c, await listItems(c.env, { q, type, sort: "top", limit: 60 })) : [];
+  const spons = q && items.length ? kf(c, (await liveSponsored(c.env, c, "search", 1)).filter((s) => !type || s.type === type)) : [];
   const body = `<header class="ph"><h1>${q ? `نتائج «${esc(q)}»` : "البحث"}</h1>
     <nav class="seg">${[["", "الكل"], ["apps", "تطبيقات"], ["games", "ألعاب"], ["books", "كتب"]].map(([k, t]) => `<a href="/search?q=${encodeURIComponent(q)}${k ? `&in=${k}` : ""}"${(c.url.searchParams.get("in") || "") === k ? ' aria-current="true"' : ""}>${t}</a>`).join("")}</nav></header>
     ${spons.length ? `<div class="rlist">${spons.map((s) => rankRow(s, 0)).join("")}</div>` : ""}
@@ -391,7 +442,12 @@ async function sitemap(c) {
   const items = await all(c.env, "SELECT type, slug, updated_at FROM items WHERE status = 'published' ORDER BY updated_at DESC LIMIT 5000");
   const stores = await all(c.env, "SELECT slug FROM publishers WHERE status = 'verified' LIMIT 2000");
   const cats = await all(c.env, "SELECT slug FROM categories");
-  const urls = ["/", "/apps", "/games", "/books", "/transparency", "/help", "/about", "/contact", ...Object.keys(POLICIES).filter((k) => k !== "about").map((k) => `/policies/${k}`), ...Object.keys(HELP).map((k) => `/help/${k}`), ...cats.map((x) => `/category/${x.slug}`), ...stores.map((x) => `/store/${x.slug}`)];
+  const extra = [
+    ...(await all(c.env, "SELECT slug FROM collections WHERE status = 'published'")).map((x) => `/collection/${x.slug}`),
+    ...(await all(c.env, "SELECT slug FROM bundles WHERE status = 'active'")).map((x) => `/bundle/${x.slug}`),
+    ...(await all(c.env, "SELECT l.id FROM lists l WHERE l.public = 1 AND (SELECT COUNT(*) FROM list_items x WHERE x.list_id = l.id) >= 3 LIMIT 500")).map((x) => `/list/${x.id}`),
+  ];
+  const urls = ["/", "/apps", "/games", "/books", "/top", "/categories", "/android", "/transparency", "/help", "/about", "/contact", ...extra, ...Object.keys(POLICIES).filter((k) => k !== "about").map((k) => `/policies/${k}`), ...Object.keys(HELP).map((k) => `/help/${k}`), ...cats.map((x) => `/category/${x.slug}`), ...stores.map((x) => `/store/${x.slug}`)];
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${c.url.origin}${u}</loc></url>`).join("")}${items.map((i) => `<url><loc>${c.url.origin}/${i.type}/${i.slug}</loc><lastmod>${new Date(i.updated_at).toISOString().slice(0, 10)}</lastmod></url>`).join("")}</urlset>`;
   return new Response(xml, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600" } });
 }

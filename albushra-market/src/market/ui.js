@@ -18,6 +18,12 @@ export const ICON = {
   heart: '<svg viewBox="0 0 24 24" aria-hidden="true" class="hrt"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 8 3.6 4.5 7.2 4.5c2 0 3.5 1.1 4.8 2.8 1.3-1.7 2.8-2.8 4.8-2.8 3.6 0 5.8 3.5 4.5 6.8-1.8 4.6-9.3 9.2-9.3 9.2Z" stroke-linejoin="round"/></svg>',
   bell: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2Zm4 4a2 2 0 0 0 4 0" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   thumb: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10v11H4V10h3Zm0 0 4-7c1.7 0 2.6 1.3 2.2 3L12.5 10H19a2 2 0 0 1 2 2.3l-1.2 6.6A2.5 2.5 0 0 1 17.3 21H7" stroke-linejoin="round"/></svg>',
+  share: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="m8.3 10.8 7.4-4.3M8.3 13.2l7.4 4.3"/></svg>',
+  list: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4V3Z" stroke-linejoin="round"/></svg>',
+  gift: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="18" height="5" rx="1"/><path d="M5 13v8h14v-8M12 8v13M12 8S10.5 3 8 4c-2 .8-.8 4 4 4Zm0 0s1.5-5 4-4c2 .8.8 4-4 4Z" stroke-linejoin="round"/></svg>',
+  play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7L8 5Z" stroke-linejoin="round"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke-linecap="round"/></svg>',
+  wallet: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h15a1 1 0 0 1 1 1v11H5a1 1 0 0 1-1-1V7Zm0 0 2-3h11v3M16 13h2" stroke-linejoin="round"/></svg>',
   pin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l-1 6 4 4H6l4-4-1-6Zm3 10v8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
 
@@ -112,15 +118,15 @@ export function layout(c, { title, desc, body, canonical, og, jsonld, tab, noind
   return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${esc(full)}</title><meta name="description" content="${esc(d)}">
-${canonical ? `<link rel="canonical" href="${esc(origin + canonical)}">` : ""}${noindex || c.env.NOINDEX ? '<meta name="robots" content="noindex">' : ""}
+${canonical ? `<link rel="canonical" href="${esc(origin + canonical)}"><link rel="alternate" hreflang="ar" href="${esc(origin + canonical)}"><link rel="alternate" hreflang="en" href="${esc(origin + canonical + (canonical.includes("?") ? "&" : "?") + "lang=en")}"><link rel="alternate" hreflang="x-default" href="${esc(origin + canonical)}">` : ""}${noindex || c.env.NOINDEX ? '<meta name="robots" content="noindex">' : ""}
 <meta property="og:title" content="${esc(title || "سوق بشرى الرقمي")}"><meta property="og:description" content="${esc(d)}">
-<meta property="og:image" content="${esc(og ? (og.startsWith("http") ? og : origin + og) : origin + "/assets/brand/og.jpg")}"><meta property="og:type" content="website"><meta property="og:locale" content="ar_AR">
+<meta property="og:image" content="${esc(og ? (og.startsWith("http") ? og : origin + og) : origin + "/assets/brand/og.jpg")}"><meta property="og:image:alt" content="${esc(title || "سوق بشرى الرقمي")}"><meta property="og:site_name" content="سوق بشرى الرقمي"><meta property="og:type" content="website"><meta property="og:locale" content="ar_AR"><meta property="og:locale:alternate" content="en_US">${canonical ? `<meta property="og:url" content="${esc(origin + canonical)}">` : ""}<meta name="twitter:image" content="${esc(og ? (og.startsWith("http") ? og : origin + og) : origin + "/assets/brand/og.jpg")}">
 <meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#f6f1e8" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0a1124" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/assets/brand/mark-96.webp"><link rel="apple-touch-icon" href="/assets/brand/mark-192.png"><link rel="manifest" href="/manifest.webmanifest">
 <link rel="preload" href="/assets/fonts/ibm-plex-sans-arabic-400-arabic.woff2" as="font" type="font/woff2" crossorigin>
 <script src="/assets/boot.js"></script>
 <link rel="stylesheet" href="/assets/market.css"><link rel="stylesheet" href="/assets/glass.css"><link rel="stylesheet" href="/assets/motion.css"><link rel="stylesheet" href="/assets/store.css">
-${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld).replace(/</g, "\\u003c")}</script>` : ""}
+${(Array.isArray(jsonld) ? jsonld : jsonld ? [jsonld] : []).map((j) => `<script type="application/ld+json">${JSON.stringify(j).replace(/</g, "\\u003c")}</script>`).join("")}
 </head><body data-page="${esc(page || "")}">
 ${SPLASH}
 <a class="skip" href="#main">تخطَّ إلى المحتوى</a>
@@ -130,7 +136,7 @@ ${SPLASH}
   <form class="search" action="/search" role="search"><label class="sr" for="q">بحث</label>${ICON.search}<input id="q" name="q" type="search" placeholder="ابحث عن تطبيق، لعبة أو كتاب…" value="${esc(c.url.searchParams.get("q") || "")}" autocomplete="off" enterkeyhint="search"></form>
   <nav class="topnav">${tabs.slice(0, 3).map(([k, h, t]) => `<a href="${h}"${tab === k ? ' aria-current="page"' : ""}>${t}</a>`).join("")}<a class="pub" href="/publisher">انشر عملك</a><a class="acct" href="/account" data-acct>${ICON.user}<span>حسابي</span></a></nav>
 </div></header>
-<main id="main" class="wrap">${body}</main>
+<main id="main" class="wrap">${c.user && c.user.kids_age ? `<p class="kidsbar">${ICON.shield} وضع الأطفال مفعّل: نعرض ما يناسب ${esc(c.user.kids_age)} فقط • <a href="/account/kids">الإعدادات</a></p>` : ""}${body}</main>
 <footer class="foot"><div class="wrap">
   <div class="fbrand"><img src="/assets/brand/mark-96.webp" alt="" width="40" height="40"><div><b>سوق بشرى الرقمي</b><p>منصة من <a href="https://albushra.app">البشرى للتكنولوجيا</a>. كل ناشر موثّق الهوية، وكل عمل مفحوص قبل النشر.</p></div></div>
   <nav aria-label="روابط"><div><h3>السوق</h3><a href="/apps">التطبيقات</a><a href="/games">الألعاب</a><a href="/books">الكتب</a><a href="/transparency">تقرير الشفافية</a><a href="/android">تطبيق أندرويد</a></div>
@@ -145,6 +151,6 @@ ${SPLASH}
     : `<a href="${h}"${tab === k ? ' aria-current="page"' : ""}>${i}<span>${t}</span></a>`).join("")}</nav>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="/assets/i18n/client.js" type="module"></script>
-<script src="/assets/market.js" type="module"></script>${page === "reader" ? '\n<script src="/assets/reader.js" type="module"></script>' : ""}
+<script src="/assets/market.js" type="module"></script>${page === "reader" || page === "offline" ? '\n<script src="/assets/reader.js" type="module"></script>' : ""}
 </body></html>`;
 }

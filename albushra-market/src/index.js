@@ -13,6 +13,9 @@ import { adminRoutes, deleteKycFiles } from "./api/admin.js";
 import { pageRoutes } from "./market/pages.js";
 import { engageRoutes, engageAdminRoutes } from "./api/engage.js";
 import { readerRoutes } from "./api/reader.js";
+import { walletRoutes, walletAdminRoutes, autoPayouts } from "./api/wallet.js";
+import { contentRoutes, contentAdminRoutes } from "./api/content.js";
+import { trustRoutes, trustAdminRoutes } from "./api/trust.js";
 import { scanVersion } from "./scan/pipeline.js";
 import { notifyStaff } from "./lib/notify.js";
 import { makeTranslator, translateHtml } from "../public/assets/i18n/engine.js";
@@ -26,6 +29,9 @@ accountRoutes(market);
 publisherRoutes(market);
 engageRoutes(market);
 readerRoutes(market);
+walletRoutes(market);
+contentRoutes(market);
+trustRoutes(market);
 pageRoutes(market);
 
 const admin = new Router();
@@ -33,6 +39,9 @@ authRoutes(admin);
 accountRoutes(admin); // push subscription + notifications for staff devices
 adminRoutes(admin);
 engageAdminRoutes(admin);
+walletAdminRoutes(admin);
+contentAdminRoutes(admin);
+trustAdminRoutes(admin);
 
 export const isAdminHost = (env, host) => host === (env.ADMIN_HOST || "admin.albushra.app") || host.startsWith("admin.");
 
@@ -116,7 +125,7 @@ async function staticFile(request, env, url, adminHost) {
     if (path === "/" || path === "/index.html") return null; // shell rendered with nonce-free CSP below
     if (path === "/sw.js") path = "/admin/sw.js";
     else if (path === "/manifest.webmanifest") path = "/admin/manifest.webmanifest";
-    else if (/^\/(admin\.(js|css)|charts\.js|ocr\.js|icons\/.+)$/.test(path)) path = "/admin" + path;
+    else if (/^\/(admin\.(js|css)|charts\.js|ocr\.js|bookprint\.js|icons\/.+)$/.test(path)) path = "/admin" + path;
     else if (!path.startsWith("/assets/") && !path.startsWith("/vendor/")) return null;
   } else {
     if (path.startsWith("/admin/")) return null; // admin files only on the admin host
@@ -188,6 +197,8 @@ export async function cron(env, ctx) {
   for (const k of await all(env, "SELECT k.id, p.store_name FROM kyc_cases k LEFT JOIN publishers p ON p.user_id = k.user_id WHERE k.status = 'pending' AND k.created_at < ? LIMIT 20", t - ksla * 0.8)) {
     if (await limit(env, `ksla:${k.id}`, 1, 86400e3)) await notifyStaff(env, ctx, "kyc.sla", `طلب توثيق يقترب من المهلة: ${k.store_name || ""}`, `المهلة ${s.kyc_sla_hours} ساعة`, `/kyc/${k.id}`);
   }
+  try { await autoPayouts(env, ctx); } catch (e) { console.error("autoPayouts", e); }
+  await run(env, "UPDATE topups SET status = 'cancelled', note = 'انتهت مهلة الدفع' WHERE status = 'awaiting_payment' AND expires_at < ?", t);
   // 4) scheduled commission change (announced 30 days ahead)
   if (s.commission_next && Number(s.commission_next_at) <= t) {
     await setSetting(env, "commission_pct", s.commission_next);

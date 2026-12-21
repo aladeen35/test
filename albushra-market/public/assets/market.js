@@ -23,6 +23,35 @@ window.__bmNative = (s) => {
   if (e.type === "toast") toast(e.message);
 };
 if (NATIVE) document.documentElement.classList.add("native");
+// The app's status bar follows the page theme.
+if (NATIVE && NATIVE.setDark) {
+  const dark = () => (document.documentElement.getAttribute("data-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark";
+  const sync = () => NATIVE.setDark(dark());
+  sync();
+  new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+}
+// Pull to refresh (app and installed PWA only; the browser has its own).
+if (NATIVE || matchMedia("(display-mode: standalone)").matches) {
+  const ind = document.createElement("div");
+  ind.className = "ptr"; ind.setAttribute("aria-hidden", "true");
+  ind.innerHTML = '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  document.body.append(ind);
+  let y0 = null, d = 0, armed = false;
+  addEventListener("touchstart", (e) => { if (scrollY <= 0 && !document.querySelector("dialog[open]") && !e.target.closest(".reader,.listen,input,textarea,.shots,.row,.btrack")) { y0 = e.touches[0].clientY; d = 0; armed = false; } }, { passive: true });
+  addEventListener("touchmove", (e) => {
+    if (y0 == null) return;
+    d = Math.max(0, Math.min(120, (e.touches[0].clientY - y0) * 0.5));
+    ind.style.transform = `translate(-50%, ${d - 48}px) rotate(${d * 3}deg)`;
+    ind.style.opacity = String(Math.min(1, d / 60));
+    if (d > 70 && !armed) { armed = true; haptic(); }
+  }, { passive: true });
+  addEventListener("touchend", () => {
+    if (y0 == null) return;
+    y0 = null;
+    if (armed) { ind.classList.add("spin2"); location.reload(); }
+    else { ind.style.transform = ""; ind.style.opacity = "0"; }
+  });
+}
 async function nativeInstall({ itemId, pkg, sha, cert, title, vc }) {
   if (!NATIVE.canInstall()) {
     const ok = await dialog({ title: "السماح بالتثبيت", html: "<p>لتثبيت التطبيقات مباشرة يحتاج سوق بشرى إذناً لمرة واحدة من أندرويد: «السماح من هذا المصدر».</p><p class='muted small'>نفحص كل ملف ونطابق بصمته وتوقيع ناشره على جهازك قبل تسليمه لأندرويد.</p>", ok: "فتح الإعدادات" });
@@ -33,6 +62,30 @@ async function nativeInstall({ itemId, pkg, sha, cert, title, vc }) {
   NATIVE.install(JSON.stringify({ url: location.origin + d.url, sha256: sha, cert, package: pkg, title, versionCode: vc }));
   return true;
 }
+const ICON_GIFT = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="18" height="5" rx="1"/><path d="M5 13v8h14v-8M12 8v13M12 8S10.5 3 8 4c-2 .8-.8 4 4 4Zm0 0s1.5-5 4-4c2 .8.8 4-4 4Z"/></svg>';
+// Small, meaningful vibrations (native bridge in the app; Vibration API elsewhere), off with reduced motion.
+function haptic(kind = "light") {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (NATIVE && NATIVE.haptic) return NATIVE.haptic(kind);
+  navigator.vibrate?.(kind === "success" ? [12, 40, 18] : kind === "error" ? [30, 50, 30] : 8);
+}
+window.bmHaptic = haptic;
+async function share({ title, text, url }) {
+  url = new URL(url || location.href, location.origin).href;
+  if (NATIVE && NATIVE.share) return NATIVE.share(title || "", text || "", url);
+  if (navigator.share) { try { await navigator.share({ title, text, url }); return; } catch (e) { if (e.name === "AbortError") return; } }
+  await navigator.clipboard?.writeText(url);
+  toast("نُسخ الرابط ✓", "ok");
+}
+async function shareGift(code, title) {
+  const url = `${location.origin}/gift/${code}`;
+  const r = await dialog({ title: "هديتك جاهزة", html: `<div class="giftready">${ICON_GIFT}<p>أرسل هذا الرابط لمن تريد إهداءه <b>${esc(title)}</b>. يستلمها مرة واحدة فقط.</p><code dir="ltr" class="code">${esc(url)}</code><p class="muted small">تجده أيضاً في «حسابي ← المحفظة والهدايا».</p></div>`, ok: "مشاركة الرابط", cancel: "إغلاق" });
+  if (r) share({ title: "هدية من سوق بشرى", text: `أهديتك «${title}» من سوق بشرى 🎁`, url });
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-share]");
+  if (b) { e.preventDefault(); haptic(); share({ title: b.dataset.title || document.title, text: b.dataset.title, url: b.dataset.url || location.href }); }
+});
 const NSTEP = { verifying: "يتحقق من البصمة والتوقيع…", installing: "جارٍ التثبيت…" };
 const needLogin = () => go(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);
 function fail(e) {
@@ -46,35 +99,51 @@ const item = $("[data-item]") || $("[data-bundle]");
 if (item) {
   const id = item.dataset.item, bundleId = item.dataset.bundle, price = Number(item.dataset.price);
   const target = bundleId ? { bundleId } : { itemId: id };
+  // Buying: coupon, gift for someone else, pay from the wallet; kids mode asks for the parent PIN.
+  async function buy({ asGift = false } = {}) {
+    await meReady;
+    if (!me.user) return needLogin();
+    let owned = false;
+    if (!bundleId && !asGift) try { owned = (await api(`/api/items/${encodeURIComponent(location.pathname.split("/").pop())}`)).owned; } catch {}
+    if (owned) return false;
+    let bal = 0;
+    try { bal = (await api("/api/me/wallet")).balance; } catch {}
+    const pending = dialog({ title: asGift ? "إهداء لشخص آخر" : "تأكيد الشراء", html: `<p>${asGift ? "تهدي" : "ستشتري"} <b>${esc(item.dataset.title)}</b> بمبلغ <b data-final>${money(price)}</b> شاملاً كل الرسوم.</p>
+      <div class="coupon"><label>كود خصم (اختياري)<input name="coupon" maxlength="24" autocomplete="off" dir="ltr" style="text-transform:uppercase"></label><button type="button" class="btn sm" data-apply>تطبيق الكود</button></div><p class="small" data-cmsg></p>
+      <label class="check"><input type="checkbox" name="gift"${asGift ? " checked" : ""}><span>${ICON_GIFT}هدية لشخص آخر <small class="muted">نعطيك رابطاً ترسله له</small></span></label>
+      <label data-gmsg${asGift ? "" : " hidden"}>رسالة مع الهدية (اختياري)<textarea name="giftMessage" maxlength="300" rows="2" placeholder="كل عام وأنت بخير"></textarea></label>
+      <fieldset class="paym"><legend>طريقة الدفع</legend>
+        <label class="check"><input type="radio" name="pay" value="wallet"${bal >= price ? " checked" : " disabled"}><span><b>المحفظة</b> <small class="muted">الرصيد ${money(bal)}${bal < price ? " — لا يكفي" : " — فوري"}</small></span></label>
+        <label class="check"><input type="radio" name="pay" value="bankak"${bal >= price ? "" : " checked"}><span><b>تحويل بنكك</b> <small class="muted">يُؤكَّد بعد المطابقة</small></span></label></fieldset>
+      ${me.user.kids_age ? '<label>رمز الوالدين<input name="parentPin" type="password" inputmode="numeric" pattern="[0-9]{4,6}" required autocomplete="off" dir="ltr"></label>' : ""}
+      <p class="note small">⚠️ لا تحوّل لأي رقم يصلك خارج صفحة الدفع الرسمية.</p>`, ok: "إتمام الطلب" });
+    const dlg = $$("dialog").pop();
+    $("[name=gift]", dlg).addEventListener("change", (e) => { $("[data-gmsg]", dlg).hidden = !e.target.checked; });
+    $("[data-apply]", dlg)?.addEventListener("click", async () => {
+      const code = $("[name=coupon]", dlg).value.trim(), msg = $("[data-cmsg]", dlg);
+      if (!code) return;
+      try {
+        const r = await api("/api/coupons/check", { method: "POST", body: { ...target, code } });
+        $("[data-final]", dlg).innerHTML = r.price ? `${money(r.price)} <s class="muted">${money(r.list)}</s>` : `مجاناً <s class="muted">${money(r.list)}</s>`;
+        msg.className = "small ok"; msg.textContent = `✓ ${r.label}`;
+      } catch (er) { msg.className = "small err"; msg.textContent = er.message; }
+    });
+    const ok = await pending;
+    if (!ok) return true;
+    const o = await api("/api/orders", { method: "POST", body: { ...target, coupon: (ok.coupon || "").trim() || undefined, gift: !!ok.gift, giftMessage: ok.giftMessage || undefined, useWallet: ok.pay === "wallet", parentPin: ok.parentPin || undefined } });
+    haptic("success");
+    if (o.paid && o.giftCode) { await shareGift(o.giftCode, item.dataset.title); return true; }
+    if (o.paid) { toast("تم! أصبح في مكتبتك", "ok"); go("/account/library"); return true; }
+    go(`/checkout/${o.number}`);
+    return true;
+  }
+  $("[data-giftbuy]", item)?.addEventListener("click", () => buy({ asGift: true }).catch(fail));
   $("[data-get]", item)?.addEventListener("click", async (ev) => {
     const btn = ev.currentTarget;
     btn.disabled = true;
     try {
-      await meReady;
       if (price > 0) {
-        if (!me.user) return needLogin();
-        let owned = false;
-        if (!bundleId) try { owned = (await api(`/api/items/${encodeURIComponent(location.pathname.split("/").pop())}`)).owned; } catch {}
-        if (!owned) {
-          const pending = dialog({ title: "تأكيد الشراء", html: `<p>ستشتري <b>${esc(item.dataset.title)}</b> بمبلغ <b data-final>${money(price)}</b> شاملاً كل الرسوم.</p>
-            <div class="coupon"><label>كود خصم (اختياري)<input name="coupon" maxlength="24" autocomplete="off" dir="ltr" style="text-transform:uppercase"></label><button type="button" class="btn sm" data-apply>تطبيق الكود</button></div><p class="small" data-cmsg></p>
-            <p class="muted small">الدفع بتحويل بنكك إلى حساب المنصة الظاهر في الصفحة التالية فقط. بعد تأكيد التحويل يظهر العمل في مكتبتك.</p><p class="note small">⚠️ لا تحوّل لأي رقم يصلك خارج صفحة الدفع الرسمية.</p>`, ok: "متابعة للدفع" });
-          const dlg = $$("dialog").pop();
-          $("[data-apply]", dlg)?.addEventListener("click", async () => {
-            const code = $("[name=coupon]", dlg).value.trim(), msg = $("[data-cmsg]", dlg);
-            if (!code) return;
-            try {
-              const r = await api("/api/coupons/check", { method: "POST", body: { ...target, code } });
-              $("[data-final]", dlg).innerHTML = r.price ? `${money(r.price)} <s class="muted">${money(r.list)}</s>` : `مجاناً <s class="muted">${money(r.list)}</s>`;
-              msg.className = "small ok"; msg.textContent = `✓ ${r.label}`;
-            } catch (er) { msg.className = "small err"; msg.textContent = er.message; }
-          });
-          const ok = await pending;
-          if (!ok) return;
-          const o = await api("/api/orders", { method: "POST", body: { ...target, coupon: (ok.coupon || "").trim() || undefined } });
-          if (o.paid) { toast("تم! أصبح في مكتبتك", "ok"); return go("/account/library"); }
-          return go(`/checkout/${o.number}`);
-        }
+        if (await buy()) return;
         if (bundleId) return;
       }
       if (NATIVE && item.dataset.pkg) {
@@ -203,7 +272,17 @@ if (item) {
       }, 180);
     });
     inp.addEventListener("blur", () => setTimeout(() => (box.hidden = true), 200));
-    inp.addEventListener("focus", () => { if (box.innerHTML && inp.value.trim().length > 1) box.hidden = false; });
+    const recent = () => { try { return JSON.parse(localStorage.getItem("bm_recent") || "[]"); } catch { return []; } };
+    inp.closest("form").addEventListener("submit", () => { const q = inp.value.trim(); if (q) localStorage.setItem("bm_recent", JSON.stringify([q, ...recent().filter((x) => x !== q)].slice(0, 6))); });
+    inp.addEventListener("focus", () => {
+      if (inp.value.trim().length > 1) { if (box.innerHTML) box.hidden = false; return; }
+      const r = recent();
+      if (!r.length) return;
+      last = "";
+      box.innerHTML = `<div class="shead"><b>عمليات بحث سابقة</b><button type="button" class="link" data-clr>مسح</button></div>${r.map((q) => `<a role="option" class="rec" href="/search?q=${encodeURIComponent(q)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-3-6.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>${esc(q)}</span></a>`).join("")}`;
+      box.hidden = false;
+      $("[data-clr]", box).addEventListener("mousedown", (e) => { e.preventDefault(); localStorage.removeItem("bm_recent"); box.hidden = true; });
+    });
   }
 }
 
@@ -239,13 +318,14 @@ async function route() {
     if (p === "/verify") return verifyView(next);
     if (p.startsWith("/checkout/")) return checkoutView(decodeURIComponent(p.split("/")[2]));
     if (p.startsWith("/account/orders/")) return checkoutView(decodeURIComponent(p.split("/")[3]));
-    const views = { "/account": overview, "/account/library": library, "/account/orders": orders, "/account/settings": settingsView, "/account/support": support, "/account/notifications": notifications, "/account/wishlist": wishlist, "/account/following": following, "/account/apps": myApps };
+    const views = { "/account": overview, "/account/library": library, "/account/orders": orders, "/account/settings": settingsView, "/account/support": support, "/account/notifications": notifications, "/account/wishlist": wishlist, "/account/following": following, "/account/apps": myApps, "/account/wallet": walletView, "/account/lists": listsView, "/account/kids": kidsView, "/account/security": securityView };
+    if (p.startsWith("/account/topups/")) return topupView(decodeURIComponent(p.split("/")[3]));
     return (views[p] || overview)();
   } catch (e) { app.innerHTML = `<div class="empty"><p>${esc(e.message)}</p></div>`; }
 }
 
 function nav(cur) {
-  const items = [["/account", "حسابي"], ...(NATIVE ? [["/account/apps", "تطبيقاتي"]] : []), ["/account/library", "مكتبتي"], ["/account/wishlist", "الأمنيات"], ["/account/following", "أتابعهم"], ["/account/orders", "طلباتي"], ["/account/notifications", `الإشعارات${me.unread ? ` (${ar(me.unread)})` : ""}`], ["/account/support", "الدعم"], ["/account/settings", "الأمان والإعدادات"]];
+  const items = [["/account", "حسابي"], ...(NATIVE ? [["/account/apps", "تطبيقاتي"], ["/account/security", "الأمان"]] : []), ["/account/library", "مكتبتي"], ["/account/wallet", "المحفظة"], ["/account/lists", "قوائمي"], ["/account/wishlist", "الأمنيات"], ["/account/following", "أتابعهم"], ["/account/orders", "طلباتي"], ["/account/notifications", `الإشعارات${me.unread ? ` (${ar(me.unread)})` : ""}`], ["/account/support", "الدعم"], ["/account/settings", "الأمان والإعدادات"]];
   return `<nav class="acc-nav">${items.map(([h, t]) => `<a href="${h}"${h === cur ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</nav>`;
 }
 
@@ -303,6 +383,10 @@ async function overview() {
     <div class="grid3">
       <a class="help-card" href="/account/library"><b>مكتبتي</b><span>مشترياتك وتنزيلاتك وتحديثاتها</span></a>
       <a class="help-card" href="/account/orders"><b>طلباتي</b><span>حالة الدفع والاسترداد</span></a>
+      <a class="help-card" href="/account/wallet"><b>المحفظة والهدايا</b><span>ادفع فوراً، وأهدِ بطاقات وأعمالاً لمن تحب</span></a>
+      <a class="help-card" href="/account/lists"><b>قوائمي</b><span>اجمع مفضلاتك وشاركها برابط</span></a>
+      <a class="help-card" href="/offline"><b>مكتبتي دون اتصال</b><span>كتب محفوظة على هذا الجهاز</span></a>
+      <a class="help-card" href="/account/kids"><b>وضع الأطفال ${u.kids_age ? `<span class="pill ok">${esc(u.kids_age)}</span>` : ""}</b><span>محتوى مناسب للعمر ورمز للوالدين قبل الشراء</span></a>
       <a class="help-card" href="/publisher"><b>${me.publisher ? `متجرك: ${esc(me.publisher.store_name)}` : "انشر عملك"}</b><span>${me.publisher ? "لوحة الناشر" : "حوّل حسابك لمتجر ناشر موثّق"}</span></a>
     </div>
     ${!u.email_verified ? '<p class="note">بريدك غير مؤكد. <a href="/verify">أكّده الآن</a> لتتمكن من الشراء.</p>' : ""}
@@ -366,6 +450,149 @@ async function myApps() {
   });
 }
 
+// ------------------------------------------------------------ wallet, top-ups, gift cards
+const TXK = { topup: "شحن", purchase: "شراء", refund: "استرداد", gift_card: "بطاقة هدية", adjust: "تسوية" };
+async function walletView() {
+  app.innerHTML = nav("/account/wallet") + skel(4);
+  const d = await api("/api/me/wallet");
+  app.innerHTML = `${nav("/account/wallet")}<section class="wcard"><small>رصيد محفظتك</small><b>${money(d.balance) === "مجاني" ? "٠ ج.س" : money(d.balance)}</b><span>ادفع فوراً بلا انتظار مطابقة، واستردادك يعود هنا فوراً.</span>
+      <div class="wacts"><button class="btn primary" id="top">شحن المحفظة</button><button class="btn" id="card">${ICON_GIFT}بطاقة هدية</button></div></section>
+    ${d.topups.length ? `<h3>طلبات شحن مفتوحة</h3><div class="list">${d.topups.map((t) => `<a class="li" href="/account/topups/${esc(t.number)}"><span class="phs"></span><span><b>${t.gift ? "بطاقة هدية" : "شحن"} ${money(t.amount)}</b><small>${esc(t.number)} • ${date(t.created_at)}</small></span><span class="pill ${OSTAT[t.status][0]}">${OSTAT[t.status][1]}</span></a>`).join("")}</div>` : ""}
+    <form class="redeem" id="redeem"><label>عندك رمز هدية؟<input name="code" placeholder="XXXX-XXXX-XXXX" dir="ltr" autocomplete="off" required minlength="12"></label><button class="btn">استلام</button></form>
+    <h3>الحركات</h3>${d.tx.length ? `<div class="list">${d.tx.map((t) => `<div class="li"><span class="phs ${t.amount > 0 ? "in" : "out"}"></span><span><b>${TXK[t.kind] || t.kind}</b><small>${esc(t.note || "")} • ${date(t.created_at)}</small></span><span class="amt ${t.amount > 0 ? "in" : "out"}">${t.amount > 0 ? "+" : "−"}${money(Math.abs(t.amount))}</span></div>`).join("")}</div>` : emptyState("wallet", "لا حركات بعد", "اشحن محفظتك مرة، واشترِ منها في ثوانٍ.")}
+    ${d.gifts.length ? `<h3>هدايا أرسلتها</h3><div class="list">${d.gifts.map((g) => `<div class="li"><span class="phs"></span><span><b>${g.kind === "credit" ? `بطاقة ${money(g.amount)}` : esc(g.title || "")}</b><small>${g.status === "claimed" ? `استُلمت ${date(g.claimed_at)}` : g.status === "revoked" ? "أُلغيت" : "لم تُستلم بعد"}</small></span><span>${g.status === "active" ? `<button class="btn sm" data-share data-url="/gift/${esc(g.code)}" data-title="هدية من سوق بشرى">مشاركة</button>` : ""}</span></div>`).join("")}</div>` : ""}`;
+  const start = async (gift) => {
+    const v = await dialog({ title: gift ? "بطاقة هدية" : "شحن المحفظة", html: gift ? "<p class='muted small'>يُضاف المبلغ لمحفظة من تهديه عند استلام الرابط.</p>" : "", fields: [
+      { name: "amount", label: `المبلغ (من ${ar(d.min)} إلى ${ar(d.max)} ج.س)`, type: "number", required: true, value: gift ? 2000 : 5000, inputmode: "numeric" },
+      ...(gift ? [{ name: "message", label: "رسالة مع البطاقة (اختياري)", type: "textarea", rows: 2 }] : [])], ok: "متابعة للدفع" });
+    if (!v) return;
+    try { const r = await api("/api/wallet/topups", { method: "POST", body: { amount: Number(v.amount), gift, message: v.message } }); go(`/account/topups/${r.number}`); } catch (e) { fail(e); }
+  };
+  $("#top").addEventListener("click", () => start(false));
+  $("#card").addEventListener("click", () => start(true));
+  $("#redeem").addEventListener("submit", (e) => { e.preventDefault(); go(`/gift/${encodeURIComponent(e.target.code.value.trim())}`); });
+}
+async function topupView(number) {
+  app.innerHTML = nav("/account/wallet") + skel(3);
+  const { topup: t, bank } = await api(`/api/wallet/topups/${encodeURIComponent(number)}`);
+  const st = OSTAT[t.status];
+  let body = "";
+  if (t.status === "awaiting_payment") body = `<div class="pay"><div class="bank"><small>حوّل بالضبط</small><b style="font-size:26px;color:var(--gold2)">${sdg(t.amount)}</b>
+      <small>إلى حساب سوق بشرى الرسمي (${esc(bank.name || "بنكك")})</small><span class="acc">${esc(bank.account || "—")}</span><small>باسم: ${esc(bank.holder || "—")}</small><small>اكتب في التعليق: <b dir="ltr">${esc(t.number)}</b></small></div>
+      <form class="form" id="proof"><label>رقم العملية في إشعار بنكك<input name="ref" required minlength="4" maxlength="40" pattern="[A-Za-z0-9-]+" dir="ltr"></label>
+      <label>اسم صاحب الحساب المحوِّل<input name="payerName" required minlength="3" maxlength="80" value="${esc(me.user.name)}"></label>
+      <label>صورة الإشعار <small>تسرّع المطابقة</small><input name="receipt" type="file" accept="image/png,image/jpeg,image/webp"></label><button class="btn primary big">أرسل إثبات التحويل</button></form>
+      <button class="link" id="cancel">إلغاء</button></div>`;
+  else if (t.status === "paid") body = t.gift && t.giftCode ? `<div class="giftready">${ICON_GIFT}<p>${t.giftStatus === "claimed" ? "استُلمت البطاقة ✓" : "بطاقة الهدية جاهزة: أرسل الرابط لصاحبها"}</p><code dir="ltr" class="code">${esc(location.origin)}/gift/${esc(t.giftCode)}</code>${t.giftStatus === "active" ? `<button class="btn" data-share data-url="/gift/${esc(t.giftCode)}" data-title="بطاقة هدية من سوق بشرى">مشاركة الرابط</button>` : ""}</div>` : `<p>✅ أُضيف المبلغ لمحفظتك في ${date(t.paid_at, true)}.</p><a class="btn" href="/account/wallet">المحفظة</a>`;
+  else body = `<p>استلمنا إثبات التحويل ونطابقه الآن، وسيصلك إشعار فور التأكيد.</p>${t.note ? `<p class="note">${esc(t.note)}</p>` : ""}`;
+  app.innerHTML = `${nav("/account/wallet")}<section class="box"><h1 style="margin:0">${t.gift ? "بطاقة هدية" : "شحن المحفظة"} ${sdg(t.amount)}</h1><span class="muted">${esc(t.number)}</span> <span class="pill ${st[0]}">${st[1]}</span>${body}</section>`;
+  $("#proof")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    try {
+      let receiptKey;
+      if (f.receipt.files[0]) receiptKey = (await uploadSmall(await shrinkImage(f.receipt.files[0], 1600), "receipt")).key;
+      await api(`/api/wallet/topups/${t.number}/proof`, { method: "POST", body: { ref: f.ref.value, payerName: f.payerName.value, receiptKey } });
+      toast("وصل الإثبات، نطابقه الآن", "ok"); topupView(number);
+    } catch (er) { fail(er); }
+  });
+  $("#cancel")?.addEventListener("click", async () => { await api(`/api/wallet/topups/${t.number}/cancel`, { method: "POST", body: {} }); go("/account/wallet"); });
+}
+
+// ------------------------------------------------------------ personal lists
+async function listsView() {
+  app.innerHTML = nav("/account/lists") + skel(3);
+  const d = await api("/api/me/lists");
+  app.innerHTML = `${nav("/account/lists")}<header class="ph"><h2 style="margin:0">قوائمي</h2><button class="btn primary sm" id="nl">+ قائمة جديدة</button></header>
+    <p class="muted small">اجمع تطبيقاتك وكتبك المفضلة في قوائم وشاركها برابط، مثل «تطبيقات رمضان لعائلتي».</p>
+    ${d.lists.length ? `<div class="list">${d.lists.map((l) => `<div class="li"><span class="phs"></span><span><b><a href="${esc(l.url)}">${esc(l.title)}</a></b><small>${ar(l.n)} عمل • ${l.public ? "عامة" : "خاصة"}</small></span><span style="display:flex;gap:6px"><button class="btn sm" data-share data-url="${esc(l.url)}" data-title="${esc(l.title)}">مشاركة</button><button class="btn sm ghost" data-edit="${esc(l.id)}">تعديل</button></span></div>`).join("")}</div>` : emptyState("list", "لا قوائم بعد", "اضغط «أضف لقائمة» في صفحة أي عمل.")}`;
+  $("#nl").addEventListener("click", async () => { const l = await listForm(); if (l) { await api("/api/lists", { method: "POST", body: l }); listsView(); } });
+  $$("[data-edit]").forEach((b) => b.addEventListener("click", async () => {
+    const l = d.lists.find((x) => x.id === b.dataset.edit);
+    const v = await listForm(l, true);
+    if (!v) return;
+    try { if (v.del) await api(`/api/lists/${l.id}/delete`, { method: "POST", body: {} }); else await api(`/api/lists/${l.id}`, { method: "POST", body: v }); listsView(); } catch (e) { fail(e); }
+  }));
+}
+async function listForm(l = {}, edit = false) {
+  const v = await dialog({ title: edit ? "تعديل القائمة" : "قائمة جديدة", fields: [
+    { name: "title", label: "اسم القائمة", required: true, min: 2, max: 60, value: l.title || "" },
+    { name: "description", label: "وصف قصير (اختياري)", type: "textarea", rows: 2, value: l.description || "" },
+    { name: "public", label: "عامة (يستطيع أي شخص فتح رابطها)", type: "checkbox", value: l.public !== false },
+    ...(edit ? [{ name: "del", label: "حذف القائمة", type: "checkbox" }] : [])], ok: "حفظ" });
+  return v && { title: v.title, description: v.description, public: !!v.public, del: !!v.del };
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-addlist]");
+  if (!b) return;
+  await meReady;
+  if (!me.user) return needLogin();
+  const iid = b.dataset.addlist;
+  const d = await api(`/api/me/lists?item=${encodeURIComponent(iid)}`);
+  const v = await dialog({ title: "أضف لقائمة", html: `${d.lists.length ? `<div class="picks">${d.lists.map((l) => `<label class="check"><input type="checkbox" name="l_${esc(l.id)}"${l.has ? " checked" : ""}><span>${esc(l.title)} <small class="muted">${ar(l.n)}</small></span></label>`).join("")}</div>` : "<p class='muted'>لا قوائم بعد.</p>"}`,
+    fields: [{ name: "newTitle", label: "أو أنشئ قائمة جديدة", placeholder: "مثلاً: لأطفالي" }], ok: "حفظ" });
+  if (!v) return;
+  try {
+    for (const l of d.lists) { const on = !!v[`l_${l.id}`]; if (on !== l.has) await api(`/api/lists/${l.id}/items`, { method: "POST", body: { itemId: iid, on } }); }
+    if (v.newTitle && v.newTitle.trim().length >= 2) await api("/api/lists", { method: "POST", body: { title: v.newTitle.trim(), itemId: iid } });
+    haptic(); toast("حُفظت قوائمك ✓", "ok");
+  } catch (er) { fail(er); }
+});
+
+// ------------------------------------------------------------ kids mode
+async function kidsView() {
+  app.innerHTML = nav("/account") + skel(2);
+  const d = await api("/api/me/kids");
+  app.innerHTML = `${nav("/account")}<section class="box kids"><h1>وضع الأطفال</h1>
+    <p class="muted">يعرض السوق ما يناسب العمر الذي تختاره فقط، ويطلب <b>رمز الوالدين</b> قبل أي شراء أو إيقاف لهذا الوضع.</p>
+    ${d.on ? `<p class="pill ok">مفعّل: حتى ${esc(d.age)}</p>` : ""}
+    <form class="form" id="kf"><label>العمر المناسب<select name="age">${[["4+", "حتى 4 سنوات فأكثر (4+)"], ["9+", "حتى 9+"], ["13+", "حتى 13+"]].map(([k, t]) => `<option value="${k}"${d.age === k ? " selected" : ""}>${t}</option>`).join("")}</select></label>
+      ${d.on ? '<label>رمز الوالدين الحالي<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4,6}" required dir="ltr" autocomplete="off"></label>' : '<label>اختر رمز الوالدين (4–6 أرقام)<input name="newPin" type="password" inputmode="numeric" pattern="[0-9]{4,6}" required dir="ltr" autocomplete="new-password"></label>'}
+      <button class="btn primary">${d.on ? "حفظ العمر" : "تفعيل وضع الأطفال"}</button>${d.on ? ' <button class="btn ghost" type="button" id="off">إيقاف وضع الأطفال</button>' : ""}</form></section>`;
+  const f = $("#kf");
+  f.addEventListener("submit", async (e) => { e.preventDefault(); try { await api("/api/me/kids", { method: "POST", body: { on: true, age: f.age.value, pin: f.pin?.value, newPin: f.newPin?.value } }); haptic("success"); toast("حُفظ ✓", "ok"); location.reload(); } catch (er) { fail(er); } });
+  $("#off")?.addEventListener("click", async () => { if (!f.pin.value) return f.pin.reportValidity(); try { await api("/api/me/kids", { method: "POST", body: { on: false, pin: f.pin.value } }); toast("أُوقف وضع الأطفال", "ok"); location.reload(); } catch (er) { fail(er); } });
+}
+
+// ------------------------------------------------------------ security report (Android app)
+async function securityView() {
+  app.innerHTML = nav("/account/security") + skel(3);
+  if (!NATIVE) { app.innerHTML = `${nav("/account/security")}${emptyState("shield", "تقرير الأمان في تطبيق أندرويد", "يفحص التطبيق ما ثبّتّه من السوق ويحذّرك من أي مشكلة.")}<p style="text-align:center"><a class="btn" href="/android">حمّل التطبيق</a></p>`; return; }
+  const pk = await api("/api/v1/packages");
+  const mine = natJson("installedOf", JSON.stringify([...pk.packages, ...(pk.watch || [])])) || [];
+  const r = mine.length ? await api("/api/v1/security-report", { method: "POST", body: { apps: mine } }) : { checked: 0, issues: [], ok_count: 0 };
+  const red = r.issues.filter((x) => x.level === "red");
+  app.innerHTML = `${nav("/account/security")}<section class="seccard ${red.length ? "bad" : r.issues.length ? "warn" : "ok"}">${'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3Z"/></svg>'}
+    <b>${red.length ? `${ar(red.length)} مشكلة تحتاج انتباهك` : r.issues.length ? "تحديثات متاحة" : "جهازك سليم"}</b><span>فحصنا ${ar(r.checked)} تطبيقاً من السوق على جهازك${r.ok_count ? ` • ${ar(r.ok_count)} سليم ومحدّث` : ""}</span></section>
+    ${r.issues.length ? `<div class="list">${r.issues.map((x) => `<div class="li"><span class="phs ${x.level}"></span><span><b>${esc(x.title)}</b><small>${esc(x.ar)}</small></span><span>${x.code === "outdated" ? '<a class="btn sm primary" href="/account/apps">تحديث</a>' : `<button class="btn sm ghost" data-un="${esc(x.package)}">إزالة</button>`}</span></div>`).join("")}</div>` : ""}
+    <p class="muted small">يتكرر الفحص أسبوعياً في الخلفية ويصلك إشعار إن ظهرت مشكلة. قائمة تطبيقاتك لا تغادر جوالك.</p>`;
+  $$("[data-un]").forEach((b) => b.addEventListener("click", () => NATIVE.uninstall(b.dataset.un)));
+}
+
+// ------------------------------------------------------------ gift page
+{
+  const gp = $("[data-gift]");
+  $("[data-claim]", gp || document)?.addEventListener("click", async (e) => {
+    await meReady;
+    if (!me.user) return needLogin();
+    e.target.disabled = true;
+    try { const r = await api(`/api/gifts/${encodeURIComponent(gp.dataset.gift)}/claim`, { method: "POST", body: {} }); haptic("success"); toast("🎉 استلمت الهدية", "ok"); setTimeout(() => go(r.url), 700); }
+    catch (er) { fail(er); e.target.disabled = false; }
+  });
+}
+
+// ------------------------------------------------------------ shared UI helpers
+function skel(n = 3) { return `<div class="skel" aria-busy="true" aria-label="جارٍ التحميل">${'<div class="sk"><i></i><span><b></b><em></em></span></div>'.repeat(n)}</div>`; }
+const EMPTY_ART = {
+  wallet: '<path d="M10 22h40a4 4 0 0 1 4 4v22H14a4 4 0 0 1-4-4V22Zm0 0 6-8h30v8M42 34h6"/>',
+  list: '<path d="M18 10h28v44l-14-9-14 9V10Z"/>',
+  shield: '<path d="M32 6 12 14v14c0 13 9 23 20 28 11-5 20-15 20-28V14L32 6Z"/><path d="m24 31 6 6 11-12"/>',
+  box: '<path d="M8 20 32 8l24 12v24L32 56 8 44V20Zm0 0 24 12 24-12M32 32v24"/>',
+};
+function emptyState(art, title, text) {
+  return `<div class="empty pretty"><svg viewBox="0 0 64 64" aria-hidden="true">${EMPTY_ART[art] || EMPTY_ART.box}</svg><b>${esc(title)}</b><p>${esc(text)}</p></div>`;
+}
+
 async function wishlist() {
   app.innerHTML = nav("/account/wishlist") + '<div class="spin"></div>';
   const d = await api("/api/me/wishlist");
@@ -407,6 +634,8 @@ async function checkoutView(number) {
     body = `<div class="stepper"><span class="on"></span><span class="on"></span><span></span></div><p>استلمنا إثبات التحويل (رقم العملية <b dir="ltr">${esc(o.payment_ref || "")}</b>). نطابقه الآن، وسيصلك إشعار فور التأكيد ويظهر العمل في مكتبتك.</p>${o.note ? `<p class="note">${esc(o.note)}</p>` : ""}`;
   } else if (o.status === "paid") {
     body = `<div class="stepper"><span class="on"></span><span class="on"></span><span class="on"></span></div><p>✅ تم الدفع في ${date(o.paid_at, true)}.</p><p><a class="btn primary" href="/${o.type}/${esc(o.slug)}">اذهب للعمل ونزّله</a></p>
+      ${o.gift && o.giftCode ? `<div class="giftready">${ICON_GIFT}<p>${o.giftStatus === "claimed" ? "استُلمت هديتك ✓" : o.giftStatus === "revoked" ? "أُلغيت هذه الهدية" : "هديتك جاهزة: أرسل الرابط لصاحبها"}</p><code dir="ltr" class="code">${esc(location.origin)}/gift/${esc(o.giftCode)}</code>${o.giftStatus === "active" ? `<button class="btn sm" type="button" data-share data-url="/gift/${esc(o.giftCode)}" data-title="هدية من سوق بشرى">مشاركة الرابط</button>` : ""}</div>` : ""}
+      <p><a class="btn ghost sm" href="/account/orders/${esc(o.number)}/invoice" target="_blank">الفاتورة</a></p>
       <button class="btn ghost sm" id="refund">طلب استرداد</button><p class="muted small">الاسترداد خلال 7 أيام إن لم يعمل أو اختلف جوهرياً عن وصفه. <a href="/policies/refunds">السياسة</a></p>`;
   } else body = o.note ? `<p class="note">${esc(o.note)}</p>` : "";
   app.innerHTML = `${nav("/account/orders")}<section class="box"><header style="display:flex;gap:12px;align-items:center">${o.icon ? `<img src="${esc(o.icon)}" width="56" height="56" style="border-radius:12px" alt="">` : ""}<div><h1 style="margin:0">${esc(o.title)}</h1><span class="muted">${esc(o.number)}</span> <span class="pill ${st[0]}">${st[1]}</span></div></header>${body}</section>`;
