@@ -1,0 +1,50 @@
+# Publish Al-Bushra Technology's own apps to the market (albushra-market/catalog/our-apps.json).
+# Run it from the phone: Actions → albushra-market-publish → Run workflow.
+# Needs the repository secret MARKET_PUBLISHER_TOKEN, created in the publisher portal
+# (ملف المتجر ← مفاتيح النشر الآلي) of the verified store account — never the admin account.
+# Every app still goes through the automated scan and your review in the admin app.
+name: albushra-market-publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      apps:
+        description: "Which apps (comma separated ids, empty = all): bushra,khulood,jenan,kids-games,abujanan,keyboard,rug-empire"
+        required: false
+        default: ""
+      dry:
+        description: "Dry run: only download and verify the APKs"
+        type: boolean
+        default: false
+      base:
+        description: "Market address"
+        required: false
+        default: "https://store.albushra.app"
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: production
+    defaults:
+      run:
+        working-directory: albushra-market
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Publish
+        env:
+          MARKET_PUBLISHER_TOKEN: ${{ secrets.MARKET_PUBLISHER_TOKEN }}
+          MARKET_ONLY: ${{ inputs.apps }}
+          MARKET_BASE: ${{ inputs.base }}
+        run: |
+          if [ "${{ inputs.dry }}" = "true" ]; then node scripts/publish-our-apps.mjs --dry; exit 0; fi
+          if [ -z "$MARKET_PUBLISHER_TOKEN" ]; then
+            echo "::error::MARKET_PUBLISHER_TOKEN is not set. Create it in the publisher portal (ملف المتجر ← مفاتيح النشر الآلي) and add it as a repository secret."
+            exit 1
+          fi
+          node scripts/publish-our-apps.mjs

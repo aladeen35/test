@@ -1,0 +1,26 @@
+/* Seed data for the family tree. The live copy lives in Supabase (tree_people);
+   this file is the first-run seed and the offline fallback. x/y are percentages
+   of the 1600x1080 tree scene. birth/death: {d, m, y} (y optional). */
+window.TREE_SEED = [
+  { id: "bushri", name: "البشري", short: "البشري", gender: "m", kind: "root", x: 31, y: 80, status: "dead", spouseId: "khalda", parents: [], birth: null, death: null, rel: "الجذر — زوج خالدة، ووالد محمد وشهاب الدين وعلاء الدين وضياء وأمنيات وإيثار", notes: "رحمه الله — أحد جذري هذه الشجرة." },
+  { id: "khalda", name: "خالدة", short: "خالدة", gender: "f", kind: "root", x: 43.5, y: 83, status: "alive", spouseId: "bushri", parents: [], birth: { d: 18, m: 5 }, rel: "الجذر — زوجة البشري، ووالدة محمد وشهاب الدين وعلاء الدين وضياء وأمنيات وإيثار", notes: "" },
+  { id: "elham", name: "إلهام", short: "إلهام", gender: "f", kind: "root", x: 56.5, y: 83, status: "alive", spouseId: "othman", parents: [], birth: { d: 24, m: 6 }, rel: "الجذر — زوجة عثمان، ووالدة حمدي وشيماء وماب ومحمد عثمان", notes: "تُنادى: خالتو إلهام." },
+  { id: "othman", name: "عثمان", short: "عثمان", gender: "m", kind: "root", x: 69, y: 80, status: "alive", spouseId: "elham", parents: [], birth: null, rel: "الجذر — زوج إلهام، ووالد حمدي وشيماء وماب ومحمد عثمان", notes: "" },
+  { id: "alaa", name: "علاء الدين البشري", short: "علاء الدين", gender: "m", kind: "center", x: 44, y: 57, status: "alive", spouseId: "maab", parents: ["bushri", "khalda"], birth: { d: 19, m: 12 }, rel: "الجذع — ابن البشري وخالدة، الثالث بين إخوته", notes: "صاحب هذه الشجرة وجامع أغصانها." },
+  { id: "maab", name: "ماب عثمان", short: "ماب", gender: "f", kind: "center", x: 56, y: 57, status: "alive", spouseId: "alaa", parents: ["othman", "elham"], birth: { d: 26, m: 2 }, rel: "الجذع — ابنة عثمان وإلهام، الثالثة بين إخوتها", notes: "" },
+  { id: "mohammed-b", name: "محمد البشري", short: "محمد", gender: "m", kind: "branch", x: 9, y: 40, status: "alive", parents: ["bushri", "khalda"], birth: { d: 21, m: 4 }, rel: "أكبر أبناء البشري وخالدة", notes: "" },
+  { id: "shihab", name: "شهاب الدين البشري", short: "شهاب الدين", gender: "m", kind: "branch", x: 21, y: 31, status: "alive", spouse: "زوجته", parents: ["bushri", "khalda"], birth: { d: 1, m: 10 }, rel: "ثاني أبناء البشري وخالدة، ووالد البشري الصغير", notes: "" },
+  { id: "diaa", name: "ضياء البشري", short: "ضياء", gender: "m", kind: "branch", x: 29, y: 46, status: "alive", parents: ["bushri", "khalda"], birth: { d: 22, m: 3 }, rel: "رابع أبناء البشري وخالدة", notes: "" },
+  { id: "omnyat", name: "أمنيات البشري", short: "أمنيات", gender: "f", kind: "branch", x: 13, y: 58, status: "alive", spouse: "الصادق", parents: ["bushri", "khalda"], birth: { d: 19, m: 11 }, rel: "خامس أبناء البشري وخالدة، ووالدة أثير", notes: "" },
+  { id: "ithar", name: "إيثار البشري", short: "إيثار", gender: "f", kind: "branch", x: 26, y: 62, status: "alive", parents: ["bushri", "khalda"], birth: { d: 29, m: 1 }, rel: "صغرى أبناء البشري وخالدة", notes: "" },
+  { id: "hamdi", name: "حمدي عثمان", short: "حمدي", gender: "m", kind: "branch", x: 91, y: 40, status: "alive", parents: ["othman", "elham"], birth: null, rel: "أكبر أبناء عثمان وإلهام", notes: "" },
+  { id: "shaimaa-m", name: "شيماء عثمان", short: "شيماء", gender: "f", kind: "branch", x: 79, y: 31, status: "alive", spouse: "عبد العظيم", parents: ["othman", "elham"], birth: { d: 18, m: 8 }, rel: "ثاني أبناء عثمان وإلهام، أخت ماب، ووالدة ريل وأحمد وأويس", notes: "" },
+  { id: "mohammed-o", name: "محمد عثمان", short: "محمد عثمان", gender: "m", kind: "branch", x: 71, y: 46, status: "alive", parents: ["othman", "elham"], birth: { d: 8, m: 3 }, rel: "أصغر أبناء عثمان وإلهام", notes: "" },
+  { id: "bushri-jr", name: "البشري شهاب الدين", short: "البشري الصغير", gender: "m", kind: "fruit", x: 17, y: 15, status: "alive", parents: ["shihab"], birth: null, rel: "حفيد — ابن شهاب الدين وزوجته، من أحفاد البشري وخالدة", notes: "سُمّي على جده البشري، رحمه الله." },
+  { id: "atheer", name: "أثير الصادق", short: "أثير", gender: "f", kind: "fruit", x: 35, y: 20, status: "alive", parents: ["omnyat"], birth: null, rel: "حفيدة — ابنة أمنيات والصادق", notes: "آخر عنقود ثمار الشجرة حتى الآن." },
+  { id: "janan", name: "جنان علاء الدين", short: "جنان", gender: "f", kind: "fruit", x: 46, y: 16, status: "alive", parents: ["alaa", "maab"], birth: { d: 28, m: 8 }, rel: "حفيدة — ابنة علاء الدين وماب", notes: "" },
+  { id: "amir", name: "أمير علاء الدين", short: "أمير", gender: "m", kind: "fruit", x: 57, y: 14, status: "alive", parents: ["alaa", "maab"], birth: { d: 24, m: 9 }, rel: "حفيد — ابن علاء الدين وماب", notes: "" },
+  { id: "rail", name: "ريل عبد العظيم", short: "ريل", gender: "f", kind: "fruit", x: 70, y: 16, status: "alive", parents: ["shaimaa-m"], birth: null, rel: "حفيدة — ابنة شيماء وعبد العظيم، حفيدة إلهام وعثمان", notes: "أول ثمار فرع ماب وإخوتها." },
+  { id: "ahmed", name: "أحمد عبد العظيم", short: "أحمد", gender: "m", kind: "fruit", x: 81, y: 12, status: "alive", parents: ["shaimaa-m"], birth: null, rel: "حفيد — ابن شيماء وعبد العظيم", notes: "" },
+  { id: "owais", name: "أويس عبد العظيم", short: "أويس", gender: "m", kind: "fruit", x: 91, y: 17, status: "alive", parents: ["shaimaa-m"], birth: null, rel: "حفيد — ابن شيماء وعبد العظيم", notes: "" }
+];

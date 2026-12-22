@@ -1,0 +1,402 @@
+@import "tailwindcss";
+
+/* Brand tokens — FAZAT DAM design system (see docs/06-design-system.md) */
+@theme {
+  --color-brand: #C62828;
+  --color-brand-600: #B71C1C;
+  --color-brand-400: #E53935;
+  --color-brand-50: #FDECEC;
+  --color-navy: #172B4D;
+  --color-navy-700: #0F1E38;
+  --color-navy-800: #1E2E52;
+  --color-navy-100: #E6EAF1;
+  /* Soft Pulse: cool grey canvas, white tiles, one warm accent */
+  --color-surface: #EDF0F4;
+  --color-surface-2: #F6F7FA;
+  --color-sand: #D9B07C;
+  --color-sand-600: #A97E47;
+  --color-sand-50: #F7EEE1;
+  --color-success: #2E7D32;
+  --color-success-50: #E8F5E9;
+  --color-warning: #F9A825;
+  --color-warning-50: #FFF8E1;
+  --color-ink: #172B4D;
+  --color-muted: #5B6B82;
+  --color-line: #E4E8EE;
+
+  /* One family for the whole interface (El Messiri, SIL OFL, Arabic + Latin).
+     Hierarchy comes from weight and size, not from mixing fonts. */
+  --font-sans: "El Messiri Variable", "Inter Variable", system-ui, sans-serif;
+  --font-display: var(--font-sans);
+  /* El Messiri has a compact x-height: step the small sizes up so body and meta text stay readable */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.6;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.65;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.75;
+  /* Codes, references and phone numbers stay in Inter for unambiguous digits */
+  --font-latin: "Inter Variable", "Inter", system-ui, sans-serif;
+
+  --radius-card: 1.75rem;
+  --radius-tile: 1.25rem;
+  /* Elevation: each level = contact shadow + key shadow + soft ambient, like real light */
+  --elev-1: 0 1px 1px rgb(23 43 77 / 0.04), 0 2px 5px -1px rgb(23 43 77 / 0.06), 0 10px 20px -12px rgb(23 43 77 / 0.12);
+  --elev-2: 0 1px 1px rgb(23 43 77 / 0.04), 0 4px 10px -3px rgb(23 43 77 / 0.07), 0 18px 36px -16px rgb(23 43 77 / 0.20);
+  --elev-3: 0 2px 2px rgb(23 43 77 / 0.05), 0 10px 20px -6px rgb(23 43 77 / 0.10), 0 32px 56px -22px rgb(23 43 77 / 0.32);
+  /* Edges: hairline ring + top light catch */
+  --edge: 0 0 0 1px rgb(23 43 77 / 0.045);
+  --edge-light: inset 0 1px 0 rgb(255 255 255 / 0.95);
+  --shadow-card: var(--edge), var(--elev-2), var(--edge-light);
+  --shadow-float: var(--edge), var(--elev-3), var(--edge-light);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+:root {
+  color-scheme: light;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  background: var(--color-surface);
+}
+
+body {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: 1.0625rem;
+  line-height: 1.75;
+  min-height: 100dvh;
+}
+
+/* English: El Messiri's capital "I" reads like a lowercase "l", so the English interface uses Inter */
+html[lang="en"] body {
+  font-family: var(--font-latin);
+}
+
+/* Type scale: headings are larger and bold; body text is regular weight.
+   In @layer base so utility classes can still adjust a single element. */
+@layer base {
+  h1 { font-size: 1.75rem; line-height: 1.35; font-weight: 700; }
+  h2 { font-size: 1.3rem; line-height: 1.45; font-weight: 700; }
+  h3 { font-size: 1.1rem; line-height: 1.5; font-weight: 700; }
+  p, li { font-weight: 400; }
+  strong, b { font-weight: 700; }
+}
+
+/* Latin runs inside Arabic text (blood groups, references, phone numbers) */
+.latin {
+  font-family: var(--font-latin);
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-brand-400);
+  outline-offset: 2px;
+}
+
+/* Component-level utilities (Tailwind v4 @utility so they can be composed with @apply) */
+@utility card {
+  @apply rounded-[var(--radius-card)] bg-white p-5 shadow-[var(--shadow-card)];
+}
+
+/* Dark navy tile (hero / highlights) */
+@utility card-dark {
+  @apply rounded-[var(--radius-card)] p-5 text-white;
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgb(255 255 255 / 0.10) 0%, transparent 50%),
+    linear-gradient(165deg, #263A66 0%, var(--color-navy-800) 45%, #15213D 100%);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.05) inset, inset 0 1px 0 rgb(255 255 255 / 0.14), var(--elev-3);
+}
+
+/* Recessed disc that holds a dimensional icon */
+@utility icon-well {
+  @apply inline-flex shrink-0 items-center justify-center rounded-full;
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.75), inset 0 -4px 8px rgb(23 43 77 / 0.06), var(--elev-1);
+}
+
+/* Quiet inner tile on white cards */
+@utility tile {
+  @apply rounded-[var(--radius-tile)] bg-surface-2 p-4;
+  box-shadow: inset 0 1px 2px rgb(23 43 77 / 0.05);
+}
+
+/* Round icon button (header, back, actions) */
+@utility icon-btn {
+  @apply relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-navy transition-transform duration-150 active:scale-95;
+  box-shadow: var(--edge), var(--elev-1), var(--edge-light);
+}
+
+/* Pill tabs / filters; add aria-pressed / aria-current for the active one */
+@utility pill {
+  @apply inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-white px-4 text-sm font-semibold text-muted shadow-[0_1px_2px_rgb(23_43_77/0.05)] transition-colors aria-pressed:bg-navy aria-pressed:text-white aria-[current=page]:bg-navy aria-[current=page]:text-white;
+}
+
+@utility btn {
+  @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-6 py-2.5 text-base font-semibold transition-[background-color,transform,box-shadow] duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60;
+}
+
+@utility btn-primary {
+  @apply btn text-white;
+  background: linear-gradient(180deg, #E0453F 0%, var(--color-brand) 55%, #B3211F 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28), inset 0 -2px 0 rgb(0 0 0 / 0.12), 0 2px 3px rgb(198 40 40 / 0.25), 0 12px 24px -10px rgb(198 40 40 / 0.65);
+  &:active { box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.18), 0 1px 2px rgb(198 40 40 / 0.3); }
+}
+
+@utility btn-sand {
+  @apply btn bg-sand text-navy-700 hover:bg-sand-600 hover:text-white;
+}
+
+@utility btn-navy {
+  @apply btn text-white;
+  background: linear-gradient(180deg, #2A3F69 0%, var(--color-navy) 60%, #101F3A 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), inset 0 -2px 0 rgb(0 0 0 / 0.18), 0 12px 24px -12px rgb(23 43 77 / 0.7);
+  &:active { box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.25); }
+}
+
+@utility btn-outline {
+  @apply btn bg-white text-navy hover:bg-surface-2;
+  box-shadow: var(--edge), var(--elev-1), var(--edge-light);
+  &:active { box-shadow: var(--edge), inset 0 2px 4px rgb(23 43 77 / 0.08); }
+}
+
+@utility btn-ghost {
+  @apply btn text-navy hover:bg-white/70;
+}
+
+@utility btn-danger {
+  @apply btn bg-brand-50 text-brand-600 hover:bg-brand/10;
+}
+
+@utility field {
+  @apply flex flex-col gap-2;
+}
+
+@utility label {
+  @apply ps-1 text-[0.92rem] leading-6 font-semibold text-navy;
+}
+
+@utility hint {
+  @apply ps-1 text-[0.8rem] leading-6 font-normal text-muted;
+}
+
+@utility input {
+  @apply min-h-12 w-full rounded-2xl border border-transparent bg-surface-2 px-4 py-2.5 text-base text-ink placeholder:text-muted/70 transition-[background-color,box-shadow] duration-200 focus:border-brand-400/50 focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-400/10;
+  box-shadow: inset 0 1px 2px rgb(23 43 77 / 0.06);
+}
+
+@utility chip {
+  @apply inline-flex items-center gap-1 rounded-full px-3 py-1 text-[0.78rem] leading-5 font-semibold;
+}
+
+@utility page-title {
+  @apply text-[1.75rem] leading-[1.35] font-bold text-navy;
+}
+
+@utility section-title {
+  @apply text-[1.2rem] leading-[1.45] font-bold text-navy;
+}
+
+@utility eyebrow {
+  @apply text-xs font-semibold tracking-wide text-muted;
+}
+
+/* ---------------------------------------------------------------
+   Motion: splash, wait screen, intro cards
+   --------------------------------------------------------------- */
+@keyframes fd-pulse { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.12); } 30% { transform: scale(0.98); } 45% { transform: scale(1.06); } }
+@keyframes fd-pop { from { opacity: 0; transform: scale(0.6) translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes fd-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes fd-ecg { from { stroke-dashoffset: 240; } to { stroke-dashoffset: 0; } }
+@keyframes fd-ripple { from { transform: scale(0.8); opacity: 0.45; } to { transform: scale(1.9); opacity: 0; } }
+@keyframes fd-splash-out { to { opacity: 0; visibility: hidden; } }
+@keyframes fd-dot { 0%, 80%, 100% { opacity: 0.25; transform: scale(0.8); } 40% { opacity: 1; transform: scale(1); } }
+@keyframes fd-fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+.fd-splash {
+  position: fixed; inset: 0; z-index: 100;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem;
+  background: radial-gradient(120% 80% at 50% 35%, #ffffff 0%, #f6f7fa 55%, #edf0f4 100%);
+  animation: fd-splash-out 0.45s ease-in 2.1s forwards;
+}
+/* shown once per browser session; an inline script marks later page loads */
+html[data-splash="done"] .fd-splash { display: none; }
+.fd-splash .fd-logo { animation: fd-pop 0.6s cubic-bezier(.2,.9,.3,1.3) both, fd-pulse 1.2s ease-in-out 0.7s 2; }
+.fd-splash .fd-name { animation: fd-rise 0.5s ease-out 0.45s both; }
+.fd-splash .fd-slogan { animation: fd-rise 0.5s ease-out 0.7s both; }
+.fd-ecg path { stroke-dasharray: 240; stroke-dashoffset: 240; animation: fd-ecg 1.4s ease-in-out 0.5s forwards; }
+.fd-wait .fd-ecg path { animation: fd-ecg 1.6s ease-in-out infinite; }
+.fd-ripple { position: absolute; inset: 0; border-radius: 9999px; background: var(--color-brand); animation: fd-ripple 1.8s ease-out infinite; }
+.fd-ripple.r2 { animation-delay: 0.9s; }
+.fd-heart { animation: fd-pulse 1.2s ease-in-out infinite; }
+.fd-dots span { display: inline-block; width: 0.5rem; height: 0.5rem; border-radius: 9999px; background: var(--color-brand); animation: fd-dot 1.2s infinite; }
+.fd-dots span:nth-child(2) { animation-delay: 0.15s; }
+.fd-dots span:nth-child(3) { animation-delay: 0.3s; }
+.fd-intro { animation: fd-fade-in 0.35s ease-out both; }
+.fd-card-in { animation: fd-rise 0.45s ease-out both; }
+
+/* --- v2 visual language --- */
+@keyframes fd-halo { 0% { box-shadow: 0 0 0 0 rgb(198 40 40 / 0.45); } 100% { box-shadow: 0 0 0 14px rgb(198 40 40 / 0); } }
+@keyframes fd-live { 0%, 100% { box-shadow: 0 0 0 0 rgb(46 125 50 / 0.5); } 60% { box-shadow: 0 0 0 6px rgb(46 125 50 / 0); } }
+@keyframes fd-stagger { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes fd-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@keyframes fd-progress-in { from { clip-path: inset(0 100% 0 0); } }
+
+.fd-hero {
+  background:
+    radial-gradient(90% 120% at 100% 0%, rgb(255 255 255 / 0.16) 0%, transparent 55%),
+    linear-gradient(160deg, var(--color-brand-400) 0%, var(--color-brand) 55%, var(--color-brand-600) 100%);
+}
+.fd-critical { animation: fd-halo 1.6s ease-out infinite; }
+.fd-live-dot { display: inline-block; width: 0.55rem; height: 0.55rem; border-radius: 9999px; background: var(--color-success); animation: fd-live 1.8s ease-out infinite; }
+.fd-stagger > * { animation: fd-stagger 0.5s cubic-bezier(.2,.8,.2,1) both; }
+.fd-stagger > *:nth-child(2) { animation-delay: 0.07s; }
+.fd-stagger > *:nth-child(3) { animation-delay: 0.14s; }
+.fd-stagger > *:nth-child(4) { animation-delay: 0.21s; }
+.fd-stagger > *:nth-child(5) { animation-delay: 0.28s; }
+.fd-stagger > *:nth-child(n+6) { animation-delay: 0.35s; }
+.fd-float { animation: fd-float 3.2s ease-in-out infinite; }
+/* ECG progress: the red line is revealed up to --p (direction-aware) */
+.fd-track-fill { clip-path: inset(0 calc(100% - var(--p)) 0 0); animation: fd-progress-in 1.1s cubic-bezier(.3,.7,.2,1) both; }
+/* RTL: mirror the whole line; the clip is applied before the transform, so it mirrors with it */
+html[dir="rtl"] .fd-track svg { transform: scaleX(-1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .fd-critical, .fd-live-dot, .fd-stagger > *, .fd-float, .fd-track-fill { animation: none !important; }
+  .fd-splash { animation: fd-splash-out 0.2s linear 0.6s forwards; }
+  .fd-splash *, .fd-wait *, .fd-intro, .fd-card-in, .fd-heart, .fd-ripple { animation: none !important; }
+  .fd-ecg path { stroke-dashoffset: 0; }
+}
+
+/* Inputs sitting on a grey tile need a white fill to stay visible */
+.tile .input { background: #fff; }
+.tile .input:focus { background: #fff; }
+/* Native select arrow sits on the logical end in RTL */
+select.input { background-position: left 1rem center; }
+
+
+/* ---------------------------------------------------------------
+   Depth & motion (v4). Rules from the animation skills:
+   - animate transform/opacity only; shadows change by fading a
+     pseudo-element (no box-shadow animation, no layout thrash)
+   - 150-250ms for feedback, ease-out entrances, quick exits
+   - tiered reduced motion: drop movement, keep fades
+   --------------------------------------------------------------- */
+
+/* Interactive cards lift toward the light on hover and sink on press */
+:is(a.card, a.card-dark, .lift) {
+  position: relative;
+  isolation: isolate;
+  transition: transform 220ms var(--ease-out);
+}
+:is(a.card, a.card-dark, .lift)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  box-shadow: var(--elev-3);
+  opacity: 0;
+  transition: opacity 220ms var(--ease-out);
+  pointer-events: none;
+}
+@media (hover: hover) {
+  :is(a.card, a.card-dark, .lift):hover { transform: translateY(-3px); }
+  :is(a.card, a.card-dark, .lift):hover::after { opacity: 1; }
+}
+:is(a.card, a.card-dark, .lift):active { transform: translateY(0) scale(0.985); transition-duration: 90ms; }
+
+/* Buttons and icon buttons: slight lift on hover, instant press */
+@media (hover: hover) {
+  :is(.btn-primary, .btn-navy, .btn-outline, .btn-sand, .icon-btn):hover:not(:disabled) { transform: translateY(-1px); }
+}
+
+/* Page enter: content settles in on every navigation (template.tsx) */
+@keyframes fd-page-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.fd-page { animation: fd-page-in 380ms var(--ease-out) both; }
+
+/* Skeleton shimmer: a light band slides across (transform only) */
+@keyframes fd-shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+.fd-shimmer { position: relative; overflow: hidden; }
+.fd-shimmer::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.65), transparent);
+  animation: fd-shimmer 1.4s ease-in-out infinite;
+}
+
+/* Blood-group and action discs: lit from the top like a glossy drop */
+.blood-disc {
+  background: radial-gradient(85% 85% at 35% 25%, #EF5A52 0%, var(--color-brand) 55%, #9E1B1B 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), inset 0 -3px 6px rgb(0 0 0 / 0.18), 0 10px 22px -10px rgb(198 40 40 / 0.75);
+}
+.navy-disc {
+  background: radial-gradient(85% 85% at 35% 25%, #34507F 0%, var(--color-navy) 60%, #0D1A31 100%) !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), inset 0 -3px 6px rgb(0 0 0 / 0.22), 0 10px 22px -12px rgb(23 43 77 / 0.75) !important;
+}
+.sand-tile {
+  background: radial-gradient(110% 90% at 0% 0%, #EBCB9F 0%, var(--color-sand) 55%, #C99A5F 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45), inset 0 -2px 0 rgb(0 0 0 / 0.06), var(--elev-2);
+}
+
+/* ---------------------------------------------------------------
+   Icon motion: the app's own line icons, each with a small gesture
+   that matches its object. Plays when the surrounding link/button is
+   hovered (pointer devices) or pressed (touch). Uses the individual
+   translate/rotate/scale properties so it composes with any transform
+   already on the icon (e.g. the RTL-mirrored arrow).
+   --------------------------------------------------------------- */
+@keyframes fdi-drip   { 0% { translate: 0 0; scale: 1 1; } 35% { translate: 0 2px; scale: 0.92 1.1; } 65% { translate: 0 -1px; scale: 1.06 0.94; } 100% { translate: 0 0; scale: 1 1; } }
+@keyframes fdi-beat   { 0%, 100% { scale: 1; } 20% { scale: 1.2; } 40% { scale: 0.96; } 60% { scale: 1.1; } }
+@keyframes fdi-swing  { 0%, 100% { rotate: 0deg; } 20% { rotate: 16deg; } 40% { rotate: -12deg; } 60% { rotate: 7deg; } 80% { rotate: -4deg; } }
+@keyframes fdi-tilt   { 0%, 100% { rotate: 0deg; scale: 1; } 40% { rotate: -14deg; scale: 1.12; } 70% { rotate: 4deg; } }
+@keyframes fdi-lift   { 0%, 100% { translate: 0 0; } 40% { translate: 0 -3px; } 70% { translate: 0 1px; } }
+@keyframes fdi-pop    { 0%, 100% { scale: 1; } 40% { scale: 1.18; } 70% { scale: 0.95; } }
+@keyframes fdi-nudge  { 0%, 100% { translate: 0 0; } 45% { translate: 4px 0; } }
+@keyframes fdi-ring   { 0%, 100% { rotate: 0deg; } 15%, 45%, 75% { rotate: -12deg; } 30%, 60%, 90% { rotate: 12deg; } }
+@keyframes fdi-turn   { from { rotate: 0deg; } to { rotate: 360deg; } }
+@keyframes fdi-slide  { 0%, 100% { translate: 0 0; } 50% { translate: 0 -2px; } }
+
+svg[data-icon] { transform-box: fill-box; transform-origin: center; }
+svg[data-icon="bell"] { transform-origin: 50% 8%; }
+svg[data-icon="drop"] { transform-origin: 50% 100%; }
+
+:is(a, button, label, summary):is(:hover, :active) svg[data-icon] {
+  animation-duration: 560ms;
+  animation-timing-function: var(--ease-out);
+  animation-iteration-count: 1;
+}
+@media (hover: none) {
+  /* touch: only on press, so scrolling past does not trigger it */
+  :is(a, button, label, summary):hover:not(:active) svg[data-icon] { animation-name: none !important; }
+}
+:is(a, button, label, summary):is(:hover, :active) :is(svg[data-icon="drop"], svg[data-icon="alert"]) { animation-name: fdi-drip; }
+:is(a, button, label, summary):is(:hover, :active) svg[data-icon="heart"]   { animation-name: fdi-beat; }
+:is(a, button, label, summary):is(:hover, :active) svg[data-icon="bell"]    { animation-name: fdi-swing; animation-duration: 700ms; }
+:is(a, button, label, summary):is(:hover, :active) svg[data-icon="search"]  { animation-name: fdi-tilt; }
+:is(a, button, label, summary):is(:hover, :active) :is(svg[data-icon="home"], svg[data-icon="user"], svg[data-icon="users"], svg[data-icon="hospital"]) { animation-name: fdi-lift; }
+:is(a, button, label, summary):is(:hover, :active) :is(svg[data-icon="shield"], svg[data-icon="check"], svg[data-icon="list"], svg[data-icon="pin"]) { animation-name: fdi-pop; }
+:is(a, button, label, summary):is(:hover, :active) :is(svg[data-icon="arrow"], svg[data-icon="chevron"]) { animation-name: fdi-nudge; }
+:is(a, button, label, summary):is(:hover, :active) svg[data-icon="phone"]   { animation-name: fdi-ring; animation-duration: 650ms; }
+:is(a, button, label, summary):is(:hover, :active) :is(svg[data-icon="globe"], svg[data-icon="spark"]) { animation-name: fdi-turn; animation-duration: 700ms; }
+:is(a, button, label, summary):is(:hover, :active) :is(svg[data-icon="sliders"], svg[data-icon="clock"]) { animation-name: fdi-slide; }
+
+/* The tab that just became current greets you once */
+[aria-current="page"] svg[data-icon] { animation: fdi-pop 420ms var(--ease-spring) 1; }
+/* Unread notifications: the bell rings once on load (own keyframes, so hovering later can replay the swing) */
+@keyframes fdi-swing-once { 0%, 100% { rotate: 0deg; } 20% { rotate: 16deg; } 40% { rotate: -12deg; } 60% { rotate: 7deg; } 80% { rotate: -4deg; } }
+a[aria-label*="("]:not(:hover):not(:active) > svg[data-icon="bell"] { animation: fdi-swing-once 900ms var(--ease-out) 600ms 1; }
+
+.icon-well svg { display: block; }
+
+@media (prefers-reduced-motion: reduce) {
+  /* Tier 1/2: no lift, no slide; Tier 3 fades stay */
+  :is(a.card, a.card-dark, .lift), :is(a.card, a.card-dark, .lift):hover,
+  :is(.btn-primary, .btn-navy, .btn-outline, .btn-sand, .icon-btn):hover { transform: none !important; }
+  .fd-page { animation: fd-fade-in 150ms ease-out both; }
+  .fd-shimmer::after { animation: none; }
+  svg[data-icon] { animation: none !important; } /* icon gestures are decorative */
+}

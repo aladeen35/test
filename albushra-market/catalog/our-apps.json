@@ -1,0 +1,110 @@
+{
+  "_note": "Al-Bushra Technology's own apps, published to the market by scripts/publish-our-apps.mjs (GitHub Actions: albushra-market-publish). Each APK is pinned by SHA-256: if the file at the URL changes, publishing stops until the new hash is written here.",
+  "store": "albushra-tech",
+  "apps": [
+    {
+      "id": "bushra",
+      "type": "app",
+      "category": "islamic",
+      "title": "بُشرى — قرآن وحديث ورقية وأذان",
+      "summary": "قرآن بمصحف المدينة، ومواقيت وأذان، وأذكار ورقية وحديث — بلا إعلانات ولا حسابات",
+      "description": "قارئ القرآن الكريم بتخطيط مصحف المدينة النبوية مع الاستماع لكبار القرّاء والتتبّع المباشر كلمة بكلمة، ومواقيت الصلاة والأذان، والرقية الشرعية والأذكار وأحاديث الصحيحين، والختمة الجماعية، والحفظ والمراجعة، والمسبحة والقبلة.\n\nبلا إعلانات ولا حسابات، ومجاني بالكامل صدقةً جارية.\n\nلماذا يطلب هذه الأذونات؟\n• الظهور فوق التطبيقات: لتظهر شاشة الأذان الكاملة في وقت الصلاة.\n• الموقع (ومنه «طوال الوقت» اختيارياً): لحساب مواقيت الصلاة والقبلة لموقعك، وتحديثها عند السفر إن فعّلت «تحديث الموقع عند التنقّل». الحساب في جهازك، ولا يُرسل موقعك لخوادمنا، ويمكنك اختيار مدينتك يدوياً بلا إذن الموقع.\n• الكاميرا: لاتجاه القبلة بالواقع المعزّز (اختياري).",
+      "age": "4+",
+      "disclosures": { "ads": false, "iap": false, "internet": true, "account": false, "data": "لا نجمع بيانات شخصية. الموقع التقريبي يُرسل مرة إلى OpenStreetMap لمعرفة اسم المدينة فقط إن سمحت به." },
+      "releaseNotes": "الإصدار 2.12.0 — أول نشر على سوق بشرى الرقمي.",
+      "apk": { "url": "https://bushra-sync.aladeen35.workers.dev/dl?v=2.9.1", "sha256": "d7171d80ee76a58fefa705a8ba86394ebefd63139adb89d614f47d9f2d864b8b", "package": "sa.mushaf.albushra", "versionName": "2.12.0" },
+      "ownership": { "repoUrl": "https://github.com/aladeen35/mushaf", "siteUrl": "https://bushra.albushra.app/", "note": "تطبيق من تطوير البشرى للتكنولوجيا (م. علاء الدين البشري). الكود في مستودع aladeen35/mushaf، ومفتاح التوقيع (Al-Mushaf Al-Dhaki) لدينا منذ سبتمبر 2026، والتطبيق مسجّل في اختبار Google Play باسم الحزمة نفسه." }
+    },
+    {
+      "id": "khulood",
+      "type": "app",
+      "category": "islamic",
+      "title": "خلود — موسوعة الأنبياء والرسل والصالحين",
+      "summary": "قصص الأنبياء والرسل والصالحين في موسوعة تفاعلية",
+      "description": "موسوعة تفاعلية لقصص الأنبياء والرسل والصالحين، من بداية الخلق إلى العصر الحاضر، بمنظور إسلامي سني يميّز بين القطعي والمظنون والمنقول المختلف فيه، ويعرض كل قصة بلون مصدرها.\n\nاقرأها ككتاب أو كمدونة، واحفظ ما تحب، وقارن بين الروايات.",
+      "age": "4+",
+      "disclosures": { "ads": false, "iap": false, "internet": true, "account": false, "data": "لا يجمع بيانات شخصية؛ تسجيل الدخول اختياري لمزامنة المحفوظات." },
+      "releaseNotes": "الإصدار 1.0.0 — أول نشر على سوق بشرى الرقمي.",
+      "apk": { "url": "https://aladeen35.github.io/mushaf/khulood/khulood-1.0.0.apk", "sha256": "dcc592449c277affa5272c084892375a67b7ba70daecdd5c478f15e239ea3493", "package": "tech.albushra.khulood", "versionName": "1.0.0" },
+      "ownership": { "repoUrl": "https://github.com/aladeen35/mushaf", "note": "تطبيق من تطوير البشرى للتكنولوجيا، والكود في مجلد khulood بمستودع aladeen35/mushaf، ومفتاح التوقيع (Khulood) لدينا." }
+    },
+    {
+      "id": "jenan",
+      "type": "app",
+      "category": "kids-apps",
+      "title": "عالم الألوان مع جنان",
+      "summary": "تطبيق تلوين آمن لعمر ٣ سنوات، دون إنترنت وبلا إعلانات",
+      "description": "تطبيق تلوين للأطفال بعمر ثلاث سنوات: كتاب المهن، ورسمات مدمجة، وتعبئة بلمسة، وفرشاة قوس قزح، وطوابع ولمعان.\n\nيعمل دون إنترنت، بلا إعلانات ولا مشتريات ولا حسابات، ومصمم ليستخدمه الطفل بأمان.",
+      "age": "4+",
+      "disclosures": { "ads": false, "iap": false, "internet": false, "account": false, "data": "لا يجمع أي بيانات." },
+      "releaseNotes": "الإصدار 1.0 — أول نشر على سوق بشرى الرقمي.",
+      "apk": { "url": "https://aladeen35.github.io/Games/bushra-tech/files/JinanColors-1.0.apk", "sha256": "ff5ce85d4737fb953dfe72ba19fdfa752c0099e8cb4de55b1e5262a59486894b", "package": "com.jinan.colors", "versionName": "1.0" },
+      "ownership": { "repoUrl": "https://github.com/aladeen35/Games", "note": "تطبيق من تطوير البشرى للتكنولوجيا، والكود في جذر مستودع aladeen35/Games، ومفتاح التوقيع (Jinan Colors) لدينا." }
+    },
+    {
+      "id": "kids-games",
+      "type": "game",
+      "category": "kids-games",
+      "title": "ألعاب أطفالنا (أثير وبشرى)",
+      "summary": "ألعاب تعليمية بالعربي والإنجليزي: حروف وأرقام وعلوم وقيم، بدون إنترنت",
+      "description": "ألعاب تعليمية للأطفال بالعربي والإنجليزي: الحروف، والأرقام، والعلوم، والقيم — في تطبيق واحد.\n\nلكل طفل ملفه ونجومه، ويعمل بدون إنترنت ولا إعلانات ولا مشتريات.",
+      "age": "4+",
+      "disclosures": { "ads": false, "iap": false, "internet": false, "account": false, "data": "أسماء الأطفال وتقدّمهم تُحفظ على الجهاز فقط ولا تُرسل لأي جهة." },
+      "releaseNotes": "الإصدار 7.6 — أول نشر على سوق بشرى الرقمي.",
+      "apk": { "url": "https://raw.githubusercontent.com/aladeen35/Games/ccr-85c475b1-uaujfb/atheer/dist/OurKidsGames-7.6.apk", "sha256": "0fd2b8a1743685ea998c8d71e3a16ea5a4e8abfc7cb205eea1bd0fc81d7d8625", "package": "com.atheer.games", "versionName": "7.6" },
+      "ownership": { "repoUrl": "https://github.com/aladeen35/Games", "note": "تطبيق من تطوير البشرى للتكنولوجيا، والكود في مجلد atheer بمستودع aladeen35/Games، ومفتاح التوقيع (Atheer Games) لدينا." }
+    },
+    {
+      "id": "abujanan",
+      "type": "game",
+      "category": "strategy",
+      "title": "ألعاب أبو جنان التراثية",
+      "summary": "ثماني ألعاب سودانية تراثية: نط الكلب، وسيجا، وصفرجت وغيرها",
+      "description": "ثماني ألعاب سودانية تراثية في منصة واحدة: نط الكلب، صفرجت، السيجة الكبرى، ولد بنت جماد نبات، كوز جوز لوز موز، الليدو السوداني، السلم والثعبان، وأنا مِنو.\n\nالعب على نفس الجهاز، أو ضد الجهاز بثلاثة مستويات بلا إنترنت، أو أونلاين برمز غرفة، أو بالبلوتوث.",
+      "age": "4+",
+      "disclosures": { "ads": false, "iap": false, "internet": false, "account": false, "data": "اللعب أونلاين اختياري ويحتاج إنترنت؛ لا نجمع بيانات شخصية." },
+      "releaseNotes": "الإصدار 1.5.1 — أول نشر على سوق بشرى الرقمي.",
+      "apk": { "url": "https://aladeen35.github.io/Games/abujanan/files/AbuJanan-Games.apk", "sha256": "4803b2f0cd395f8919c764c4c89d2afda5504a2945991d1061849dbe43b42373", "package": "sd.abujanan.games", "versionName": "1.5.1" },
+      "ownership": { "repoUrl": "https://github.com/aladeen35/Games", "note": "لعبة من تطوير البشرى للتكنولوجيا، والكود في مستودع aladeen35/Games (مجلد nut-alkalb)، ومفتاح التوقيع (Abu Janan) لدينا، وهي في اختبار Google Play باسم الحزمة نفسه." }
+    },
+    {
+      "id": "keyboard",
+      "type": "game",
+      "category": "words",
+      "title": "تحدّي الـ Keyboard مع أبو جنان",
+      "summary": "سباق كتابة عربي بطابع سوداني: منفرداً أو أونلاين أو بالبلوتوث",
+      "description": "اختر الفئة ونوع النص واكتب أسرع من منافسيك — منفرداً ضد منافسين آليين، أو أونلاين مع أصحابك، أو بالبلوتوث بلا إنترنت. ترتيب أسبوعي وطريقة لعب مشروحة.",
+      "age": "4+",
+      "disclosures": { "ads": false, "iap": false, "internet": false, "account": false, "data": "اللعب أونلاين اختياري ويحتاج إنترنت؛ لا نجمع بيانات شخصية." },
+      "releaseNotes": "الإصدار 2.1 — أول نشر على سوق بشرى الرقمي.",
+      "apk": { "url": "https://aladeen35.github.io/Games/bushra-tech/files/AbuJinanKeyboard-2.1.apk", "sha256": "c58cff25993bb7dc739c2bb86481d9f87e2c65a81b833db6c7c07f560b9ab183", "package": "com.abujinan.keyboard", "versionName": "2.1" },
+      "ownership": { "repoUrl": "https://github.com/aladeen35/Games", "note": "لعبة من تطوير البشرى للتكنولوجيا، والكود في مجلد keyboard-challenge بمستودع aladeen35/Games، ومفتاح التوقيع (Abu Jinan Keyboard) لدينا." }
+    },
+    {
+      "id": "rug-empire",
+      "type": "game",
+      "category": "strategy",
+      "title": "إمبراطورية السجاد",
+      "summary": "اغسل السجاد وابنِ مغسلتك من حوش البيت إلى صالة عرض في خرطوم خيالية",
+      "description": "لعبة محاكاة ثلاثية الأبعاد لغسيل السجاد وإدارة مغسلة في نسخة خيالية مستوحاة من الخرطوم. اختر المنظف المناسب لكل خامة وبقعة، واضبط حرارة الماء وزمن المكوث، وأنقذ الألوان قبل أن تنزف، ثم جفّف وسلّم وساوم الزبائن.\n\nابنِ سمعتك من الحوش إلى الورشة ثم صالة العرض، ووظّف العمال، واحفظ أجمل سجاجيدك، وشاهد عملك كاملاً في تايم لابس من كاميرا علوية. تعمل بدون إنترنت.",
+      "age": "4+",
+      "disclosures": { "ads": false, "iap": false, "internet": false, "account": false, "data": "لا يجمع أي بيانات؛ التقدّم محفوظ على الجهاز." },
+      "releaseNotes": "الإصدار 1.0 — أول نشر على سوق بشرى الرقمي.",
+      "apk": { "url": "https://albushra.app/downloads/RugEmpire-1.0.apk", "sha256": "9cddf1396ea75299455920d0e0b9c8ba644e7ec01c16d9425721f6097eddbe72", "package": "com.rugempire.game", "versionName": "1.0" },
+      "ownership": { "repoUrl": "https://github.com/aladeen35/Games", "note": "لعبة من تطوير البشرى للتكنولوجيا، والكود في مجلد rug-empire بمستودع aladeen35/Games، ومفتاح التوقيع (Rug Empire) لدينا." }
+    },
+    {
+      "id": "albushra-store",
+      "type": "app",
+      "category": "tools",
+      "title": "سوق بشرى — متجر التطبيقات والكتب",
+      "summary": "ثبّت تطبيقات وألعاب وكتب موثوقة مباشرة، مع تحديثات تلقائية وتحقق من التوقيع على جهازك",
+      "description": "تطبيق سوق بشرى الرقمي لأندرويد: تصفّح واشترِ وثبّت التطبيقات والألعاب والكتب من ناشرين موثّقي الهوية، وكل عمل مفحوص قبل النشر.\n\n• تثبيت مباشر بلا متصفح، وقبل التثبيت يطابق التطبيق بصمة الملف وشهادة توقيع الناشر المعتمد على جهازك ويرفض أي ملف مختلف.\n• تحديثات تلقائية للتطبيقات التي ثبّتها السوق، على الواي فاي إن أردت.\n• إشعارات: نزول الأسعار، والجديد من متاجر تتابعها، وحالة طلباتك.\n\nلماذا يطلب هذه الأذونات؟\n• تثبيت التطبيقات وحذفها: لتثبيت ما تختاره أنت وتحديثه عبر مثبّت أندرويد الرسمي.\n• رؤية التطبيقات المثبتة: ليعرف أي تطبيقات السوق مثبتة عندك وهل لها تحديث. القائمة تبقى في جوالك؛ يُرسل فقط ما هو موجود في السوق.\n• الكاميرا: للسيلفي الحي عند توثيق متجر ناشر فقط، ولا تُستخدم غير ذلك.",
+      "age": "4+",
+      "disclosures": {"ads": false, "iap": false, "internet": true, "account": false, "data": "لا يجمع بيانات خارج حسابك في السوق. قائمة التطبيقات المثبتة لا تغادر الجهاز إلا ما يوجد منها في السوق، لمعرفة التحديثات."},
+      "releaseNotes": "الإصدار 1.1.0: مكتبة دون اتصال للكتب والكتب الصوتية، وتقرير أمان أسبوعي لتطبيقاتك، ومشاركة سريعة عبر واتساب، واهتزاز خفيف عند النجاح، وألوان شريط الحالة تتبع الوضع الليلي.",
+      "apk": {"file": "android/dist/AlBushraStore-1.1.0.apk", "package": "app.albushra.store", "cert": "7A:8C:ED:9C:40:A8:40:2A:4E:53:8C:21:D7:61:78:38:25:DE:B6:E8:57:C1:20:06:E7:51:EA:45:F3:C6:DA:7C", "versionName": "1.1.0"},
+      "ownership": {"repoUrl": "https://github.com/aladeen35/test", "siteUrl": "https://store.albushra.app/android", "note": "تطبيق السوق الرسمي من البشرى للتكنولوجيا. الكود في مجلد albushra-market/android بمستودع aladeen35/test، ويُبنى في GitHub Actions، ومفتاح التوقيع لدينا."}
+    }
+  ]
+}
