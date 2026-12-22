@@ -44,7 +44,7 @@ const T = {
   sit: ["اجلس وتحدّث مع الوكيل", "Sit and talk to the agent"], walk: ["تجوّل في المقر", "Walk around"], walkEnd: ["إنهاء التجوّل", "Stop walking"],
   hello: ["أهلًا!", "Hi!"], seen: ["آخر اتصال", "seen"], notYet: ["لم يتصل بعد", "not connected yet"], needsKey: ["ينتظر مفتاحه", "needs its key"],
   openai: ["ChatGPT جاهز", "ChatGPT ready"], gemini: ["Gemini جاهز", "Gemini ready"], manus: ["Manus جاهز", "Manus ready"], extAgent: ["وكيل من الخارج", "External agent"],
-  role: ["مهمته", "Responsibility"], noRole: ["لم تُحدَّد بعد", "Not set yet"], manageExt: ["إدارة الوكلاء والمفاتيح", "Manage agents & keys"], provider: ["الربط", "Connection"], model: ["النموذج", "Model"], waveE: ["لوّح", "Wave"], clapE: ["صفّق", "Clap"], walkHint: ["المس الأرض للمشي، والمس كرسيًا ذهبيًا للجلوس مع وكيل.", "Tap the floor to walk; tap a gold chair to sit with an agent."], you: ["أنت", "You"], workOrders: ["أوامر العمل", "Work orders"],
+  via: ["عبر", "via"], role: ["مهمته", "Responsibility"], noRole: ["لم تُحدَّد بعد", "Not set yet"], manageExt: ["إدارة الوكلاء والمفاتيح", "Manage agents & keys"], provider: ["الربط", "Connection"], model: ["النموذج", "Model"], waveE: ["لوّح", "Wave"], clapE: ["صفّق", "Clap"], walkHint: ["المس الأرض للمشي، والمس كرسيًا ذهبيًا للجلوس مع وكيل.", "Tap the floor to walk; tap a gold chair to sit with an agent."], you: ["أنت", "You"], workOrders: ["أوامر العمل", "Work orders"],
   sitHint: ["اجلس في الكرسي الذهبي بجانب أي وكيل لتعطيه تعليمات وأوامر جديدة.", "Sit in the gold chair next to any agent to give it new instructions and commands."],
 };
 const t = (k) => (T[k] ? T[k][lang === "en" ? 1 : 0] : k);
@@ -899,6 +899,9 @@ async function load() {
   // fresh status of the external agents' desks
   fetch("/api/agents", { cache: "no-store", credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null)).then((j) => {
     (j?.agents || []).filter((a) => a.ext && deskById[a.id]).forEach((a) => Object.assign(deskById[a.id].dep, a));
+    const names = Object.fromEntries((j?.agents || []).map((a) => [a.id, tx(a.name)]));
+    for (const id in deskById) deskById[id].job = null;
+    (j?.orders || []).filter((o) => o.status === "working" && deskById[o.agent]).forEach((o) => (deskById[o.agent].job = `${o.title}${names[o.assignee] ? ` · ${t("via")} ${names[o.assignee]}` : ""}`));
     apply();
   }).catch(() => {});
   try {
@@ -941,6 +944,8 @@ function apply() {
       else if (repo && within(repo.pushedAt, 2)) st = "typing";
       else st = "idle";
     }
+    // someone is working on this product right now, in its agent's name
+    if (d.job && !alert) { st = "typing"; line = d.job.length > 42 ? d.job.slice(0, 41) + "…" : d.job; }
     d.label.querySelector(".st").textContent = line;
     d.label.classList.toggle("alert", alert);
     d.label.classList.toggle("down", !ok);
@@ -1020,6 +1025,7 @@ function openDesk(id) {
     if (!site && !repo) html += `<p class="muted">${esc(t("noData"))}</p>`;
     html += `<div class="pbtns">${site ? `<a class="pbtn" href="${esc(site.url)}" target="_blank" rel="noopener">${esc(t("open"))} ↗</a>` : ""}${repo ? `<a class="pbtn ghost" href="${esc(repo.url)}" target="_blank" rel="noopener">GitHub ↗</a>` : ""}</div>`;
   }
+  if (d.job) html += `<p class="last">${esc(d.job)}</p>`;
   html += `<button type="button" class="pbtn sit" data-sit="${esc(id)}">${esc(t("sit"))}</button>`;
   info(tx(dep.name), html, dep.color);
 }
@@ -1218,6 +1224,6 @@ renderer.setAnimationLoop(frame);
 setInterval(tick, 30000);
 setInterval(load, 5 * 60000);
 load();
-buildDesks().then(() => { apply(); $("loader").classList.add("done"); }).catch((e) => { console.error("hq desks", e); $("loader").classList.add("done"); });
+buildDesks().then(() => { apply(); load(); /* desks exist now: show running work */ $("loader").classList.add("done"); }).catch((e) => { console.error("hq desks", e); $("loader").classList.add("done"); });
 // diagnostics hook for the preview tests (owner-only page; exposes nothing secret)
 window.__hq = { employees, sit, startTrip: (i) => startTrip(employees[i], clock.elapsedTime), setWalk, walkOwnerTo, emote, get owner() { return owner; }, flyTo, THREE, controls };

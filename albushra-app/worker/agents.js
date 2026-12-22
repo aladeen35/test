@@ -20,7 +20,7 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import { DESKS } from "../hq/desks.js";
-import { extList, roleOf, extAsAgent, extAgentRoute, sendOrder, refreshOrders } from "./external.js";
+import { extList, isRelay, relayMessage, roleOf, extAsAgent, extAgentRoute, sendOrder, refreshOrders } from "./external.js";
 import { providerReady } from "./providers.js";
 
 const MODEL = "claude-opus-5-5";
@@ -46,11 +46,12 @@ export async function agentsApi(request, env, p, json) {
       env.AMEER.get("orders", { type: "json" }),
     ]);
     const orders = await refreshOrders(env, orders0 || []);
+    const on = !!env.ANTHROPIC_API_KEY || ext.some((a) => isRelay({ ...a, name: a.name.ar }));
     const agents = [...agentList(), ...ext].map((a, i) => {
       const last = (logs[i] || []).slice(-1)[0];
-      return { ...a, ready: a.ext ? providerReady(env, a.provider) : !!env.ANTHROPIC_API_KEY, rules: rules[i]?.text || "", last: last ? { role: last.role, text: last.text.slice(0, 140), at: last.at } : null };
+      return { ...a, ready: a.ext ? providerReady(env, a.provider) : on, rules: rules[i]?.text || "", last: last ? { role: last.role, text: last.text.slice(0, 140), at: last.at } : null };
     });
-    return json({ ok: true, configured: !!env.ANTHROPIC_API_KEY, agents, orders: orders || [] });
+    return json({ ok: true, configured: on, agents, orders: orders || [] });
   }
 
   if (p === "/api/orders" && request.method === "POST") {
@@ -80,7 +81,7 @@ export async function agentsApi(request, env, p, json) {
 
   if (m[2] === "chat" && request.method === "GET") {
     const [log, rules] = await Promise.all([env.AMEER.get(K("log"), { type: "json" }), env.AMEER.get(K("rules"), { type: "json" })]);
-    return json({ ok: true, configured: !!env.ANTHROPIC_API_KEY, agent: agentList().find((a) => a.id === dep.id), rules: rules?.text || "", log: log || [] });
+    return json({ ok: true, configured: !!env.ANTHROPIC_API_KEY || (await extList(env)).some(isRelay), agent: agentList().find((a) => a.id === dep.id), rules: rules?.text || "", log: log || [] });
   }
 
   if (m[2] === "reset" && request.method === "POST") {
@@ -99,10 +100,13 @@ export async function agentsApi(request, env, p, json) {
   }
 
   if (m[2] === "chat" && request.method === "POST") {
-    if (!env.ANTHROPIC_API_KEY) return json({ ok: false, error: "not_configured" }, 503);
     const body = await readJson(request);
     const said = clip(body?.text, MAX_TEXT).trim();
     if (!said) return json({ ok: false, error: "empty" }, 400);
+    if (!env.ANTHROPIC_API_KEY) {
+      const r = await relayMessage(env, dep, said, body.lang);
+      return r ? json({ ok: true, reply: r.reply, actions: [], log: r.log }) : json({ ok: false, error: "not_configured" }, 503);
+    }
 
     const [history, log, rules, snapshot, orders, ext] = await Promise.all([
       env.AMEER.get(K("api"), { type: "json" }),
@@ -230,6 +234,9 @@ function contextBlock(dep, snap, rules, orders, now, lang, ext) {
   const mine = (orders || []).filter((o) => o.agent === dep.id && o.status === "open").slice(0, 10);
   lines.push(`open work orders: ${mine.length ? "" : "none"}`);
   mine.forEach((o) => lines.push(`- [${o.id.slice(0, 8)}] ${o.title}`));
+  const nameOf = (id) => (ext || []).find((a) => a.id === id)?.name || "another agent";
+  (orders || []).filter((o) => o.agent === dep.id && o.status === "working").slice(0, 5).forEach((o) => lines.push(`being done now by ${nameOf(o.assignee)}: ${o.title}`));
+  (orders || []).filter((o) => o.agent === dep.id && o.status === "done" && o.result).slice(0, 3).forEach((o) => lines.push(`finished by ${nameOf(o.assignee)} at ${o.result.at}: ${o.title}. Result: ${clip(o.result.text, 600)} ${o.result.url || ""}`));
   const team = (ext || []).filter(roleOf);
   lines.push(`agents who can carry out work orders (id, name, responsibility):${team.length ? "" : " none"}`);
   team.forEach((a) => lines.push(`- ${a.id}, ${a.name}: ${roleOf(a)}`));

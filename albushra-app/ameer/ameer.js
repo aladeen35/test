@@ -39,7 +39,7 @@
     setupTitle: ["ربط الكمبيوتر باللوحة", "Connect a computer"],
     agents: ["الوكلاء", "Agents"], agentsHint: ["اضغط «تحدّث» لتعطي أي وكيل تعليمات دائمة أو أمر عمل جديد. نفس المحادثة تظهر حين تجلس في كرسيّه في المقر ثلاثي الأبعاد.", "Tap “Talk” to give any agent standing instructions or a new work order. It is the same chat as sitting in its chair in the 3D HQ."],
     talk: ["تحدّث", "Talk"], noChat: ["لم تبدأ محادثة بعد", "No chat yet"], hasRules: ["له تعليمات دائمة", "Has standing instructions"],
-    chatOff: ["الدردشة متوقفة حتى يُضاف مفتاح Claude API (انظر docs/AMEER-AR.md).", "Chat is off until a Claude API key is added (see docs/AMEER-AR.md)."],
+    chatOff: ["الدردشة متوقفة: أضف بالأسفل وكيلًا باسم Claude واربطه بمفتاحه (انظر docs/AMEER-AR.md).", "Chat is off until a Claude API key is added (see docs/AMEER-AR.md)."],
   };
   function t(k) { var v = T[k]; return v ? v[lang === "en" ? 1 : 0] : k; }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
