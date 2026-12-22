@@ -13,12 +13,24 @@ const clamp = THREE.MathUtils.clamp;
 const ease = (k) => k * k * (3 - 2 * k);
 
 /* ---------- rig ---------- */
-export function makeRig(obj) {
+// `names` maps our joint names to the skeleton's own (Rocketbox: Bip01_...).
+// weight.legs / .body / .arms: how much of the procedural pose covers the
+// motion-captured clip underneath (1 = all of it).
+export function makeRig(obj, names = null) {
   obj.updateMatrixWorld(true);
   const inv = obj.getWorldQuaternion(new THREE.Quaternion()).invert();
   const B = {};
-  obj.traverse((o) => { if (o.isBone) B[o.name.replace(/[.:]/g, "")] = o; });
-  const rest = {}, pm = {}, pmi = {};
+  if (names) { for (const k in names) { const b = obj.getObjectByName(names[k]); if (b) B[k] = b; } }
+  else obj.traverse((o) => { if (o.isBone) B[o.name.replace(/[.:]/g, "")] = o; });
+  const rest = {}, pm = {}, pmi = {}, weight = { legs: 1, body: 1, arms: 1 };
+  const part = (k) => (/Leg|Foot/.test(k) ? "legs" : /Arm|Hand/.test(k) ? "arms" : "body");
+  const at = (k) => B[k].getWorldPosition(new THREE.Vector3()).applyQuaternion(inv);
+  const dir = (a, b, d) => (B[a] && B[b] ? at(b).sub(at(a)).normalize() : d);
+  // direction of the upper arm and forearm in the rest pose
+  const restU = { L: dir("UpperArmL", "LowerArmL", new THREE.Vector3(1, 0, 0)), R: dir("UpperArmR", "LowerArmR", new THREE.Vector3(-1, 0, 0)) };
+  const restF = { L: dir("LowerArmL", "HandL", new THREE.Vector3(1, 0, 0)), R: dir("LowerArmR", "HandR", new THREE.Vector3(-1, 0, 0)) };
+  const tq = new THREE.Quaternion();
+  const put = (k, b) => { const w = weight[part(k)]; if (w >= 0.999) b.quaternion.copy(tq); else if (w > 0.001) b.quaternion.slerp(tq, w); };
   for (const k in B) {
     const b = B[k];
     rest[k] = b.quaternion.clone();
@@ -34,14 +46,14 @@ export function makeRig(obj) {
     qa.setFromAxisAngle(Z, rz);
     qb.setFromAxisAngle(X, rx).multiply(qa);
     if (ry) { qa.setFromAxisAngle(Y, ry); qb.premultiply(qa); }
-    b.quaternion.copy(pmi[k]).multiply(qb).multiply(pm[k]).multiply(rest[k]);
+    tq.copy(pmi[k]).multiply(qb).multiply(pm[k]).multiply(rest[k]); put(k, b);
   }
   // rotation given as a model-space quaternion (relative to the parent's rest frame)
   function setQ(k, q) {
     const b = B[k];
-    if (b) b.quaternion.copy(pmi[k]).multiply(q).multiply(pm[k]).multiply(rest[k]);
+    if (b) { tq.copy(pmi[k]).multiply(q).multiply(pm[k]).multiply(rest[k]); put(k, b); }
   }
-  return { B, set, setQ };
+  return { B, set, setQ, weight, restU, restF };
 }
 
 // Arms are posed by direction (chest frame: x = the person's left, y = up,
@@ -65,15 +77,13 @@ class Pose {
 }
 
 // Point the upper arm and the forearm along directions given in the chest frame.
-// In the rest (T) pose the arms lie along +x (left) and -x (right).
 const _u = new THREE.Vector3(), _f = new THREE.Vector3(), _qU = new THREE.Quaternion(), _qF = new THREE.Quaternion();
-const REST = { L: new THREE.Vector3(1, 0, 0), R: new THREE.Vector3(-1, 0, 0) };
 function aimArm(rig, side, a) {
   _u.set(a[0], a[1], a[2]).normalize();
   _f.set(a[3], a[4], a[5]).normalize();
-  _qU.setFromUnitVectors(REST[side], _u);
+  _qU.setFromUnitVectors(rig.restU[side], _u);
   rig.setQ("UpperArm" + side, _qU);
-  _qF.setFromUnitVectors(REST[side], _f);
+  _qF.setFromUnitVectors(rig.restF[side], _f);
   _qF.premultiply(_qU.invert());
   rig.setQ("LowerArm" + side, _qF);
 }
@@ -128,7 +138,7 @@ export class Nav {
     const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
     gS[s] = 0; push(s, hfun(s));
     let found = false, steps = 0;
-    while (heap.length && steps++ < 20000) {
+    while (heap.length && steps++ < 60000) {
       const [, k] = pop();
       if (closed[k]) continue;
       if (k === e) { found = true; break; }
@@ -363,12 +373,15 @@ const ROUTINES = {
   sleeping: { nap: 6, phone: 1, leanBack: 1, stretch: 0.5 },
   waving: { wave: 3, type: 2, think: 1, phone: 1 },
   guest: { guest: 4, think: 0.6, phone: 0.6 },
+  meeting: { guest: 4, think: 2, neighbour: 3, phone: 0.4 },
 };
 const pick = (rng, w) => { let s = 0; for (const k in w) s += w[k]; let r = rng() * s; for (const k in w) if ((r -= w[k]) <= 0) return k; return Object.keys(w)[0]; };
 
 /* ---------- a person ---------- */
 export class Person {
-  constructor({ obj, rig, height, seat = null, seed = 1, rm = false }) {
+  constructor({ obj, rig, height, seat = null, seed = 1, rm = false, mixer = null, actions = null, bones = null, walkSpeed = 1.3 }) {
+    Object.assign(this, { mixer, actions, bones, walkSpeed });
+    this.w = { walk: 0, legs: seat ? 1 : 0, body: seat ? 1 : 0, arms: seat ? 1 : 0 };
     this.obj = obj;
     this.rig = rig;
     this.holder = new THREE.Group();
@@ -440,7 +453,7 @@ export class Person {
     if (this.mode === "seated") {
       this.actT += dt;
       if (this.actT > this.actDur && !this.talk) {
-        const w = ROUTINES[this.status] || ROUTINES.idle;
+        const w = ROUTINES[this.meet ? "meeting" : this.status] || ROUTINES.idle;
         let a = pick(this.rng, w);
         if (a === this.act && this.rng() < 0.6) a = pick(this.rng, w);
         if (a === "neighbour") this.side = this.rng() < 0.5 ? -1 : 1;
@@ -522,6 +535,7 @@ export class Person {
       P.add("Chest", 0, a * 0.15);
     }
 
+    if (this.mixer) this.mocap(dt, ov);
     // blend: slow into a new activity, crisp once there
     this.blendT += dt;
     const r = Math.min(rate, 3 + this.blendT * 10);
@@ -536,10 +550,36 @@ export class Person {
       for (let i = 0; i < 6; i++) c[i] += (t[i] - c[i]) * k;
       aimArm(this.rig, sd, c);
     }
+    if (this.mixer) { bob = 0; this.fingers(tm); }
     this.obj.position.y += (bob - this.obj.position.y) * (this.mode === "walk" ? 1 : 1 - Math.exp(-dt * 8));
     if (this.bubble) {
       const want = this.bubbleWant;
       if (this.bubble.dataset.v !== want) { this.bubble.dataset.v = want; this.bubble.textContent = want === "z" ? "z z" : want; this.bubble.hidden = !want; }
+    }
+  }
+  // Motion-captured idle and walk under the procedural pose. Seated work is
+  // procedural (typing, mouse, phone...), walking is all mocap, standing is mocap
+  // with the arms taking over for gestures.
+  mocap(dt, ov) {
+    const W = this.w, m = this.mode, tr = m === "rise" ? 1 - ease(this.trans) : m === "sit" ? ease(this.trans) : null;
+    const gesture = m === "stand" && (ov || (this.standAct && this.standAct !== "idle"));
+    const go = (k, to, r) => (W[k] += (to - W[k]) * (1 - Math.exp(-dt * r)));
+    if (tr != null) { W.legs = tr; W.body = Math.max(tr, 0.35); go("arms", tr, 12); } else {
+      go("legs", m === "seated" ? 1 : 0, 14); go("body", m === "seated" ? 1 : gesture ? 0.7 : this.lookW * 0.8, 8); go("arms", m === "seated" || gesture ? 1 : 0, 7);
+    }
+    Object.assign(this.rig.weight, { legs: W.legs, body: W.body, arms: W.arms });
+    go("walk", m === "walk" ? clamp(this.vel / (this.walkSpeed * 0.7), 0, 1) : 0, 9);
+    const A = this.actions;
+    A.walk.setEffectiveWeight(W.walk);
+    A.idle.setEffectiveWeight(1 - W.walk);
+    A.walk.timeScale = clamp(this.vel / this.walkSpeed, 0.5, 1.6); // feet stay planted
+    this.mixer.update(dt);
+  }
+  fingers(tm) {
+    if (this.mode !== "seated" || !this.bones || !["type", "mouse"].includes(this.talk === "thinking" ? "type" : this.act)) return;
+    for (const s of ["L", "R"]) for (let i = 1; i <= 4; i++) {
+      const b = this.bones[`Bip01_${s}_Finger${i}`];
+      if (b) b.rotateZ(-0.25 + (this.rm || !this.typing ? 0 : Math.max(0, Math.sin(tm * (11 + i * 2.3) + i * 2 + (s === "L" ? 1.5 : 0))) * -0.3));
     }
   }
   turnTo(target, dt, rate) {

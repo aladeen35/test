@@ -37,6 +37,9 @@
     deviceOf: ["جهاز", "device"], hours: ["ساعة", "h"], router: ["الموجّه", "Router"], hub: ["الموقع الرئيسي", "Main site"],
     sitesUp: ["المواقع تعمل", "Sites up"], weather: ["الطقس", "Weather"], loadErr: ["تعذّر تحميل البيانات", "Could not load data"],
     setupTitle: ["ربط الكمبيوتر باللوحة", "Connect a computer"],
+    more: ["المزيد", "More"], moreClaude: ["كل ما أنجزه، بالجلسات والتواريخ", "Everything it did, by session"], moreApps: ["حالة كل موقع وسرعته", "Status and speed of every site"], moreDevices: ["الكمبيوتر وتطبيق الهاتف", "Computer and phone app"], logout: ["تسجيل الخروج", "Log out"], tasksTab: ["المهام", "Tasks"],
+    appTitle: ["تطبيق أمير على هاتفك، بالبصمة", "The Ameer app, with your fingerprint"], appHint: ["ثبّت التطبيق، ثم اربط هاتفك مرة واحدة. بعدها تدخل ببصمتك فقط، وتستطيع حذف أي هاتف من هنا فيتوقف فورًا.", "Install the app and pair your phone once. After that your fingerprint opens it; remove a phone here and it stops at once."],
+    pair: ["اربط هذا الهاتف", "Pair this phone"], pairNow: ["الرمز صالح ١٠ دقائق ولمرة واحدة. لا ترسله لأحد.", "Valid for 10 minutes, once. Don't share it."], pairOpen: ["افتح التطبيق وأكمل الربط", "Open the app and finish"],
     agents: ["الوكلاء", "Agents"], agentsHint: ["اضغط «تحدّث» لتعطي أي وكيل تعليمات دائمة أو أمر عمل جديد. نفس المحادثة تظهر حين تجلس في كرسيّه في المقر ثلاثي الأبعاد.", "Tap “Talk” to give any agent standing instructions or a new work order. It is the same chat as sitting in its chair in the 3D HQ."],
     talk: ["تحدّث", "Talk"], noChat: ["لم تبدأ محادثة بعد", "No chat yet"], hasRules: ["له تعليمات دائمة", "Has standing instructions"],
     chatOff: ["الدردشة متوقفة: أضف بالأسفل وكيلًا باسم Claude واربطه بمفتاحه (انظر docs/AMEER-AR.md).", "Chat is off until a Claude API key is added (see docs/AMEER-AR.md)."],
@@ -83,7 +86,7 @@
     $("refresh").classList.add("spin");
     fetch("/api/state", { cache: "no-store", credentials: "same-origin" })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then(function (j) { state = j; render(); })
+      .then(function (j) { state = j; render(); tasks(); })
       .catch(function () { banner(t("loadErr")); })
       .finally(function () { $("refresh").classList.remove("spin"); });
   }
@@ -339,14 +342,22 @@
   }
 
   // ---------- shell ----------
-  var TABS = [["overview", "home", "overview"], ["claude", "spark", "claude"], ["apps", "grid", "apps"], ["devices", "pc", "devicesTab"], ["agents", "chat", "agents"], ["notes", "note", "notesTab"]];
+  // Five clear places: home, tasks, the 3D HQ, agents, and everything else under "more".
+  var TABS = [["overview", "home", "overview"], ["tasks", "note", "tasksTab"], ["agents", "chat", "agents"], ["more", "grid", "more"]];
+  var MORE = [["claude", "spark", "claude", "moreClaude"], ["apps", "grid", "apps", "moreApps"], ["devices", "pc", "devicesTab", "moreDevices"]];
   function dock() {
-    $("dock").innerHTML = TABS.map(function (x) { return '<button type="button" data-go="' + x[0] + '"' + (view === x[0] ? ' aria-current="page"' : "") + ">" + ic(x[1]) + "<span>" + esc(t(x[2])) + "</span></button>"; }).join("") +
-      '<a class="hq-link" href="/hq.html">' + ic("grid") + "<span>" + esc(t("hq")) + "</span></a>";
+    var wait = window.AmeerTasks ? window.AmeerTasks.count() : 0;
+    var b = TABS.map(function (x) { return '<button type="button" data-go="' + x[0] + '"' + (view === x[0] || (x[0] === "more" && MORE.some(function (m) { return m[0] === view; })) ? ' aria-current="page"' : "") + ">" + ic(x[1]) + "<span>" + esc(t(x[2])) + "</span>" + (x[0] === "tasks" && wait ? '<em class="badge num">' + n(wait) + "</em>" : "") + "</button>"; });
+    b.splice(2, 0, '<a class="hq-link" href="/hq.html">' + ic("grid") + "<span>" + esc(t("hq")) + "</span></a>");
+    $("dock").innerHTML = b.join("");
+    $("more").innerHTML = MORE.map(function (x) { return '<button type="button" class="card" data-go="' + x[0] + '">' + ic(x[1]) + "<b>" + esc(t(x[2])) + "</b><small>" + esc(t(x[3])) + "</small></button>"; }).join("") + '<a class="card" href="/logout">' + ic("lock") + "<b>" + esc(t("logout")) + "</b><small>" + esc(state ? state.me : "") + "</small></a>";
   }
   function go(v) {
     view = v;
+    if (v === "notes") view = v = "tasks"; // old links
     if (v === "agents") agents();
+    if (v === "tasks") tasks();
+    if (v === "devices") phoneApp();
     document.querySelectorAll("[data-view]").forEach(function (s) { s.hidden = s.getAttribute("data-view") !== v; });
     try { history.replaceState(null, "", "#" + v); } catch (e) {}
     dock();
@@ -356,6 +367,23 @@
     root.lang = lang; root.dir = lang === "en" ? "ltr" : "rtl"; root.setAttribute("data-lang", lang);
     document.querySelectorAll("[data-t]").forEach(function (el) { el.textContent = t(el.getAttribute("data-t")); });
   }
+  function tasks() { if (window.AmeerTasks) window.AmeerTasks.render($("task-board"), snap(), dock).then(dock); }
+  // The Android app with fingerprint sign-in: pair or remove a phone (worker/appauth.js).
+  function phoneApp(code) {
+    var draw = function (j) {
+      var ph = (j && j.phones) || [];
+      $("phone-app").innerHTML = "<h3>" + ic("lock") + esc(t("appTitle")) + '</h3><p class="muted">' + esc(t("appHint")) + "</p>" +
+        ph.map(function (p) { return '<div class="ph"><b>' + esc(p.name) + "</b><small>" + esc(t("lastSeen")) + ": " + esc(p.seen ? ago(p.seen) : "–") + '</small><button type="button" class="btn sm ghost" data-unpair="' + esc(p.id) + '">' + esc(t("remove")) + "</button></div>"; }).join("") +
+        (code ? '<div class="pair"><p>' + esc(t("pairNow")) + '</p><b class="num code">' + esc(code) + '</b><a class="btn" href="intent://pair?code=' + encodeURIComponent(code) + '#Intent;scheme=ameerhq;package=app.albushra.ameer;end">' + esc(t("pairOpen")) + "</a></div>" : '<button type="button" class="btn" data-pair="1">' + esc(t("pair")) + "</button>");
+    };
+    fetch("/api/app", { cache: "no-store" }).then(function (r) { return r.json(); }).then(draw).catch(function () { draw(); });
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-pair],[data-unpair]");
+    if (!b) return;
+    if (b.dataset.pair) post("/api/app", { op: "code" }).then(function (j) { if (j.ok) phoneApp(j.code); });
+    else if (confirm(t("remove") + "?")) post("/api/app", { op: "remove", id: b.dataset.unpair }).then(function () { phoneApp(); });
+  });
   // Agents tab: one card per department agent; the chat sheet is ameer/chat.js.
   function agents() {
     if (!window.AmeerChat) return;
@@ -363,11 +391,10 @@
       if (!j.ok) return;
       $("agent-list").innerHTML = (j.configured ? "" : '<p class="banner">' + esc(t("chatOff")) + "</p>") + j.agents.filter(function (a) { return !a.ext; }).map(function (a) {
         var last = a.last ? (a.last.role === "me" ? "← " : "") + a.last.text : t("noChat");
-        return '<div class="card agent" style="--c:' + esc(a.color) + '"><span class="av">' + esc(a.name[lang].replace(/^ال/, "").charAt(0)) + '</span><div class="ag-t"><b>' + esc(a.name[lang]) + "</b><small>" + esc(last) + "</small>" +
+        return '<div class="card agent" style="--c:' + esc(a.color) + '"><span class="av">' + (a.logo ? '<img src="' + esc(a.logo) + '" alt="">' : esc(a.name[lang].replace(/^ال/, "").charAt(0))) + '</span><div class="ag-t"><b>' + esc(a.name[lang]) + "</b><small>" + esc(last) + "</small>" +
           (a.rules ? '<em class="ag-r">' + esc(t("hasRules")) + "</em>" : "") + '</div><button type="button" class="btn" data-chat="' + esc(a.id) + '">' + esc(t("talk")) + "</button></div>";
       }).join("");
-      window.AmeerChat.orders($("work-orders"), load);
-      if (window.AmeerExt) window.AmeerExt.render($("ext-agents"), function () { window.AmeerChat.orders($("work-orders"), load); });
+      if (window.AmeerExt) window.AmeerExt.render($("ext-agents"), function () {});
     });
   }
 
@@ -427,7 +454,7 @@
   }
 
   var h = (location.hash || "").slice(1);
-  if (TABS.some(function (x) { return x[0] === h; })) view = h;
+  if (h === "notes" || TABS.concat(MORE).some(function (x) { return x[0] === h; })) view = h;
   go(view);
   render();
   setInterval(tick, 10000);

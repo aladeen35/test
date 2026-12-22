@@ -82,11 +82,17 @@ test("the 3D HQ page, its script and the binary characters are served to the own
   const page = await ameerHost(r1, env(), u1, as(OWNER));
   assert.equal(page.status, 200);
   assert.match(page.headers.get("content-security-policy"), /'wasm-unsafe-eval'/);
-  const [r2, u2] = get("/models/man.glb");
-  const glb = await ameerHost(r2, env(), u2, as(OWNER));
-  assert.equal(glb.headers.get("content-type"), "model/gltf-binary");
-  const bytes = new Uint8Array(await glb.arrayBuffer());
-  assert.equal(new TextDecoder().decode(bytes.slice(0, 4)), "glTF");
+  // characters come through the owner lock from the public site; other paths don't
+  const real = globalThis.fetch, asked = [];
+  globalThis.fetch = async (u) => { asked.push(String(u)); return new Response("glTF", { headers: { "content-type": "model/gltf-binary" } }); };
+  try {
+    const [r2, u2] = get("/hq-assets/hq/avatars/m-shirt-blue.glb");
+    assert.equal((await ameerHost(r2, env(), u2, as(null))).status, 401);
+    assert.equal((await ameerHost(r2, env(), u2, as(OWNER))).headers.get("content-type"), "model/gltf-binary");
+    const [r4, u4] = get("/hq-assets/registry.json");
+    assert.equal((await ameerHost(r4, env(), u4, as(OWNER))).status, 404);
+  } finally { globalThis.fetch = real; }
+  assert.deepEqual(asked, ["https://albushra-app.pages.dev/hq/avatars/m-shirt-blue.glb"]);
   const [r3, u3] = get("/hq.js");
   assert.doesNotMatch(await (await ameerHost(r3, env(), u3, as(OWNER))).text(), /sourceMappingURL/);
 });

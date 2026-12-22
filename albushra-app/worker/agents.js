@@ -31,7 +31,7 @@ const MAX_LOOPS = 6;
 const KEEP_API = 60; // messages kept for the model; older turns are dropped with all thinking blocks
 
 export function agentList() {
-  return AGENTS.map((d) => ({ id: d.id, name: d.name, color: d.color, kind: d.kind, repo: d.repo || null, app: d.app || null, ai: !!d.ai }));
+  return AGENTS.map((d) => ({ id: d.id, name: d.name, color: d.color, kind: d.kind, repo: d.repo || null, app: d.app || null, ai: !!d.ai, logo: d.icon ? `/hq-assets/icons/${d.icon}.webp` : null }));
 }
 
 export async function agentsApi(request, env, p, json) {
@@ -47,15 +47,23 @@ export async function agentsApi(request, env, p, json) {
     ]);
     const orders = await refreshOrders(env, orders0 || []);
     const on = !!env.ANTHROPIC_API_KEY || ext.some((a) => isRelay({ ...a, name: a.name.ar }));
+    const looks = (await env.AMEER.get("hq:look", { type: "json" }))?.agents || {}; // logos the owner uploaded
     const agents = [...agentList(), ...ext].map((a, i) => {
       const last = (logs[i] || []).slice(-1)[0];
-      return { ...a, ready: a.ext ? providerReady(env, a.provider) : on, rules: rules[i]?.text || "", last: last ? { role: last.role, text: last.text.slice(0, 140), at: last.at } : null };
+      return { ...a, ...(looks[a.id]?.logo ? { logo: looks[a.id].logo } : {}), ready: a.ext ? providerReady(env, a.provider) : on, rules: rules[i]?.text || "", last: last ? { role: last.role, text: last.text.slice(0, 140), at: last.at } : null };
     });
     return json({ ok: true, configured: on, agents, orders: orders || [] });
   }
 
   if (p === "/api/orders" && request.method === "POST") {
     const body = await readJson(request);
+    if (body && body.op === "create") {
+      const dep = byId[body.agent], title = clip(body.title, 200).trim(), to = (await extList(env)).find((a) => a.id === body.to);
+      if (!dep || !title) return json({ ok: false, error: "title and agent required" }, 400);
+      const list = [{ id: crypto.randomUUID(), agent: dep.id, title, details: clip(body.details, 6000), priority: ["low", "normal", "high"].includes(body.priority) ? body.priority : "normal", repo: dep.repo || "", status: "open", at: now, ...(to ? { assignee: to.id } : {}) }, ...((await env.AMEER.get("orders", { type: "json" })) || [])].slice(0, 200);
+      await env.AMEER.put("orders", JSON.stringify(list));
+      return json({ ok: true, orders: list });
+    }
     if (body && body.op === "send") {
       try {
         const r = await sendOrder(env, body.id, body.to);

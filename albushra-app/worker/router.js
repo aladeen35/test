@@ -16,7 +16,8 @@
 // Hosts not in the table get a friendly 404 that links back to the hub.
 
 import ROUTES from "./routes.json";
-import { ameerHost, ameerIngest, AMEER_SUB } from "./ameer.js";
+import { ameerHost, ameerApp, ameerIngest, AMEER_SUB } from "./ameer.js";
+import { APP_SUB } from "./appauth.js";
 import { extPublic } from "./external.js";
 
 const APEX = ROUTES.apex; // "albushra.app"
@@ -55,6 +56,7 @@ async function handle(request, env, ctx) {
 
     // The owner's private dashboard (worker/ameer.js): served by the Worker only.
     if (sub === AMEER_SUB) return ameerHost(request, env, url, accessIdentity);
+    if (sub === APP_SUB) return ameerApp(request, env, url);
     if (sub === "@" && url.pathname === "/__ameer/ingest") return ameerIngest(request, env);
     if (sub === "@" && (url.pathname.startsWith("/__ameer/agent/") || /^\/__ameer\/mcp(\/|$)/.test(url.pathname))) return extPublic(request, env, url);
 

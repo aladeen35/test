@@ -3,6 +3,7 @@
 .achat[hidden] { display: none; }
 .achat header { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); background: color-mix(in srgb, var(--c) 14%, transparent); }
 .achat .av { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--c); color: #fff; font: 800 16px "Alexandria", system-ui, sans-serif; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.15); }
+.achat .av img { width: 100%; height: 100%; border-radius: 50%; object-fit: contain; background: #fff; }
 .achat .who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .achat .who b { font: 700 15px "Alexandria", system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .achat .who small { color: #8d93b5; font-size: 11.5px; direction: ltr; text-align: start; unicode-bidi: plaintext; }
