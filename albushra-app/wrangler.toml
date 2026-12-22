@@ -10,6 +10,11 @@ routes = [
   { pattern = "*.albushra.app/*", zone_name = "albushra.app" }
 ]
 
+# The company clock (worker/heartbeat.js): refreshes the news and the dashboard data
+# on time, which GitHub's own schedules don't.
+[triggers]
+crons = ["*/10 * * * *"]
+
 # Which apps the owner hid from the public site (dashboard toggle).
 # No id on purpose: wrangler creates the namespace on the first deploy and
 # reuses it afterwards (needs "Workers KV Storage: Edit" on the CI token).
@@ -25,6 +30,7 @@ binding = "AMEER"
 #   AMEER_OWNER_EMAILS  - the only email(s) allowed into ameer.albushra.app
 #   AMEER_INGEST_TOKEN  - bearer token for https://albushra.app/__ameer/ingest
 #   ANTHROPIC_API_KEY   - Claude API key for the agents chat (worker/agents.js)
+#   AUTOMATION_GH_TOKEN - starts the refresh workflows (worker/heartbeat.js)
 #   OPENAI_API_KEY, GEMINI_API_KEY, MANUS_API_KEY - external agents (worker/providers.js)
 # ameer.albushra.app uses the same Access application as dash.albushra.app
 # (add it as a second hostname there), so ACCESS_AUD below covers both. If you

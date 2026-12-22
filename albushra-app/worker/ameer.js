@@ -90,14 +90,15 @@ async function api(request, env, p, who) {
   if (request.method !== "GET" && request.headers.get("x-ameer") !== "1") return json({ ok: false, error: "missing header" }, 400);
 
   if (p === "/api/state" && request.method === "GET") {
-    const [snapshot, log, notes, list] = await Promise.all([
+    const [snapshot, log, notes, list, automation] = await Promise.all([
       env.AMEER.get("snapshot", { type: "json" }),
       env.AMEER.get("log", { type: "json" }),
       env.AMEER.get("notes", { type: "json" }),
       env.AMEER.list({ prefix: "device:" }),
+      env.AMEER.get("automation", { type: "json" }),
     ]);
     const devices = (await Promise.all(list.keys.map((k) => env.AMEER.get(k.name, { type: "json" })))).filter(Boolean);
-    return json({ ok: true, me: who, now: new Date().toISOString(), snapshot, devices, log: log || [], notes: notes || [] });
+    return json({ ok: true, me: who, now: new Date().toISOString(), snapshot, devices, log: log || [], notes: notes || [], automation });
   }
 
   if (p === "/api/notes" && request.method === "POST") {
