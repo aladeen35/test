@@ -18,6 +18,7 @@
 
 import ASSETS from "./ameer-assets.js";
 import { agentsApi } from "./agents.js";
+import { extOwnerApi } from "./external.js";
 
 export const AMEER_SUB = "ameer";
 const MAX_BODY = 2_000_000;
@@ -88,6 +89,8 @@ async function api(request, env, p, who) {
     await env.AMEER.put("notes", JSON.stringify(notes));
     return json({ ok: true, notes });
   }
+
+  if (p === "/api/ext") return extOwnerApi(request, env, p, json);
 
   if (p === "/api/agents" || p === "/api/orders" || p.startsWith("/api/agents/")) {
     const res = await agentsApi(request, env, p, json);

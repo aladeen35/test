@@ -42,7 +42,9 @@ const T = {
   summary: ["الملخص", "Summary"], needsYou: ["يحتاج قرارك", "Needs you"], allGood: ["كل شيء يعمل", "All good"], router: ["الموجّه", "Router"],
   lastSync: ["آخر مزامنة", "Last sync"], online: ["متصل", "Online"],
   sit: ["اجلس وتحدّث مع الوكيل", "Sit and talk to the agent"], walk: ["تجوّل في المقر", "Walk around"], walkEnd: ["إنهاء التجوّل", "Stop walking"],
-  hello: ["أهلًا!", "Hi!"], waveE: ["لوّح", "Wave"], clapE: ["صفّق", "Clap"], walkHint: ["المس الأرض للمشي، والمس كرسيًا ذهبيًا للجلوس مع وكيل.", "Tap the floor to walk; tap a gold chair to sit with an agent."], you: ["أنت", "You"], workOrders: ["أوامر العمل", "Work orders"],
+  hello: ["أهلًا!", "Hi!"], seen: ["آخر اتصال", "seen"], notYet: ["لم يتصل بعد", "not connected yet"], needsKey: ["ينتظر مفتاحه", "needs its key"],
+  openai: ["ChatGPT جاهز", "ChatGPT ready"], gemini: ["Gemini جاهز", "Gemini ready"], manus: ["Manus جاهز", "Manus ready"], extAgent: ["وكيل من الخارج", "External agent"],
+  manageExt: ["إدارة الوكلاء والمفاتيح", "Manage agents & keys"], provider: ["الربط", "Connection"], model: ["النموذج", "Model"], waveE: ["لوّح", "Wave"], clapE: ["صفّق", "Clap"], walkHint: ["المس الأرض للمشي، والمس كرسيًا ذهبيًا للجلوس مع وكيل.", "Tap the floor to walk; tap a gold chair to sit with an agent."], you: ["أنت", "You"], workOrders: ["أوامر العمل", "Work orders"],
   sitHint: ["اجلس في الكرسي الذهبي بجانب أي وكيل لتعطيه تعليمات وأوامر جديدة.", "Sit in the gold chair next to any agent to give it new instructions and commands."],
 };
 const t = (k) => (T[k] ? T[k][lang === "en" ? 1 : 0] : k);
@@ -208,7 +210,6 @@ function buildRoom() {
   managerRoom();
   meetingRoom();
   coffeeBar();
-  buildNav();
   [[-8.5, -1.3], [-1.6, -1.3]].forEach(([x, z]) => chandelier(x, 4.1, z));
 }
 
@@ -515,8 +516,8 @@ async function spawn(dep, i, x, z, chair) {
 
 /* ---------- walking: the floor plan, trips and the owner's avatar ---------- */
 const nav = new Nav(X0 + 0.3, Z0 + 0.3, W / 2 - 0.3, DP / 2 - 0.3, 0.2);
-function buildNav() {
-  DESKS.forEach((dep, i) => {
+function buildNav(list) {
+  list.forEach((dep, i) => {
     const col = i % 5, row = Math.floor(i / 5);
     const x = -10.2 + col * 3.45, z = -4.3 + row * 5.3;
     nav.rect(x - 1.16, z - 0.6, x + 1.16, z + 0.6);           // desk
@@ -640,7 +641,7 @@ async function ownerAvatar() {
   owner.maxSpeed = 1.75;
   owner.status = "guest";
   owner.holder.visible = false;
-  owner.pos.set(1.8, 0, 7.2);
+  owner.pos.set(5.7, 0, 8.3);
   owner.yaw = Math.PI;
   office.add(owner.holder);
   decorate(owner, 1.76);
@@ -726,10 +727,10 @@ async function setWalk(on) {
   closePanel();
   if (on) {
     const o = await ownerAvatar();
-    if (!o.holder.visible) { o.pos.set(1.8, 0, 7.2); o.yaw = Math.PI; o.mode = "stand"; o.holder.visible = true; }
+    if (!o.holder.visible) { o.pos.set(5.7, 0, 8.3); o.yaw = Math.PI; o.mode = "stand"; o.holder.visible = true; }
     const iso = HOME_WIDE.pos.clone().sub(HOME_WIDE.target);
     flyTo(new THREE.Vector3(o.pos.x, 0.9, o.pos.z), window.innerWidth <= 820 ? 2.6 : 2.2, true, iso);
-    o.walkTo(1.8, 4.6, nav);
+    o.walkTo(5.6, 6.6, nav);
   } else {
     if (seated && window.AmeerChat) window.AmeerChat.close();
     if (owner) owner.holder.visible = false;
@@ -806,9 +807,19 @@ function tag(dep, x, z) {
 }
 
 const deskById = {};
+// Product desks first, then the external agents (Manus, ChatGPT, Gemini, ...),
+// then one empty "+ hire" desk. Up to three rows of five.
+let deskList = DESKS;
 async function buildDesks() {
+  let ext = [];
+  try {
+    const r = await fetch("/api/agents", { cache: "no-store", credentials: "same-origin" });
+    if (r.ok) ext = ((await r.json()).agents || []).filter((a) => a.ext).slice(0, 15 - DESKS.filter(Boolean).length - 1);
+  } catch (e) { /* the office still opens without them */ }
+  deskList = [...DESKS.filter(Boolean), ...ext, null];
+  buildNav(deskList);
   const jobs = [];
-  DESKS.forEach((dep, i) => {
+  deskList.forEach((dep, i) => {
     const col = i % 5, row = Math.floor(i / 5);
     const x = -10.2 + col * 3.45, z = -4.3 + row * 5.3;
     const d = deskMesh(dep ? dep.color : "#2a2f45", !!dep);
@@ -885,6 +896,11 @@ function claudeNumbers() {
 }
 
 async function load() {
+  // fresh status of the external agents' desks
+  fetch("/api/agents", { cache: "no-store", credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null)).then((j) => {
+    (j?.agents || []).filter((a) => a.ext && deskById[a.id]).forEach((a) => Object.assign(deskById[a.id].dep, a));
+    apply();
+  }).catch(() => {});
   try {
     const r = await fetch("/api/state", { cache: "no-store", credentials: "same-origin" });
     if (!r.ok) throw new Error(r.status);
@@ -902,7 +918,13 @@ function apply() {
   for (const id in deskById) {
     const d = deskById[id], dep = d.dep;
     let st = "typing", line = "", alert = false, ok = true;
-    if (dep.ai) {
+    if (dep.ext) {
+      // external agent: what it last reported, or how it is connected
+      const s = dep.status, fresh = s && within(s.at, 1 / 12);
+      line = fresh ? s.text : dep.provider === "key" ? (dep.lastSeen ? `${t("seen")} ${ago(dep.lastSeen)}` : t("notYet")) : dep.ready ? t(dep.provider) : t("needsKey");
+      st = fresh ? (s.state === "blocked" ? "waving" : s.state === "idle" ? "idle" : "typing") : dep.provider === "key" && !dep.lastSeen ? "sleeping" : "idle";
+      alert = fresh && s.state === "blocked";
+    } else if (dep.ai) {
       const n = claudeNumbers();
       line = `${nf(n.c7)} ${t("commits")} · ${nf(n.sessions)} ${t("sessions")}`;
       st = n.today ? "typing" : n.c7 ? "idle" : "sleeping";
@@ -973,7 +995,13 @@ function openDesk(id) {
   const dep = d.dep;
   if (!walkMode) flyTo(new THREE.Vector3(d.x, 1, d.z + 0.5), 2.2);
   let html = "";
-  if (dep.ai) {
+  if (dep.ext) {
+    html += row(t("provider"), esc(dep.provider === "key" ? t("extAgent") : dep.provider === "openai" ? "ChatGPT" : dep.provider === "gemini" ? "Gemini" : "Manus"));
+    if (dep.model) html += row(t("model"), `<span dir="ltr">${esc(dep.model)}</span>`);
+    if (dep.lastSeen) html += row(t("seen"), esc(ago(dep.lastSeen)));
+    if (dep.status?.text) html += `<p class="last">${esc(dep.status.text)}<br><small>${esc(ago(dep.status.at))}</small></p>`;
+    html += `<a class="pbtn ghost" href="/#agents">${esc(t("manageExt"))}</a>`;
+  } else if (dep.ai) {
     const n = claudeNumbers();
     html += row(t("claude7"), nf(n.c7)) + row(t("today"), nf(n.today)) + row(t("sessions"), nf(n.sessions));
     if (n.last) html += `<p class="last">${esc(n.last.title)}<br><small>${esc(n.last.repos.join(" · "))} · ${esc(ago(n.last.last))}</small></p>`;

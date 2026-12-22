@@ -211,6 +211,25 @@ pre { background: #070912; border: 1px solid var(--line); border-radius: 10px; p
   .dock button, .dock .hq-link { flex: 1 1 0; min-width: 0; padding: 4px 2px; font-size: 10px; text-align: center; }
 }
 
+/* ---------- agents from outside (ext.js) ---------- */
+.ext { margin-top: 16px; }
+.ext-prov { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.ext-prov .pill { padding: 4px 10px; border-radius: 999px; font-size: 12px; background: rgba(255, 159, 28, 0.14); color: #ffc078; border: 1px solid rgba(255, 159, 28, 0.35); }
+.ext-prov .pill.ok { background: rgba(61, 220, 132, 0.12); color: #9fe3b8; border-color: rgba(61, 220, 132, 0.35); }
+.ext-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; margin-bottom: 10px; }
+.ext-list .agent { flex-wrap: wrap; }
+.ext-list .agent .ag-t { flex: 1 1 calc(100% - 60px); }
+.ext-list .agent .btn { flex: 1; }
+.btn.ghost { background: transparent; border-color: var(--line2, rgba(255,255,255,.15)); color: var(--mut); }
+.ext-form { display: grid; gap: 8px; max-width: 520px; }
+.ext-form label { display: grid; gap: 4px; font-size: 12.5px; color: var(--mut); }
+.ext-form input, .ext-form select { min-height: 42px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.14); background: #0f1120; color: inherit; font: inherit; padding: 0 10px; }
+.ext-key { grid-template-columns: minmax(0, 1fr); min-width: 0; overflow: hidden; padding: 12px; margin-bottom: 10px; border-radius: 14px; background: rgba(201, 162, 75, 0.1); border: 1px solid rgba(201, 162, 75, 0.45); display: grid; gap: 8px; }
+.ext-key .warn { margin: 0; color: #f1d792; font-weight: 600; }
+.ext-l { grid-template-columns: minmax(0, 1fr); min-width: 0; display: grid; gap: 4px; font-size: 12px; color: var(--mut); }
+.ext-v { min-width: 0; display: flex; gap: 6px; align-items: center; }
+.ext-v code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; padding: 8px; border-radius: 8px; background: #0b0d17; color: #e9ecff; font-size: 12px; }
+
 /* ---------- responsive ---------- */
 @media (max-width: 1100px) {
   .hero { grid-template-columns: 1fr 1fr; }
