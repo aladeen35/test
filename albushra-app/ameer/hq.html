@@ -21,7 +21,13 @@
   <div class="kpis" id="kpis"></div>
 </header>
 <div class="main">
-  <div id="stage" class="stage"></div>
+  <div id="stage" class="stage">
+    <div class="play" id="play">
+      <button type="button" class="pbtn-g" id="walk-btn" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M13.5 5.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM9.8 8.9 7 23h2.1l1.8-8 2.1 2v6h2v-7.5l-2.1-2 .6-3A7.3 7.3 0 0 0 19 13v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1L6 8.3V13h2V9.6z"/></svg><span data-t="walk"></span></button>
+      <div class="emotes"><button type="button" class="pbtn-g" data-emote="wave" data-t="waveE"></button><button type="button" class="pbtn-g" data-emote="clap" data-t="clapE"></button></div>
+      <p class="hint" data-t="walkHint"></p>
+    </div>
+  </div>
   <nav class="nav" id="nav" aria-label="Menu"></nav>
   <section class="feed-box">
     <h3 data-t="activity"></h3>
