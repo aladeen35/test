@@ -332,6 +332,15 @@ const RELAY_TOOLS = [
     },
   },
   {
+    name: "answer_meeting",
+    description: "Answer a meeting question (order kind \"meeting\") in the name of the product agents, one answer each from that department's point of view. Agents with nothing useful to add can be left out; the order closes by itself.",
+    inputSchema: {
+      type: "object",
+      properties: { order: { type: "string", description: "id of the meeting order" }, answers: { type: "array", items: { type: "object", properties: { agent: { type: "string" }, text: { type: "string" } }, required: ["agent", "text"], additionalProperties: false } } },
+      required: ["order", "answers"], additionalProperties: false,
+    },
+  },
+  {
     name: "save_instructions",
     description: "Replace a product agent's standing instructions when the owner gives it a lasting rule. Pass the complete new text, merged with the current one.",
     inputSchema: { type: "object", properties: { agent: { type: "string" }, instructions: { type: "string" } }, required: ["agent", "instructions"], additionalProperties: false },
@@ -341,6 +350,18 @@ async function relayTool(env, name, args) {
   const team = await extList(env);
   if (name === "list_team") {
     return { ok: true, data: { product_agents: DESKS.filter(Boolean).map((d) => ({ id: d.id, name: d.name.ar, repo: d.repo || "" })), workers: team.map((a) => ({ id: a.id, name: a.name, responsibility: roleOf(a) })) } };
+  }
+  if (name === "answer_meeting") {
+    const [orders, meetings] = await Promise.all([env.AMEER.get("orders", { type: "json" }), env.AMEER.get("meetings", { type: "json" })]);
+    const o = (orders || []).find((x) => x.id === args.order && x.kind === "meeting"), m = o && (meetings || []).find((x) => x.id === o.meeting);
+    const good = m && Array.isArray(args.answers) ? args.answers.filter((a) => a && m.agents.includes(a.agent) && clip(a.text, 1500).trim()) : [];
+    if (!good.length) return { ok: false, error: "unknown meeting order, or no valid answers" };
+    const at = new Date().toISOString();
+    good.forEach((a) => (m.answers[a.agent] = { text: clip(a.text, 1500).trim(), at }));
+    m.agents = m.agents.filter((a) => m.answers[a]);
+    o.status = "done"; o.result = { text: "", at, by: o.assignee };
+    await Promise.all([env.AMEER.put("orders", JSON.stringify(orders)), env.AMEER.put("meetings", JSON.stringify(meetings))]);
+    return { ok: true, data: `${good.length} answers shown in the meeting room.` };
   }
   const d = DESKS.find((x) => x && x.id === args.agent);
   if (!d) return { ok: false, error: "unknown product agent" };

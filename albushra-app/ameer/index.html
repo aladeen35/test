@@ -40,6 +40,21 @@
       <div class="tiles" id="tiles"></div>
     </section>
 
+    <section data-view="tasks" class="view" hidden>
+      <div id="task-board"></div>
+      <h2 class="sec"><span data-t="notes"></span></h2>
+      <form class="note-form" id="note-form">
+        <input id="note-text" maxlength="500" autocomplete="off" required>
+        <button class="btn" type="submit" data-t="add"></button>
+      </form>
+      <ul class="notes" id="notes"></ul>
+    </section>
+
+    <section data-view="more" class="view" hidden>
+      <h2 class="sec"><span data-t="more"></span></h2>
+      <div class="more" id="more"></div>
+    </section>
+
     <section data-view="claude" class="view" hidden>
       <h2 class="sec"><span data-t="sessions"></span></h2>
       <div class="sessions" id="sessions"></div>
@@ -55,6 +70,7 @@
 
     <section data-view="devices" class="view" hidden>
       <h2 class="sec"><span data-t="devices"></span></h2>
+      <div class="card phone-app" id="phone-app"></div>
       <div class="devices" id="devices"></div>
       <div class="card setup" id="setup"></div>
     </section>
@@ -64,17 +80,8 @@
       <p class="muted agents-hint" data-t="agentsHint"></p>
       <div class="agents" id="agent-list"></div>
       <div id="ext-agents" class="ext"></div>
-      <div id="work-orders"></div>
     </section>
 
-    <section data-view="notes" class="view" hidden>
-      <h2 class="sec"><span data-t="notes"></span></h2>
-      <form class="note-form" id="note-form">
-        <input id="note-text" maxlength="500" autocomplete="off" required>
-        <button class="btn" type="submit" data-t="add"></button>
-      </form>
-      <ul class="notes" id="notes"></ul>
-    </section>
   </main>
 
   <footer class="foot">
@@ -87,6 +94,7 @@
 <nav class="dock" id="dock" aria-label="Sections"></nav>
 <script src="/chat.js" defer></script>
 <script src="/ext.js" defer></script>
+<script src="/tasks.js" defer></script>
 <script src="/ameer.js" defer></script>
 </body>
 </html>

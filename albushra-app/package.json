@@ -10,7 +10,7 @@
     "dns:sync": "node scripts/dns-sync.mjs",
     "verify": "node scripts/verify.mjs",
     "verify:origins": "node scripts/verify.mjs --origins",
-    "test": "node scripts/ameer-bundle.mjs && node --test tests/registry.test.mjs tests/ameer.test.mjs tests/agents.test.mjs tests/external.test.mjs",
+    "test": "node scripts/ameer-bundle.mjs && node --test tests/registry.test.mjs tests/ameer.test.mjs tests/agents.test.mjs tests/external.test.mjs tests/app.test.mjs",
     "ameer:collect": "node scripts/ameer-collect.mjs"
   },
   "devDependencies": {

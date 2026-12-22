@@ -211,6 +211,39 @@ pre { background: #070912; border: 1px solid var(--line); border-radius: 10px; p
   .dock button, .dock .hq-link { flex: 1 1 0; min-width: 0; padding: 4px 2px; font-size: 10px; text-align: center; }
 }
 
+/* ---------- dock, more, phone app ---------- */
+.dock button { position: relative; } .badge { position: absolute; top: 3px; inset-inline-end: 14px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; display: grid; place-items: center; background: #ff4d6d; color: #fff; font: 700 11px var(--display, system-ui); font-style: normal; }
+.more { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.more .card { display: grid; gap: 6px; text-align: start; color: inherit; font: inherit; cursor: pointer; text-decoration: none; min-height: 118px; align-content: start; } .more svg { width: 26px; height: 26px; fill: #C9A24B; } .more small { color: var(--mut); }
+.phone-app { display: grid; gap: 10px; margin-bottom: 12px; border-color: rgba(201, 162, 75, 0.45); } .phone-app h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; } .phone-app h3 svg { width: 20px; height: 20px; fill: #C9A24B; } .phone-app p { margin: 0; font-size: 13px; }
+.ph { display: flex; align-items: center; gap: 10px; } .ph small { flex: 1; color: var(--mut); } .pair { display: grid; gap: 8px; } .pair .code { font-size: 20px; letter-spacing: 1px; user-select: all; }
+.agent .av img { width: 100%; height: 100%; border-radius: 50%; object-fit: contain; background: #fff; }
+
+/* ---------- task board (tasks.js) ---------- */
+.tbar { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
+.tnew { flex: none; min-height: 44px; padding: 0 16px; border-radius: 12px; border: 0; background: linear-gradient(90deg, #A8832F, #D2AE5B); color: #13294B; font: 700 14px var(--display, system-ui); cursor: pointer; }
+.tfil { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 4px; } .tfil button { flex: 0 0 auto; height: 40px; min-width: 40px; padding: 0; border-radius: 12px; border: 2px solid transparent; background: #171a2c; color: inherit; font: 600 12px inherit; font-family: inherit; cursor: pointer; opacity: 0.7; } .tfil button:first-child { padding: 0 12px; } .tfil button.on { border-color: #C9A24B; opacity: 1; }
+.tfil img, .tfil i, .tl img, .tl i { width: 34px; height: 34px; border-radius: 10px; background: #fff; object-fit: contain; display: grid; place-items: center; font: 800 16px var(--display, system-ui); font-style: normal; color: #fff; } .tfil i, .tl i { background: var(--c); }
+.tform { display: grid; gap: 10px; margin-bottom: 14px; } .tform label { display: grid; gap: 4px; font-size: 12.5px; color: var(--mut); } .tform input, .tform textarea, .tform select, .tact select { width: 100%; min-height: 44px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.14); background: #0f1120; color: var(--tx); font: inherit; padding: 8px 10px; } .trow { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.k-you { --k: #ff9f1c; } .k-todo { --k: #5b7cff; } .k-doing { --k: #9b6bff; } .k-done { --k: #3ddc84; }
+.ttabs { display: none; }
+.tcols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.tcol { background: rgba(255, 255, 255, 0.03); border: 1px solid var(--line); border-top: 3px solid var(--k); border-radius: 16px; padding: 12px 10px; }
+.tcol h3 { margin: 0 4px 10px; font: 700 15px var(--display, system-ui); color: var(--k); } .tcol h3 small { display: block; margin-top: 2px; font: 400 11.5px inherit; font-family: inherit; color: var(--mut); }
+.tcol ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.tcard { background: #161930; border: 1px solid var(--line); border-inline-start: 4px solid var(--c); border-radius: 14px; overflow: hidden; }
+.thead { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 58px; padding: 10px; background: none; border: 0; color: inherit; font: inherit; text-align: start; cursor: pointer; text-decoration: none; }
+.tt { flex: 1; min-width: 0; } .tt b { display: block; font-size: 14px; line-height: 1.45; } .tt small { color: var(--mut); font-size: 11.5px; }
+.thead em { flex: none; font: 600 11px inherit; font-family: inherit; font-style: normal; padding: 2px 8px; border-radius: 999px; background: rgba(91, 124, 255, 0.2); color: #b9c6ff; } .thead em.hot { background: rgba(255, 77, 109, 0.18); color: #ff9db0; }
+.tact { display: flex; gap: 8px; padding: 0 10px 10px; } .tgo { flex: none; min-height: 44px; padding: 0 18px; border-radius: 10px; border: 0; background: #C9A24B; color: #13294B; font: 700 13px inherit; font-family: inherit; cursor: pointer; }
+.tbody { padding: 0 12px 12px; font-size: 13px; color: #cfd3ee; overflow-wrap: anywhere; } .tbody p { margin: 0 0 8px; } .tres { padding: 10px; border-radius: 10px; background: rgba(61, 220, 132, 0.08); } .tres b { color: #9fe3b8; } .tres p { margin: 4px 0 0; } .tres a { color: #9fc0ff; }
+.tbtns { display: flex; gap: 6px; margin-top: 10px; } .tbtns button { flex: 1; min-height: 40px; border-radius: 10px; border: 1px solid var(--line); background: #1e2140; color: inherit; font: 600 12.5px inherit; font-family: inherit; cursor: pointer; } .tbtns .del { color: #ff9db0; }
+.tempty { padding: 18px; text-align: center; color: var(--mut); font-size: 13px; }
+@media (max-width: 900px) {
+  .ttabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; } .ttabs button { display: grid; justify-items: center; gap: 2px; min-height: 62px; padding: 6px 2px; border-radius: 14px; border: 1px solid var(--line); background: #161930; color: var(--mut); font: 600 11.5px inherit; font-family: inherit; cursor: pointer; } .ttabs b { font-size: 20px; color: var(--k); } .ttabs button[aria-selected="true"] { border-color: var(--k); color: var(--tx); box-shadow: inset 0 -3px 0 var(--k); }
+  .tcols { grid-template-columns: minmax(0, 1fr); } .tcol { display: none; } .tcol.on { display: block; }
+}
+
 /* ---------- agents from outside (ext.js) ---------- */
 .ext { margin-top: 16px; }
 .ext-prov { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }

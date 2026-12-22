@@ -82,7 +82,8 @@
   function paint() {
     var a = cur.agent;
     el.style.setProperty("--c", a.color);
-    el.querySelector(".av").textContent = nm(a).trim().replace(/^ال/, "").charAt(0);
+    var av = el.querySelector(".av");
+    if (opts.logo) { av.innerHTML = '<img alt="" src="' + esc(opts.logo) + '">'; } else av.textContent = nm(a).trim().replace(/^ال/, "").charAt(0);
     el.querySelector(".who b").textContent = nm(a);
     el.querySelector(".who small").textContent = a.repo ? a.repo : a.ai ? "AI" : "";
     el.querySelector(".rules textarea").value = cur.rules || "";

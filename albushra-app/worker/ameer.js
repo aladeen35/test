@@ -19,9 +19,14 @@
 import ASSETS from "./ameer-assets.js";
 import { agentsApi } from "./agents.js";
 import { extOwnerApi } from "./external.js";
+import { officeApi } from "./office.js";
+import { appIdentity, appPublic, appOwnerApi } from "./appauth.js";
 
 export const AMEER_SUB = "ameer";
 const MAX_BODY = 2_000_000;
+// The public site on Cloudflare Pages. Its own origin, because a Worker cannot fetch
+// a host that is routed to itself. Keep in step with hub.pagesOrigin in the registry.
+export const HUB = "https://albushra-app.pages.dev";
 const DEVICE_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 
 export async function ameerHost(request, env, url, accessIdentity) {
@@ -34,8 +39,31 @@ export async function ameerHost(request, env, url, accessIdentity) {
   if (!owners.length) return locked(503, "اللوحة مقفلة: لم يُضبط بريد المالك بعد (AMEER_OWNER_EMAILS)", "Locked: AMEER_OWNER_EMAILS is not set");
   if (!owners.includes(String(who).toLowerCase())) return locked(403, "هذا الحساب غير مصرّح له", "This account is not allowed");
 
+  if (url.pathname === "/logout") return Response.redirect(url.origin + "/cdn-cgi/access/logout", 302);
+  return serve(request, env, url, who);
+}
+
+// hq.albushra.app: the same dashboard for the owner's Android app, opened with the
+// phone's fingerprint instead of Cloudflare Access (worker/appauth.js).
+export async function ameerApp(request, env, url) {
+  if (url.pathname.startsWith("/app/")) return appPublic(request, env, url.pathname);
+  const who = await appIdentity(request, env);
+  if (url.pathname === "/logout") return new Response(null, { status: 401, headers: { "set-cookie": "__Host-amr=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict", "cache-control": "no-store" } });
+  if (!who) return locked(401, "افتح هذه الصفحة من تطبيق «أمير»", "Open this from the Ameer app");
+  return serve(request, env, url, who);
+}
+
+async function serve(request, env, url, who) {
   const p = url.pathname;
   if (p.startsWith("/api/")) return api(request, env, p, who);
+
+  // public pictures and 3D characters, passed through so they are same-origin
+  const pub = /^\/hq-assets\/((?:hq|icons)\/[\w./-]+\.(?:glb|webp|svg|png))$/.exec(p);
+  if (pub && request.method === "GET" && !p.includes("..")) {
+    const r = await fetch(`${HUB}/${pub[1]}`, { cf: { cacheEverything: true, cacheTtl: 86400 } });
+    if (!r.ok) return text("Not found", 404);
+    return new Response(r.body, { headers: { "content-type": r.headers.get("content-type") || "application/octet-stream", "cache-control": "private, max-age=604800", "x-content-type-options": "nosniff" } });
+  }
 
   const asset = ASSETS[p === "/" ? "/index.html" : p];
   if (!asset || request.method !== "GET") return text("Not found", 404);
@@ -52,7 +80,7 @@ export async function ameerHost(request, env, url, accessIdentity) {
         "default-src 'self'; img-src 'self' data: blob: https://albushra.app https://avatars.githubusercontent.com; " +
         // 'wasm-unsafe-eval': the meshopt decoder of the 3D HQ characters (no JS eval).
         "style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' 'wasm-unsafe-eval'; " +
-        "connect-src 'self' https://api.open-meteo.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+        "connect-src 'self' blob: data: https://api.open-meteo.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     },
   });
 }
@@ -91,6 +119,8 @@ async function api(request, env, p, who) {
   }
 
   if (p === "/api/ext") return extOwnerApi(request, env, p, json);
+  if (p === "/api/app") return appOwnerApi(request, env, p, json);
+  if (p === "/api/look" || p === "/api/meetings") return officeApi(request, env, p, json);
 
   if (p === "/api/agents" || p === "/api/orders" || p.startsWith("/api/agents/")) {
     const res = await agentsApi(request, env, p, json);

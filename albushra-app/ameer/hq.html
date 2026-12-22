@@ -27,6 +27,8 @@
       <div class="emotes"><button type="button" class="pbtn-g" data-emote="wave" data-t="waveE"></button><button type="button" class="pbtn-g" data-emote="clap" data-t="clapE"></button></div>
       <p class="hint" data-t="walkHint"></p>
     </div>
+    <div id="stick" class="stick" aria-hidden="true"><i></i></div>
+    <div id="offices" class="offices" role="toolbar"></div>
   </div>
   <nav class="nav" id="nav" aria-label="Menu"></nav>
   <section class="feed-box">
@@ -34,7 +36,7 @@
     <ol id="feed" class="feed"></ol>
   </section>
   <aside id="panel" class="panel" hidden>
-    <header><h3 id="panel-title"></h3><button type="button" class="ibtn" id="panel-close" aria-label="إغلاق"><svg viewBox="0 0 24 24"><path d="M18.3 5.7 12 12l6.3 6.3-1.4 1.4L10.6 13.4 4.3 19.7 2.9 18.3 9.2 12 2.9 5.7 4.3 4.3l6.3 6.3 6.3-6.3z"/></svg></button></header>
+    <header><img id="panel-logo" alt="" width="34" height="34" hidden><h3 id="panel-title"></h3><button type="button" class="ibtn" id="panel-close" aria-label="إغلاق"><svg viewBox="0 0 24 24"><path d="M18.3 5.7 12 12l6.3 6.3-1.4 1.4L10.6 13.4 4.3 19.7 2.9 18.3 9.2 12 2.9 5.7 4.3 4.3l6.3 6.3 6.3-6.3z"/></svg></button></header>
     <div id="panel-body"></div>
   </aside>
   <div id="loader" class="loader"><img src="/brand/mark.png" width="72" height="72" alt=""><span data-t="loading"></span></div>
