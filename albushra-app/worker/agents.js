@@ -20,6 +20,8 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import { DESKS } from "../hq/desks.js";
+import { extList, extAsAgent, extAgentRoute, sendOrder, refreshOrders } from "./external.js";
+import { providerReady } from "./providers.js";
 
 const MODEL = "claude-opus-5-5";
 const AGENTS = DESKS.filter(Boolean);
@@ -36,21 +38,31 @@ export async function agentsApi(request, env, p, json) {
   const now = new Date().toISOString();
 
   if (p === "/api/agents" && request.method === "GET") {
-    const ids = AGENTS.map((d) => d.id);
-    const [rules, logs, orders] = await Promise.all([
+    const ext = (await extList(env)).map(extAsAgent);
+    const ids = [...AGENTS.map((d) => d.id), ...ext.map((a) => a.id)];
+    const [rules, logs, orders0] = await Promise.all([
       Promise.all(ids.map((id) => env.AMEER.get(`agent:${id}:rules`, { type: "json" }))),
       Promise.all(ids.map((id) => env.AMEER.get(`agent:${id}:log`, { type: "json" }))),
       env.AMEER.get("orders", { type: "json" }),
     ]);
-    const agents = agentList().map((a, i) => {
+    const orders = await refreshOrders(env, orders0 || []);
+    const agents = [...agentList(), ...ext].map((a, i) => {
       const last = (logs[i] || []).slice(-1)[0];
-      return { ...a, rules: rules[i]?.text || "", last: last ? { role: last.role, text: last.text.slice(0, 140), at: last.at } : null };
+      return { ...a, ready: a.ext ? providerReady(env, a.provider) : !!env.ANTHROPIC_API_KEY, rules: rules[i]?.text || "", last: last ? { role: last.role, text: last.text.slice(0, 140), at: last.at } : null };
     });
     return json({ ok: true, configured: !!env.ANTHROPIC_API_KEY, agents, orders: orders || [] });
   }
 
   if (p === "/api/orders" && request.method === "POST") {
     const body = await readJson(request);
+    if (body && body.op === "send") {
+      try {
+        const r = await sendOrder(env, body.id, body.to);
+        return r.error ? json({ ok: false, error: r.error }, r.error === "not found" ? 404 : 503) : json({ ok: true, orders: r.orders });
+      } catch (e) {
+        return json({ ok: false, error: e.status === 401 || e.status === 403 ? "bad_key" : e.status === 429 ? "rate_limited" : "api_error" }, 502);
+      }
+    }
     if (!body || !["done", "open", "delete"].includes(body.op)) return json({ ok: false, error: "bad op" }, 400);
     let orders = (await env.AMEER.get("orders", { type: "json" })) || [];
     if (body.op === "delete") orders = orders.filter((o) => o.id !== body.id);
@@ -61,6 +73,7 @@ export async function agentsApi(request, env, p, json) {
 
   const m = /^\/api\/agents\/([a-z0-9-]{1,40})\/(chat|reset|rules)$/.exec(p);
   if (!m) return null;
+  if (m[1].startsWith("x-")) return extAgentRoute(request, env, m[1], m[2], json);
   const dep = byId[m[1]];
   if (!dep) return json({ ok: false, error: "unknown agent" }, 404);
   const K = (s) => `agent:${dep.id}:${s}`;

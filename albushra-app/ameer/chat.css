@@ -48,6 +48,11 @@
 .aorders details { margin-top: 4px; font-size: 12.5px; color: #cfd3ee; }
 .aorders summary { cursor: pointer; color: #8d93b5; }
 .aorders details p { margin: 6px 0 0; unicode-bidi: plaintext; }
+.ao-r summary { color: #9fe3b8; }
+.ao-r p { overflow-wrap: anywhere; }
+.ao-s { display: flex; gap: 6px; margin-top: 8px; }
+.ao-s select { flex: 1; min-height: 36px; border-radius: 9px; border: 1px solid rgba(255, 255, 255, 0.12); background: #0f1120; color: inherit; font: inherit; padding: 0 8px; }
+.ao-s button { min-height: 36px; padding: 0 12px; border-radius: 9px; border: 0; background: #C9A24B; color: #13294B; font: 700 12px inherit; font-family: inherit; cursor: pointer; }
 .ao-b { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .ao-b button, .ao-b a { min-height: 34px; display: inline-flex; align-items: center; padding: 0 10px; border-radius: 9px; border: 1px solid rgba(255, 255, 255, 0.1); background: #1e2136; color: #e3e6fb; font: 600 12px inherit; font-family: inherit; cursor: pointer; text-decoration: none; }
 

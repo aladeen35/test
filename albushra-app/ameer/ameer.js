@@ -361,12 +361,13 @@
     if (!window.AmeerChat) return;
     window.AmeerChat.list().then(function (j) {
       if (!j.ok) return;
-      $("agent-list").innerHTML = (j.configured ? "" : '<p class="banner">' + esc(t("chatOff")) + "</p>") + j.agents.map(function (a) {
+      $("agent-list").innerHTML = (j.configured ? "" : '<p class="banner">' + esc(t("chatOff")) + "</p>") + j.agents.filter(function (a) { return !a.ext; }).map(function (a) {
         var last = a.last ? (a.last.role === "me" ? "← " : "") + a.last.text : t("noChat");
         return '<div class="card agent" style="--c:' + esc(a.color) + '"><span class="av">' + esc(a.name[lang].replace(/^ال/, "").charAt(0)) + '</span><div class="ag-t"><b>' + esc(a.name[lang]) + "</b><small>" + esc(last) + "</small>" +
           (a.rules ? '<em class="ag-r">' + esc(t("hasRules")) + "</em>" : "") + '</div><button type="button" class="btn" data-chat="' + esc(a.id) + '">' + esc(t("talk")) + "</button></div>";
       }).join("");
       window.AmeerChat.orders($("work-orders"), load);
+      if (window.AmeerExt) window.AmeerExt.render($("ext-agents"), function () { window.AmeerChat.orders($("work-orders"), load); });
     });
   }
 

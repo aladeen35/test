@@ -11,6 +11,7 @@ import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import { CSS2DRenderer, CSS2DObject } from "three/examples/jsm/renderers/CSS2DRenderer.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { DESKS } from "./desks.js";
+import { makeRig, Person, Nav } from "./people.js";
 import { floorTexture, wallTexture, radial, skyline, rugTexture } from "./textures.js";
 
 const $ = (id) => document.getElementById(id);
@@ -40,7 +41,10 @@ const T = {
   hireMsg: ["مكتب فارغ: أضف منتجًا أو وكيلًا جديدًا هنا لاحقًا.", "Empty desk: a new product or agent can sit here."],
   summary: ["الملخص", "Summary"], needsYou: ["يحتاج قرارك", "Needs you"], allGood: ["كل شيء يعمل", "All good"], router: ["الموجّه", "Router"],
   lastSync: ["آخر مزامنة", "Last sync"], online: ["متصل", "Online"],
-  sit: ["اجلس وتحدّث مع الوكيل", "Sit and talk to the agent"], you: ["أنت", "You"], workOrders: ["أوامر العمل", "Work orders"],
+  sit: ["اجلس وتحدّث مع الوكيل", "Sit and talk to the agent"], walk: ["تجوّل في المقر", "Walk around"], walkEnd: ["إنهاء التجوّل", "Stop walking"],
+  hello: ["أهلًا!", "Hi!"], seen: ["آخر اتصال", "seen"], notYet: ["لم يتصل بعد", "not connected yet"], needsKey: ["ينتظر مفتاحه", "needs its key"],
+  openai: ["ChatGPT جاهز", "ChatGPT ready"], gemini: ["Gemini جاهز", "Gemini ready"], manus: ["Manus جاهز", "Manus ready"], extAgent: ["وكيل من الخارج", "External agent"],
+  manageExt: ["إدارة الوكلاء والمفاتيح", "Manage agents & keys"], provider: ["الربط", "Connection"], model: ["النموذج", "Model"], waveE: ["لوّح", "Wave"], clapE: ["صفّق", "Clap"], walkHint: ["المس الأرض للمشي، والمس كرسيًا ذهبيًا للجلوس مع وكيل.", "Tap the floor to walk; tap a gold chair to sit with an agent."], you: ["أنت", "You"], workOrders: ["أوامر العمل", "Work orders"],
   sitHint: ["اجلس في الكرسي الذهبي بجانب أي وكيل لتعطيه تعليمات وأوامر جديدة.", "Sit in the gold chair next to any agent to give it new instructions and commands."],
 };
 const t = (k) => (T[k] ? T[k][lang === "en" ? 1 : 0] : k);
@@ -205,6 +209,7 @@ function buildRoom() {
   planter(X0 + 0.9, 7.6); planter(-1.6, Z0 + 0.9); planter(12.1, Z0 + 0.9); planter(X0 + 0.9, -1.6);
   managerRoom();
   meetingRoom();
+  coffeeBar();
   [[-8.5, -1.3], [-1.6, -1.3]].forEach(([x, z]) => chandelier(x, 4.1, z));
 }
 
@@ -383,7 +388,7 @@ function deskMesh(color, guest = false) {
     [[-0.26, -0.24], [0.26, -0.24], [-0.26, 0.24], [0.26, 0.24]].forEach(([a, b]) => add(gc, new THREE.CylinderGeometry(0.025, 0.025, 0.56, 6), gold, a, 0.28, b));
     g.add(gc);
   }
-  return { g, screen, screenM, gc };
+  return { g, screen, screenM, gc, ch };
 }
 
 function managerRoom() {
@@ -458,86 +463,9 @@ const loadModel = (k) => (models[k] ||= loader.loadAsync(`/models/${k}.glb`));
 const SKIN = ["#C68A5B", "#A86B45", "#8D5A3B", "#B37A52"];
 const employees = [];
 
-function makeRig(obj) {
-  obj.updateMatrixWorld(true);
-  const inv = obj.getWorldQuaternion(new THREE.Quaternion()).invert();
-  const B = {};
-  obj.traverse((o) => { if (o.isBone) B[o.name.replace(/[.:]/g, "")] = o; });
-  const rest = {}, pm = {}, pmi = {};
-  for (const k in B) {
-    const b = B[k];
-    rest[k] = b.quaternion.clone();
-    const m = inv.clone().multiply(b.parent.getWorldQuaternion(new THREE.Quaternion()));
-    pm[k] = m;
-    pmi[k] = m.clone().invert();
-  }
-  const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
-  // rotation in model space (x: pitch forward/back, y: twist, z: roll)
-  function set(k, rx = 0, ry = 0, rz = 0) {
-    const b = B[k];
-    if (!b) return;
-    qa.setFromAxisAngle(Z, rz);
-    qb.setFromAxisAngle(X, rx).multiply(qa);
-    if (ry) { qa.setFromAxisAngle(Y, ry); qb.premultiply(qa); }
-    b.quaternion.copy(pmi[k]).multiply(qb).multiply(pm[k]).multiply(rest[k]);
-  }
-  return { B, set };
-}
-
-function seat(rig) {
-  rig.set("UpperLegL", -1.5); rig.set("UpperLegR", -1.5);
-  rig.set("LowerLegL", 1.5); rig.set("LowerLegR", 1.5);
-}
-// Poses: typing (forearms on the keyboard), waving (needs you), sleeping (no activity), idle.
-function pose(e, tm) {
-  const r = e.rig, s = e.talk ? e.talk : e.state, ph = e.phase;
-  if (e.talk) return talkPose(e, tm);
-  const br = RM ? 0 : Math.sin(tm * 1.6 + ph) * 0.02;
-  seat(r);
-  if (s === "sleeping") {
-    r.set("UpperArmL", -1.0, 0, -0.5); r.set("UpperArmR", -1.0, 0, 0.5);
-    r.set("LowerArmL", -1.6, 0.6); r.set("LowerArmR", -1.6, -0.6);
-    r.set("Torso", 0.45); r.set("Chest", 0.25); r.set("Head", 0.55 + br, 0, 0.25);
-    return;
-  }
-  r.set("Torso", 0.08 + br); r.set("Chest", br);
-  if (s === "waving" && !RM) {
-    r.set("UpperArmL", -0.9, 0, -0.55); r.set("LowerArmL", -0.9);
-    r.set("UpperArmR", 0.1, 0, 2.6 + Math.sin(tm * 7 + ph) * 0.25); r.set("LowerArmR", 0, 0, 0.4 + Math.sin(tm * 7 + ph) * 0.35);
-    r.set("Head", -0.1, Math.sin(tm * 1.2) * 0.2);
-    return;
-  }
-  const k = s === "typing" && !RM ? 1 : 0;
-  r.set("UpperArmL", -0.95 + Math.sin(tm * 14 + ph) * 0.05 * k, 0, -0.55);
-  r.set("UpperArmR", -0.95 + Math.sin(tm * 14 + ph + 1.7) * 0.05 * k, 0, 0.55);
-  r.set("LowerArmL", -0.95, 0.5); r.set("LowerArmR", -0.95, -0.5);
-  r.set("Head", 0.12 + br * 2, k ? Math.sin(tm * 0.5 + ph) * 0.15 : 0);
-}
-
-// Chatting: the employee turns its head to the guest chair; "thinking" = typing on
-// the keyboard while the reply is generated, "reply" = a short open-hand gesture.
-function talkPose(e, tm) {
-  const r = e.rig, ph = e.phase;
-  seat(r);
-  const br = RM ? 0 : Math.sin(tm * 1.6 + ph) * 0.02;
-  r.set("Torso", 0.05 + br); r.set("Chest", br);
-  const thinking = e.talk === "thinking";
-  const k = thinking && !RM ? 1 : 0;
-  r.set("UpperArmL", -0.95 + Math.sin(tm * 14 + ph) * 0.05 * k, 0, -0.55);
-  r.set("LowerArmL", -0.95, 0.5);
-  if (e.talk === "reply" && !RM && tm < e.gestureUntil) {
-    const w = Math.sin(tm * 3) * 0.15;
-    r.set("UpperArmR", -0.6, 0, 1.0 + w); r.set("LowerArmR", -0.8, -0.4);
-  } else {
-    r.set("UpperArmR", -0.95 + Math.sin(tm * 14 + ph + 1.7) * 0.05 * k, 0, 0.55); r.set("LowerArmR", -0.95, -0.5);
-  }
-  r.set("Head", thinking ? 0.18 : 0.02 + br, e.lookYaw ?? 0, 0);
-}
-
-async function spawn(dep, i, x, z) {
-  const gltf = await loadModel(dep.kind);
-  const obj = SkeletonUtils.clone(gltf.scene);
-  const skin = SKIN[i % SKIN.length];
+/* ---------- people ---------- */
+const blobTex = new THREE.CanvasTexture(radial("rgba(0,0,0,0.42)", "rgba(0,0,0,0)"));
+function dress(obj, skin, suit) {
   obj.traverse((o) => {
     if (!o.isMesh) return;
     o.castShadow = true;
@@ -545,83 +473,238 @@ async function spawn(dep, i, x, z) {
     const n = o.material.name;
     o.material = o.material.clone();
     if (/^Skin/.test(n)) o.material.color.set(skin);
-    else if (/^(Suit|Black)$/.test(n)) o.material.color.set(dep.color);
+    else if (/^(Suit|Black)$/.test(n)) o.material.color.set(suit);
     else if (/Hair|Eyebrows/.test(n)) o.material.color.set("#1B1410");
     else if (n === "Tie") o.material.color.set("#C9A24B");
     o.material.roughness = Math.max(0.5, o.material.roughness ?? 0.8);
   });
-  // the light characters are 1.86 m tall natively (as in the museum); sit on the chair facing the monitor (-z)
-  obj.scale.setScalar((dep.kind === "woman" ? 1.66 : 1.76) / 1.86);
-  obj.rotation.y = Math.PI;
-  const holder = new THREE.Group();
-  holder.add(obj);
-  holder.position.set(x, 0.12, z + 0.98);
-  office.add(holder);
-  const rig = makeRig(obj);
-  const e = { dep, obj, holder, rig, state: "idle", phase: i * 1.37 };
-  pose(e, 0);
+}
+// soft contact shadow + a small speech bubble above the head
+function decorate(p, height) {
+  const blob = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false }));
+  blob.rotation.x = -Math.PI / 2;
+  blob.renderOrder = 1;
+  p.holder.add(blob);
+  p.blob = blob;
+  const el = document.createElement("span");
+  el.className = "bub";
+  el.hidden = true;
+  const o = new CSS2DObject(el);
+  o.position.set(0, height + 0.25, 0);
+  p.holder.add(o);
+  p.bubble = el;
+}
+async function spawn(dep, i, x, z, chair) {
+  const gltf = await loadModel(dep.kind);
+  const obj = SkeletonUtils.clone(gltf.scene);
+  dress(obj, SKIN[i % SKIN.length], dep.color);
+  // the light characters are 1.86 m tall natively (as in the museum)
+  const h = dep.kind === "woman" ? 1.66 : 1.76;
+  obj.scale.setScalar(h / 1.86);
+  const seat = {
+    pos: new THREE.Vector3(x, 0.12, z + 0.98), yaw: Math.PI, stand: new THREE.Vector3(x - 0.72, 0, z + 1.25),
+    chair, chairPos: chair.position.clone(), chairYaw: chair.rotation.y, chairSlide: new THREE.Vector3(0, 0, 1),
+  };
+  const e = new Person({ obj, rig: makeRig(obj), height: h, seat, seed: i * 7 + 3, rm: RM });
+  e.dep = dep;
+  e.desk = { x, z };
+  office.add(e.holder);
+  decorate(e, h);
   employees.push(e);
   return e;
 }
 
-/* ---------- sitting with an agent (chat) ---------- */
-let guest = null, seated = null;
-async function guestAvatar() {
-  if (guest) return guest;
+/* ---------- walking: the floor plan, trips and the owner's avatar ---------- */
+const nav = new Nav(X0 + 0.3, Z0 + 0.3, W / 2 - 0.3, DP / 2 - 0.3, 0.2);
+function buildNav(list) {
+  list.forEach((dep, i) => {
+    const col = i % 5, row = Math.floor(i / 5);
+    const x = -10.2 + col * 3.45, z = -4.3 + row * 5.3;
+    nav.rect(x - 1.16, z - 0.6, x + 1.16, z + 0.6);           // desk
+    nav.rect(x - 0.34, z + 0.62, x + 0.34, z + 1.32, 0.2);     // its chair
+    if (dep) nav.rect(x + GUEST.x - 0.32, z + GUEST.z - 0.3, x + GUEST.x + 0.32, z + GUEST.z + 0.3, 0.2); // guest chair
+  });
+  nav.rect(6.5, Z0, 13, -3.2, 0.2);                           // manager's glass office
+  nav.circle(9.4, 3.4, 2.45, 0.1);                            // meeting table and chairs
+  nav.rect(X0, -7.4, X0 + 0.8, -3.8);                         // bookshelf
+  nav.rect(-8.7, Z0, 0.7, Z0 + 0.45, 0.2);                    // feature wall
+  nav.rect(COFFEE.x - 0.95, Z0, COFFEE.x + 0.95, Z0 + 0.65);  // coffee bar
+  [[X0 + 0.9, 7.6], [-1.6, Z0 + 0.9], [12.1, Z0 + 0.9], [X0 + 0.9, -1.6]].forEach(([a, b]) => nav.circle(a, b, 0.4));
+}
+// Coffee corner between the feature wall and the manager's office
+const COFFEE = { x: 3.3 };
+function coffeeBar() {
+  const g = new THREE.Group();
+  g.position.set(COFFEE.x, 0, Z0 + 0.32);
+  add(g, new THREE.BoxGeometry(1.8, 0.95, 0.6), navy, 0, 0.475, 0);
+  add(g, new THREE.BoxGeometry(1.86, 0.05, 0.66), white, 0, 0.97, 0);
+  add(g, new THREE.BoxGeometry(1.86, 0.03, 0.03), gold, 0, 0.94, 0.33, { cast: false });
+  add(g, new THREE.BoxGeometry(0.42, 0.5, 0.38), black, -0.45, 1.24, -0.04);           // espresso machine
+  add(g, new THREE.BoxGeometry(0.3, 0.06, 0.2), gold, -0.45, 1.3, 0.17, { cast: false });
+  add(g, new THREE.CylinderGeometry(0.16, 0.16, 0.55, 20), std("#BFE3F2", { roughness: 0.1, transparent: true, opacity: 0.6 }), 0.55, 1.27, -0.05); // water
+  const cup = std("#FFFFFF", { roughness: 0.4 });
+  [[0.05, 0.1], [0.17, 0.14], [0.11, -0.05]].forEach(([a, b]) => add(g, new THREE.CylinderGeometry(0.045, 0.038, 0.1, 12), cup, a, 1.045, b));
+  sign(g, lang === "en" ? "Coffee" : "القهوة", 0, 2.05, 0, "#A8832F");
+  office.add(g);
+}
+// Where employees go on a break. `face` = direction they look at when there.
+const SPOTS = [
+  { id: "coffee1", x: COFFEE.x - 0.4, z: Z0 + 1.25, face: Math.PI, acts: ["drink", "talk", "idle"] },
+  { id: "coffee2", x: COFFEE.x + 0.45, z: Z0 + 1.3, face: Math.PI, acts: ["drink", "phone", "idle"] },
+  { id: "books1", x: X0 + 1.35, z: -6.3, face: -Math.PI / 2, acts: ["browse"] },
+  { id: "books2", x: X0 + 1.35, z: -4.9, face: -Math.PI / 2, acts: ["browse", "crossed"] },
+  { id: "window", x: X0 + 1.25, z: 2.6, face: -Math.PI / 2, acts: ["behind", "phone"] },
+  { id: "meet", x: 6.55, z: 3.0, face: Math.PI / 2, acts: ["phone", "crossed", "idle"] },
+];
+const taken = new Set();
+let owner = null, walkMode = false, seated = null;
+const maxWalkers = () => (RM ? 0 : lowEnd ? 1 : 2);
+function startTrip(p, tm) {
+  if (employees.filter((e) => e.trip).length >= maxWalkers()) return;
+  const others = employees.filter((e) => e !== p && !e.away && !e.talk && e.status !== "sleeping");
+  let spot;
+  if (others.length && p.rng() < 0.35) {
+    // visit a colleague: stand behind their shoulder and talk about their screen
+    const c = others[Math.floor(p.rng() * others.length)];
+    spot = { id: "visit:" + c.dep.id, x: c.desk.x + 0.75, z: c.desk.z + 1.85, face: Math.PI + 0.35, acts: ["talk", "crossed", "talk"], host: c };
+  } else {
+    const free = SPOTS.filter((s) => !taken.has(s.id));
+    if (!free.length) return;
+    spot = free[Math.floor(p.rng() * free.length)];
+  }
+  if (taken.has(spot.id)) return;
+  taken.add(spot.id);
+  p.trip = spot;
+  p.walkTo(spot.x, spot.z, nav, () => {
+    p.faceYaw = spot.face;
+    p.standAct = spot.acts[Math.floor(p.rng() * spot.acts.length)];
+    p.tripEnd = clock.elapsedTime + 7 + p.rng() * 10;
+    if (spot.host) { spot.host.look = p.headPos(); spot.host.setAct("neighbour", 12); spot.host.side = 1; }
+  });
+}
+function endTrip(p) {
+  const spot = p.trip;
+  if (spot?.host) spot.host.look = null;
+  taken.delete(spot?.id);
+  p.faceYaw = null;
+  p.trip = null;
+  p.tripEnd = 0;
+  p.walkTo(p.seat.stand.x, p.seat.stand.z, nav, () => p.sitDown(p.seat));
+}
+function sendHome(p) {
+  if (p.trip) { if (p.trip.host) p.trip.host.look = null; taken.delete(p.trip.id); p.trip = null; }
+  p.faceYaw = null;
+  p.placeSeated();
+}
+Person.prototype.headPos = function () { return this.pos; };
+
+function updatePeople(dt, tm) {
+  for (const p of employees) {
+    if (p.mode === "seated" && p.wantsTrip && !p.talk) { p.wantsTrip = false; startTrip(p, tm); }
+    if (p.trip && p.mode === "stand" && p.tripEnd && tm > p.tripEnd) endTrip(p);
+    // employees notice the owner walking around the office
+    if (owner && owner.holder.visible && !p.trip?.host) {
+      const d = owner.pos.distanceTo(p.pos);
+      if (p.talk) p.look = owner.pos;
+      else if (d < 3.4) {
+        p.look = owner.pos;
+        if (d < 2.3 && tm > (p.greeted || 0)) { p.greeted = tm + 40; p.gesture("wave", 2.2, 0.2 + p.rng() * 0.5); say(p, t("hello"), 2.4); }
+      } else if (p.look === owner.pos) p.look = null;
+    } else if (p.talk && owner) p.look = owner.pos;
+    p.update(dt, tm);
+    p.blob.position.y = 0.012 - p.pos.y;
+  }
+  if (owner && owner.holder.visible) {
+    keysMove(dt);
+    owner.update(dt, tm);
+    owner.blob.position.y = 0.012 - owner.pos.y;
+    if (walkMode && !seated) follow(dt);
+  }
+}
+function say(p, text, secs) {
+  if (!p.bubble) return;
+  p.say = text;
+  p.bubble.textContent = text;
+  p.bubble.hidden = false;
+  p.bubble.dataset.v = "say";
+  clearTimeout(p.sayT);
+  p.sayT = setTimeout(() => { p.bubble.hidden = true; p.bubble.dataset.v = ""; }, secs * 1000);
+}
+
+async function ownerAvatar() {
+  if (owner) return owner;
   const gltf = await loadModel("man");
   const obj = SkeletonUtils.clone(gltf.scene);
-  obj.traverse((o) => {
-    if (!o.isMesh) return;
-    o.castShadow = true;
-    o.frustumCulled = false;
-    const n = o.material.name;
-    o.material = o.material.clone();
-    if (/^Skin/.test(n)) o.material.color.set(SKIN[1]);
-    else if (/^(Suit|Black)$/.test(n)) o.material.color.set("#13294B");
-    else if (/Hair|Eyebrows/.test(n)) o.material.color.set("#1B1410");
-    else if (n === "Tie") o.material.color.set("#C9A24B");
-  });
+  dress(obj, SKIN[1], "#13294B");
   obj.scale.setScalar(1.76 / 1.86);
-  obj.rotation.y = -Math.PI / 2; // face -x, towards the employee
-  const holder = new THREE.Group();
-  holder.add(obj);
-  holder.visible = false;
-  office.add(holder);
+  owner = new Person({ obj, rig: makeRig(obj), height: 1.76, seed: 99, rm: RM });
+  owner.maxSpeed = 1.75;
+  owner.status = "guest";
+  owner.holder.visible = false;
+  owner.pos.set(5.7, 0, 8.3);
+  owner.yaw = Math.PI;
+  office.add(owner.holder);
+  decorate(owner, 1.76);
   const el = document.createElement("span");
   el.className = "place you";
   el.style.setProperty("--c", "#C9A24B");
   el.textContent = t("you");
   const lab = new CSS2DObject(el);
   lab.position.set(0, 2.05, 0);
-  holder.add(lab);
-  guest = { holder, rig: makeRig(obj), label: el };
-  return guest;
+  owner.holder.add(lab);
+  owner.label = el;
+  return owner;
+}
+// Seat of the guest chair next to a desk (the owner sits here to chat).
+function guestSeat(d) {
+  const gc = d.gc;
+  return {
+    pos: new THREE.Vector3(d.x + GUEST.x + 0.03, 0.12, d.z + GUEST.z), yaw: -Math.PI / 2, stand: new THREE.Vector3(d.x + GUEST.x, 0, d.z + GUEST.z + 0.8),
+    chair: gc, chairPos: gc.position.clone(), chairYaw: gc.rotation.y, chairSlide: new THREE.Vector3(1, 0, 0),
+  };
 }
 async function sit(id) {
   const d = deskById[id];
   if (!d || !window.AmeerChat) return;
   if (seated && seated !== id) standUp(false);
   closePanel();
-  const g = await guestAvatar();
-  g.holder.position.set(d.x + GUEST.x + 0.03, 0.12, d.z + GUEST.z);
-  g.holder.visible = true;
-  g.label.textContent = t("you");
+  const o = await ownerAvatar();
+  const e = d.emp;
+  if (e && e.away) sendHome(e);
+  if (e) { e.talk = "idle"; e.look = o.pos; }
   seated = id;
-  if (d.emp) { d.emp.talk = "idle"; d.emp.lookYaw = -0.75; }
-  const phone = window.innerWidth <= 820;
-  chatFrame();
-  // look from the front-right corner (as on desktop) so both chairs are visible
-  const iso = HOME_WIDE.pos.clone().sub(HOME_WIDE.target);
-  flyTo(new THREE.Vector3(d.x + 0.8, 1.15, d.z + 0.8), phone ? (HOME === HOME_TALL ? 4.2 : 3.4) : 3.1, true, iso);
-  window.AmeerChat.open(id, { seated: true, onClose: () => standUp(true) });
+  o.label.textContent = t("you");
+  const seat = guestSeat(d);
+  const open = () => {
+    if (seated !== id) return;
+    const phone = window.innerWidth <= 820;
+    chatFrame();
+    // look from the front-right corner (as on desktop) so both chairs are visible
+    const iso = HOME_WIDE.pos.clone().sub(HOME_WIDE.target);
+    flyTo(new THREE.Vector3(d.x + 0.8, 1.15, d.z + 0.8), phone ? (HOME === HOME_TALL ? 4.2 : 3.4) : 3.1, true, iso);
+    window.AmeerChat.open(id, { seated: true, onClose: () => standUp(true) });
+  };
+  if (walkMode && o.holder.visible) {
+    // walk over, pull out the chair and sit down, then talk
+    o.onSeated = open;
+    o.walkTo(seat.stand.x, seat.stand.z, nav, () => o.sitDown(seat));
+  } else {
+    o.seat = seat;
+    o.holder.visible = true;
+    o.placeSeated();
+    open();
+  }
 }
 function standUp(goHome) {
   const d = seated && deskById[seated];
-  if (d && d.emp) { d.emp.talk = null; d.emp.lookYaw = 0; }
-  if (guest) guest.holder.visible = false;
+  if (d && d.emp) { d.emp.talk = null; d.emp.look = null; }
   seated = null;
   chatFrame();
-  if (goHome) home();
+  if (owner) {
+    if (walkMode && owner.seat) owner.walkTo(owner.seat.stand.x, owner.seat.stand.z + 0.3, nav);
+    else { owner.holder.visible = false; owner.mode = "stand"; owner.path = []; }
+  }
+  if (goHome && !walkMode) home();
 }
 window.addEventListener("ameer-chat", (ev) => {
   const d = deskById[ev.detail.id];
@@ -629,16 +712,82 @@ window.addEventListener("ameer-chat", (ev) => {
   if (ev.detail.type === "thinking") d.emp.talk = "thinking";
   if (ev.detail.type === "reply") { d.emp.talk = "reply"; d.emp.gestureUntil = clock.elapsedTime + 2.5; apply(); load(); }
 });
-function guestPose(tm) {
-  if (!guest || !guest.holder.visible) return;
-  const r = guest.rig;
-  seat(r);
-  const br = RM ? 0 : Math.sin(tm * 1.4) * 0.02;
-  r.set("Torso", 0.04 + br); r.set("Chest", br);
-  r.set("UpperArmL", -0.55, 0, -0.35); r.set("LowerArmL", -1.1, 0.4);
-  r.set("UpperArmR", -0.55, 0, 0.35); r.set("LowerArmR", -1.1, -0.4);
-  r.set("Head", 0.05, 0, 0);
+
+/* ---------- walk mode: tap to walk, arrow keys, emotes ---------- */
+const marker = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.26, 32), new THREE.MeshBasicMaterial({ color: lin("#C9A24B"), transparent: true, depthWrite: false }));
+marker.rotation.x = -Math.PI / 2;
+marker.position.y = 0.02;
+marker.visible = false;
+scene.add(marker);
+async function setWalk(on) {
+  walkMode = on;
+  root.classList.toggle("walking", on);
+  $("walk-btn").setAttribute("aria-pressed", String(on));
+  $("walk-btn").querySelector("span").textContent = t(on ? "walkEnd" : "walk");
+  closePanel();
+  if (on) {
+    const o = await ownerAvatar();
+    if (!o.holder.visible) { o.pos.set(5.7, 0, 8.3); o.yaw = Math.PI; o.mode = "stand"; o.holder.visible = true; }
+    const iso = HOME_WIDE.pos.clone().sub(HOME_WIDE.target);
+    flyTo(new THREE.Vector3(o.pos.x, 0.9, o.pos.z), window.innerWidth <= 820 ? 2.6 : 2.2, true, iso);
+    o.walkTo(5.6, 6.6, nav);
+  } else {
+    if (seated && window.AmeerChat) window.AmeerChat.close();
+    if (owner) owner.holder.visible = false;
+    marker.visible = false;
+    home();
+  }
 }
+function walkOwnerTo(x, z, then) {
+  if (!owner) return;
+  if (seated) { window.AmeerChat && window.AmeerChat.close(); }
+  const [fx, fz] = nav.nearest(x, z);
+  marker.position.set(fx, 0.02, fz);
+  marker.visible = true;
+  marker.scale.setScalar(1);
+  owner.standAct = "idle";
+  owner.walkTo(fx, fz, nav, () => { marker.visible = false; if (then) then(); });
+}
+// camera keeps the owner in view (the player can still orbit and zoom)
+function follow(dt) {
+  if (fly) return;
+  const k = 1 - Math.exp(-dt * 3);
+  const dx = (owner.pos.x - controls.target.x) * k, dz = (owner.pos.z - controls.target.z) * k;
+  controls.target.x += dx; controls.target.z += dz;
+  camera.position.x += dx; camera.position.z += dz;
+}
+const keys = new Set();
+addEventListener("keydown", (e) => { if (walkMode && /^(Arrow|Key[WASD])/.test(e.code) && !e.target.closest("input,textarea")) { keys.add(e.code); e.preventDefault(); } });
+addEventListener("keyup", (e) => keys.delete(e.code));
+function keysMove(dt) {
+  if (!walkMode || !keys.size || seated || owner.mode === "sit" || owner.mode === "seated" || owner.mode === "rise") return;
+  // move relative to the camera: up = away from the camera
+  const f = new THREE.Vector3().subVectors(controls.target, camera.position).setY(0).normalize();
+  const r = new THREE.Vector3(-f.z, 0, f.x);
+  const v = new THREE.Vector3();
+  if (keys.has("ArrowUp") || keys.has("KeyW")) v.add(f);
+  if (keys.has("ArrowDown") || keys.has("KeyS")) v.sub(f);
+  if (keys.has("ArrowRight") || keys.has("KeyD")) v.add(r);
+  if (keys.has("ArrowLeft") || keys.has("KeyA")) v.sub(r);
+  if (!v.lengthSq()) return;
+  v.normalize();
+  const x = owner.pos.x + v.x * 0.6, z = owner.pos.z + v.z * 0.6;
+  if (!nav.free(x, z)) return;
+  owner.path = [new THREE.Vector3(x, 0, z)];
+  owner.then = null;
+  marker.visible = false;
+  if (owner.mode === "stand") owner.mode = "walk";
+}
+function emote(name) {
+  if (!owner || !owner.holder.visible) return;
+  owner.gesture(name, 2.6);
+  // colleagues nearby answer: wave back, or join the applause
+  for (const p of employees) {
+    const d = p.pos.distanceTo(owner.pos);
+    if (d < 6) { p.gesture(name, 2.4, 0.3 + p.rng() * 0.6); p.look = owner.pos; }
+  }
+}
+
 function openOrders() {
   info(t("workOrders"), `<p class="muted">${esc(t("sitHint"))}</p><div id="orders-box"></div>`, "#C9A24B");
   if (window.AmeerChat) window.AmeerChat.orders($("orders-box"));
@@ -658,9 +807,19 @@ function tag(dep, x, z) {
 }
 
 const deskById = {};
+// Product desks first, then the external agents (Manus, ChatGPT, Gemini, ...),
+// then one empty "+ hire" desk. Up to three rows of five.
+let deskList = DESKS;
 async function buildDesks() {
+  let ext = [];
+  try {
+    const r = await fetch("/api/agents", { cache: "no-store", credentials: "same-origin" });
+    if (r.ok) ext = ((await r.json()).agents || []).filter((a) => a.ext).slice(0, 15 - DESKS.filter(Boolean).length - 1);
+  } catch (e) { /* the office still opens without them */ }
+  deskList = [...DESKS.filter(Boolean), ...ext, null];
+  buildNav(deskList);
   const jobs = [];
-  DESKS.forEach((dep, i) => {
+  deskList.forEach((dep, i) => {
     const col = i % 5, row = Math.floor(i / 5);
     const x = -10.2 + col * 3.45, z = -4.3 + row * 5.3;
     const d = deskMesh(dep ? dep.color : "#2a2f45", !!dep);
@@ -670,10 +829,10 @@ async function buildDesks() {
     pickables.push(d.g);
     const label = tag(dep, x, z);
     if (dep) {
-      deskById[dep.id] = { dep, x, z, label, screenM: d.screenM };
+      deskById[dep.id] = { dep, x, z, label, screenM: d.screenM, gc: d.gc };
       d.gc.userData.sit = dep.id;
       pickables.push(d.gc);
-      jobs.push(spawn(dep, i, x, z).then((e) => { deskById[dep.id].emp = e; e.holder.userData.dep = dep.id; pickables.push(e.holder); }));
+      jobs.push(spawn(dep, i, x, z, d.ch).then((e) => { deskById[dep.id].emp = e; e.holder.userData.dep = dep.id; pickables.push(e.holder); }));
     } else d.screenM.emissiveIntensity = 0.15;
   });
   await Promise.all(jobs);
@@ -708,6 +867,7 @@ function flyTo(target, zoom = 2.1, raw = false, dir = null) {
   fly = { t: 0, from: controls.target.clone(), fromPos: camera.position.clone(), to: target.clone(), toPos: target.clone().add(off), z0: camera.zoom, z1: zoom };
 }
 function home() {
+  if (walkMode) return setWalk(false);
   if (seated && window.AmeerChat) window.AmeerChat.close();
   fly = { t: 0, from: controls.target.clone(), fromPos: camera.position.clone(), to: HOME.target.clone(), toPos: HOME.pos.clone(), z0: camera.zoom, z1: HOME.zoom };
   closePanel();
@@ -736,6 +896,11 @@ function claudeNumbers() {
 }
 
 async function load() {
+  // fresh status of the external agents' desks
+  fetch("/api/agents", { cache: "no-store", credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null)).then((j) => {
+    (j?.agents || []).filter((a) => a.ext && deskById[a.id]).forEach((a) => Object.assign(deskById[a.id].dep, a));
+    apply();
+  }).catch(() => {});
   try {
     const r = await fetch("/api/state", { cache: "no-store", credentials: "same-origin" });
     if (!r.ok) throw new Error(r.status);
@@ -753,7 +918,13 @@ function apply() {
   for (const id in deskById) {
     const d = deskById[id], dep = d.dep;
     let st = "typing", line = "", alert = false, ok = true;
-    if (dep.ai) {
+    if (dep.ext) {
+      // external agent: what it last reported, or how it is connected
+      const s = dep.status, fresh = s && within(s.at, 1 / 12);
+      line = fresh ? s.text : dep.provider === "key" ? (dep.lastSeen ? `${t("seen")} ${ago(dep.lastSeen)}` : t("notYet")) : dep.ready ? t(dep.provider) : t("needsKey");
+      st = fresh ? (s.state === "blocked" ? "waving" : s.state === "idle" ? "idle" : "typing") : dep.provider === "key" && !dep.lastSeen ? "sleeping" : "idle";
+      alert = fresh && s.state === "blocked";
+    } else if (dep.ai) {
       const n = claudeNumbers();
       line = `${nf(n.c7)} ${t("commits")} · ${nf(n.sessions)} ${t("sessions")}`;
       st = n.today ? "typing" : n.c7 ? "idle" : "sleeping";
@@ -773,7 +944,7 @@ function apply() {
     d.label.querySelector(".st").textContent = line;
     d.label.classList.toggle("alert", alert);
     d.label.classList.toggle("down", !ok);
-    if (d.emp) d.emp.state = st;
+    if (d.emp) d.emp.status = st;
     d.screenM.emissiveIntensity = st === "sleeping" ? 0.25 : 1.1;
   }
 }
@@ -822,9 +993,15 @@ function openDesk(id) {
   const d = deskById[id];
   if (!d) return;
   const dep = d.dep;
-  flyTo(new THREE.Vector3(d.x, 1, d.z + 0.5), 2.2);
+  if (!walkMode) flyTo(new THREE.Vector3(d.x, 1, d.z + 0.5), 2.2);
   let html = "";
-  if (dep.ai) {
+  if (dep.ext) {
+    html += row(t("provider"), esc(dep.provider === "key" ? t("extAgent") : dep.provider === "openai" ? "ChatGPT" : dep.provider === "gemini" ? "Gemini" : "Manus"));
+    if (dep.model) html += row(t("model"), `<span dir="ltr">${esc(dep.model)}</span>`);
+    if (dep.lastSeen) html += row(t("seen"), esc(ago(dep.lastSeen)));
+    if (dep.status?.text) html += `<p class="last">${esc(dep.status.text)}<br><small>${esc(ago(dep.status.at))}</small></p>`;
+    html += `<a class="pbtn ghost" href="/#agents">${esc(t("manageExt"))}</a>`;
+  } else if (dep.ai) {
     const n = claudeNumbers();
     html += row(t("claude7"), nf(n.c7)) + row(t("today"), nf(n.today)) + row(t("sessions"), nf(n.sessions));
     if (n.last) html += `<p class="last">${esc(n.last.title)}<br><small>${esc(n.last.repos.join(" · "))} · ${esc(ago(n.last.last))}</small></p>`;
@@ -946,6 +1123,9 @@ document.addEventListener("click", (e) => {
   const st = e.target.closest("[data-sit]");
   if (st) { sit(st.dataset.sit); return; }
   if (e.target.closest("#menu-btn")) { root.classList.toggle("nav-open"); return; }
+  if (e.target.closest("#walk-btn")) { setWalk(!walkMode); return; }
+  const em = e.target.closest("[data-emote]");
+  if (em) { emote(em.dataset.emote); return; }
 });
 
 function applyLang() {
@@ -968,15 +1148,26 @@ const ray = new THREE.Raycaster();
 const ptr = new THREE.Vector2();
 let down = null;
 renderer.domElement.addEventListener("pointerdown", (e) => { down = { x: e.clientX, y: e.clientY }; });
+const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 renderer.domElement.addEventListener("pointerup", (e) => {
   if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) return;
   const r = renderer.domElement.getBoundingClientRect();
   ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(ptr, camera);
   const hit = ray.intersectObjects(pickables, true)[0];
-  if (!hit) return;
-  let o = hit.object;
+  let o = hit && hit.object;
   while (o && !o.userData.dep && !o.userData.place && !o.userData.sit) o = o.parent;
+  if (walkMode && owner) {
+    // game controls: tap a chair to sit, a colleague to visit, anywhere else to walk
+    if (o && o.userData.sit) return sit(o.userData.sit);
+    const d = o && deskById[o.userData.dep];
+    if (d) return walkOwnerTo(d.x + 0.75, d.z + 1.85, () => { owner.faceYaw = Math.PI + 0.35; openDesk(d.dep.id); });
+    if (o && o.userData.place === "meeting") return walkOwnerTo(6.55, 3.4, () => (owner.faceYaw = Math.PI / 2));
+    if (o && o.userData.place === "manager") return walkOwnerTo(9.7, -2.7, openManager);
+    const pt = ray.ray.intersectPlane(floorPlane, new THREE.Vector3());
+    if (pt && Math.abs(pt.x) < W / 2 && Math.abs(pt.z) < DP / 2) { owner.faceYaw = null; walkOwnerTo(pt.x, pt.z); }
+    return;
+  }
   if (!o) return;
   if (o.userData.sit) sit(o.userData.sit);
   else if (o.userData.place === "manager") openManager();
@@ -1002,8 +1193,8 @@ function frame() {
     if (fly.t >= 1) fly = null;
   }
   controls.update();
-  employees.forEach((e) => pose(e, tm));
-  guestPose(tm);
+  updatePeople(dt, tm);
+  if (marker.visible) marker.material.opacity = 0.55 + Math.sin(tm * 5) * 0.35;
   renderer.render(scene, camera);
   labels.render(scene, camera);
   // automatic "light mode": drop shadows if the phone can't keep ~30 fps
@@ -1027,3 +1218,5 @@ setInterval(tick, 30000);
 setInterval(load, 5 * 60000);
 load();
 buildDesks().then(() => { apply(); $("loader").classList.add("done"); }).catch((e) => { console.error("hq desks", e); $("loader").classList.add("done"); });
+// diagnostics hook for the preview tests (owner-only page; exposes nothing secret)
+window.__hq = { employees, sit, startTrip: (i) => startTrip(employees[i], clock.elapsedTime), setWalk, walkOwnerTo, emote, get owner() { return owner; }, flyTo, THREE, controls };
