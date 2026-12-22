@@ -15,7 +15,7 @@
     save: ["حفظ", "Save"], saved: ["حُفظت", "Saved"], reset: ["محادثة جديدة", "New chat"], resetQ: ["بدء محادثة جديدة؟ التعليمات الدائمة تبقى.", "Start a new chat? Standing instructions stay."],
     stand: ["قم من الكرسي", "Stand up"], close: ["إغلاق", "Close"], thinking: ["يفكّر…", "Thinking…"],
     hello: ["أنا جاهز. أعطني تعليمات جديدة أو اطلب عملًا على المنتج، وسأحفظ التعليمات الدائمة وأجهّز أوامر العمل.", "Ready. Give me new instructions or ask for work on the product; I'll keep standing instructions and prepare work orders."],
-    notConf: ["الدردشة تحتاج مفتاح Claude API في أسرار الـ Worker (ANTHROPIC_API_KEY). الخطوات في docs/AMEER-AR.md ← «دردشة الوكلاء».", "Chat needs a Claude API key in the Worker secrets (ANTHROPIC_API_KEY). Steps: docs/AMEER-AR.md → “Agent chat”."],
+    notConf: ["لتعمل الدردشة أضف وكيلًا باسم Claude في تبويب «الوكلاء» واربطه بمفتاحه (MCP)، أو أضف ANTHROPIC_API_KEY لردود فورية.", "Chat needs a Claude API key in the Worker secrets (ANTHROPIC_API_KEY). Steps: docs/AMEER-AR.md → “Agent chat”."],
     err: ["تعذّر الرد", "No reply"], bad_key: ["مفتاح الخدمة غير صالح أو انتهى.", "The service key is invalid or expired."], provider_not_configured: ["هذا الوكيل ينتظر مفتاحه في أسرار GitHub (انظر docs/AMEER-AR.md ← «وكلاء من الخارج»).", "This agent needs its key in GitHub secrets (docs/AMEER-AR.md → “Agents from outside”)."], api_error: ["تعذّر الرد من الخدمة، حاول بعد قليل.", "The service did not answer, try again shortly."], rate_limited: ["ضغط على الخدمة، حاول بعد دقيقة.", "Rate limited, try again in a minute."],
     billing: ["رصيد حساب Claude API لا يكفي.", "The Claude API account has no credit."], timeout: ["استغرق الرد وقتًا طويلًا، أعد المحاولة.", "The reply took too long, try again."],
     aRules: ["حفظت التعليمات الدائمة", "Saved standing instructions"], aOrder: ["أمر عمل جديد", "New work order"], aNote: ["أُضيفت للملاحظات", "Added to notes"],
@@ -117,6 +117,15 @@
       if (cur.configured && matchMedia("(pointer:fine)").matches) el.querySelector("form textarea").focus();
     });
   }
+  // answers that arrive later (through Claude over MCP, or from Manus)
+  setInterval(function () {
+    if (!cur || busy || !el || el.hidden || document.hidden) return;
+    var id = cur.id;
+    api("/api/agents/" + encodeURIComponent(id) + "/chat").then(function (j) {
+      if (!j.ok || busy || !cur || cur.id !== id || !j.log || j.log.length <= cur.log.length) return;
+      cur.log = j.log; paint(); fire("reply", id);
+    });
+  }, 30000);
   function close() {
     if (!el || el.hidden) return;
     el.hidden = true;
@@ -175,7 +184,7 @@
         return '<li class="' + esc(o.status) + '" style="--c:' + esc(a ? a.color : "#C9A24B") + '"><div class="ao-t"><b>' + esc(o.title) + '</b><small>' + esc(nm(a)) + (to ? " → " + esc(nm(to)) : "") + (o.repo ? " · " + esc(o.repo) : "") + " · " + esc(t(o.priority)) + " · " + esc(t(o.status === "open" ? "open" : o.status === "working" ? "working" : "closed")) + "</small></div>" +
           '<details><summary>…</summary><p>' + esc(o.details).replace(/\n/g, "<br>") + "</p></details>" +
           (o.result && (o.result.text || o.result.url) ? '<details open class="ao-r"><summary>' + esc(t("result")) + '</summary><p>' + esc(o.result.text || "").replace(/\n/g, "<br>") + (o.result.url ? '<br><a href="' + esc(o.result.url) + '" target="_blank" rel="noopener">↗ ' + esc(o.result.url) + "</a>" : "") + "</p></details>" : "") +
-          (o.status === "open" && exts.length ? '<div class="ao-s"><select data-to="' + esc(o.id) + '"><option value="">' + esc(t("sendTo")) + "</option>" + exts.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(nm(x)) + "</option>"; }).join("") + '</select><button type="button" data-o="send" data-id="' + esc(o.id) + '">' + esc(t("send2")) + "</button></div>" : "") +
+          (o.status === "open" && exts.length ? '<div class="ao-s"><select data-to="' + esc(o.id) + '"><option value="">' + esc(t("sendTo")) + "</option>" + exts.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === o.assignee ? " selected" : "") + ">" + esc(nm(x)) + "</option>"; }).join("") + '</select><button type="button" data-o="send" data-id="' + esc(o.id) + '">' + esc(t("send2")) + "</button></div>" : "") +
           '<div class="ao-b"><button type="button" data-o="copy" data-id="' + esc(o.id) + '">' + esc(t("copy")) + '</button><a href="https://claude.ai/code" target="_blank" rel="noopener">' + esc(t("startCC")) + " ↗</a>" +
           '<button type="button" data-o="' + (o.status === "open" ? "done" : "open") + '" data-id="' + esc(o.id) + '">' + esc(t(o.status === "open" ? "done" : "reopen")) + '</button><button type="button" data-o="delete" data-id="' + esc(o.id) + '">' + esc(t("del")) + "</button></div></li>";
       }).join("") + "</ul>" : '<p class="muted">' + esc(t("noOrders")) + "</p>");

@@ -20,7 +20,7 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import { DESKS } from "../hq/desks.js";
-import { extList, extAsAgent, extAgentRoute, sendOrder, refreshOrders } from "./external.js";
+import { extList, isRelay, relayMessage, roleOf, extAsAgent, extAgentRoute, sendOrder, refreshOrders } from "./external.js";
 import { providerReady } from "./providers.js";
 
 const MODEL = "claude-opus-5-5";
@@ -46,11 +46,12 @@ export async function agentsApi(request, env, p, json) {
       env.AMEER.get("orders", { type: "json" }),
     ]);
     const orders = await refreshOrders(env, orders0 || []);
+    const on = !!env.ANTHROPIC_API_KEY || ext.some((a) => isRelay({ ...a, name: a.name.ar }));
     const agents = [...agentList(), ...ext].map((a, i) => {
       const last = (logs[i] || []).slice(-1)[0];
-      return { ...a, ready: a.ext ? providerReady(env, a.provider) : !!env.ANTHROPIC_API_KEY, rules: rules[i]?.text || "", last: last ? { role: last.role, text: last.text.slice(0, 140), at: last.at } : null };
+      return { ...a, ready: a.ext ? providerReady(env, a.provider) : on, rules: rules[i]?.text || "", last: last ? { role: last.role, text: last.text.slice(0, 140), at: last.at } : null };
     });
-    return json({ ok: true, configured: !!env.ANTHROPIC_API_KEY, agents, orders: orders || [] });
+    return json({ ok: true, configured: on, agents, orders: orders || [] });
   }
 
   if (p === "/api/orders" && request.method === "POST") {
@@ -80,7 +81,7 @@ export async function agentsApi(request, env, p, json) {
 
   if (m[2] === "chat" && request.method === "GET") {
     const [log, rules] = await Promise.all([env.AMEER.get(K("log"), { type: "json" }), env.AMEER.get(K("rules"), { type: "json" })]);
-    return json({ ok: true, configured: !!env.ANTHROPIC_API_KEY, agent: agentList().find((a) => a.id === dep.id), rules: rules?.text || "", log: log || [] });
+    return json({ ok: true, configured: !!env.ANTHROPIC_API_KEY || (await extList(env)).some(isRelay), agent: agentList().find((a) => a.id === dep.id), rules: rules?.text || "", log: log || [] });
   }
 
   if (m[2] === "reset" && request.method === "POST") {
@@ -99,17 +100,21 @@ export async function agentsApi(request, env, p, json) {
   }
 
   if (m[2] === "chat" && request.method === "POST") {
-    if (!env.ANTHROPIC_API_KEY) return json({ ok: false, error: "not_configured" }, 503);
     const body = await readJson(request);
     const said = clip(body?.text, MAX_TEXT).trim();
     if (!said) return json({ ok: false, error: "empty" }, 400);
+    if (!env.ANTHROPIC_API_KEY) {
+      const r = await relayMessage(env, dep, said, body.lang);
+      return r ? json({ ok: true, reply: r.reply, actions: [], log: r.log }) : json({ ok: false, error: "not_configured" }, 503);
+    }
 
-    const [history, log, rules, snapshot, orders] = await Promise.all([
+    const [history, log, rules, snapshot, orders, ext] = await Promise.all([
       env.AMEER.get(K("api"), { type: "json" }),
       env.AMEER.get(K("log"), { type: "json" }),
       env.AMEER.get(K("rules"), { type: "json" }),
       env.AMEER.get("snapshot", { type: "json" }),
       env.AMEER.get("orders", { type: "json" }),
+      extList(env),
     ]);
     const lang = body.lang === "en" ? "en" : "ar";
     let messages = trimHistory(history || []);
@@ -118,13 +123,13 @@ export async function agentsApi(request, env, p, json) {
     messages.push({
       role: "user",
       content: [
-        { type: "text", text: contextBlock(dep, snapshot, rules, orders, now, lang) },
+        { type: "text", text: contextBlock(dep, snapshot, rules, orders, now, lang, ext) },
         { type: "text", text: said },
       ],
     });
 
     const actions = [];
-    const ctx = { env, dep, now, actions };
+    const ctx = { env, dep, now, actions, ext };
     let reply = "";
     try {
       const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, baseURL: "https://api.anthropic.com", timeout: 110_000, maxRetries: 1 });
@@ -191,7 +196,7 @@ function systemPrompt(dep) {
     "Each of his messages comes with a <context> block holding live data for your department and your current standing instructions. Use it; say plainly when data is missing or stale instead of guessing.",
     "What you can do with your tools:",
     "- save_standing_instructions: when he gives you a lasting rule, priority or way of working (\"from now on…\", \"always…\", \"your goal is…\"), save it. Merge it with the existing instructions unless he asks to replace them. Confirm in one line what you saved.",
-    "- create_work_order: when he asks for real work on the product (a feature, a fix, content, a check), turn it into a clear, self-contained work order a Claude Code session can execute: goal, scope, acceptance checks. One order per distinct job. Tell him the order is queued in the dashboard and that he starts it by opening a Claude Code session with it (the dashboard has a copy button).",
+    "- create_work_order: when he asks for real work on the product (a feature, a fix, content, a check), turn it into a clear, self-contained work order another agent can execute: goal, scope, acceptance checks. One order per distinct job. Assign it to the agent in the context whose responsibility fits the job; split a request that needs two of them into two orders; leave it unassigned when none fits. The tool result says how the order starts: pass that on to him.",
     "- add_note: for reminders or tasks that are for him personally.",
     "You cannot edit code, deploy, spend money, send messages or change settings yourself, and nothing happens outside the dashboard until he acts. Never claim otherwise.",
     "Ask one short question when a request is too vague to turn into a work order. Don't create duplicates of open orders listed in the context.",
@@ -199,7 +204,7 @@ function systemPrompt(dep) {
   ].join("\n");
 }
 
-function contextBlock(dep, snap, rules, orders, now, lang) {
+function contextBlock(dep, snap, rules, orders, now, lang, ext) {
   const gh = snap?.github || {};
   const repos = gh.repos || [];
   const sites = snap?.sites || [];
@@ -229,6 +234,12 @@ function contextBlock(dep, snap, rules, orders, now, lang) {
   const mine = (orders || []).filter((o) => o.agent === dep.id && o.status === "open").slice(0, 10);
   lines.push(`open work orders: ${mine.length ? "" : "none"}`);
   mine.forEach((o) => lines.push(`- [${o.id.slice(0, 8)}] ${o.title}`));
+  const nameOf = (id) => (ext || []).find((a) => a.id === id)?.name || "another agent";
+  (orders || []).filter((o) => o.agent === dep.id && o.status === "working").slice(0, 5).forEach((o) => lines.push(`being done now by ${nameOf(o.assignee)}: ${o.title}`));
+  (orders || []).filter((o) => o.agent === dep.id && o.status === "done" && o.result).slice(0, 3).forEach((o) => lines.push(`finished by ${nameOf(o.assignee)} at ${o.result.at}: ${o.title}. Result: ${clip(o.result.text, 600)} ${o.result.url || ""}`));
+  const team = (ext || []).filter(roleOf);
+  lines.push(`agents who can carry out work orders (id, name, responsibility):${team.length ? "" : " none"}`);
+  team.forEach((a) => lines.push(`- ${a.id}, ${a.name}: ${roleOf(a)}`));
   lines.push("</context>");
   return lines.join("\n");
 }
@@ -251,7 +262,7 @@ const TOOLS = [
   {
     name: "create_work_order",
     description:
-      "Queue a work order in the owner's dashboard for a Claude Code session to carry out on this product. Write it so it can be pasted as the first message of that session.",
+      "Queue a work order in the owner's dashboard and assign it to the agent responsible for that kind of work. Write it so it stands on its own: the agent sees only the order.",
     strict: true,
     input_schema: {
       type: "object",
@@ -260,8 +271,9 @@ const TOOLS = [
         details: { type: "string", description: "Goal, scope, steps or constraints, and acceptance checks." },
         priority: { type: "string", enum: ["low", "normal", "high"] },
         repo: { type: "string", description: "GitHub repository name the work is in (e.g. \"Maab\"); empty string for this agent's own repository." },
+        assignee: { type: "string", description: "Id (x-...) of the agent from the context whose responsibility fits; empty string if none does." },
       },
-      required: ["title", "details", "priority", "repo"],
+      required: ["title", "details", "priority", "repo", "assignee"],
       additionalProperties: false,
     },
   },
@@ -273,7 +285,7 @@ const TOOLS = [
   },
 ];
 
-async function runTool(block, { env, dep, now, actions }) {
+async function runTool(block, { env, dep, now, actions, ext }) {
   const done = (content, isError = false) => ({ type: "tool_result", tool_use_id: block.id, content, ...(isError ? { is_error: true } : {}) });
   const input = block.input && typeof block.input === "object" ? block.input : {};
   try {
@@ -289,6 +301,8 @@ async function runTool(block, { env, dep, now, actions }) {
       const title = clip(input.title, 200).trim();
       if (!title || typeof input.details !== "string") return done("title and details are required", true);
       const repo = clip(input.repo, 100).trim() || dep.repo || "";
+      const to = (ext || []).find((a) => a.id === input.assignee);
+      if (input.assignee && !to) return done("Unknown assignee: use an id from the context, or an empty string.", true);
       const order = {
         id: crypto.randomUUID(),
         agent: dep.id,
@@ -298,13 +312,21 @@ async function runTool(block, { env, dep, now, actions }) {
         repo,
         status: "open",
         at: now,
+        ...(to ? { assignee: to.id } : {}),
       };
       const [orders, log] = await Promise.all([env.AMEER.get("orders", { type: "json" }), env.AMEER.get("log", { type: "json" })]);
       const list = [order, ...(orders || [])].slice(0, 200);
       const entry = { id: crypto.randomUUID(), at: now, title: `${dep.name.ar}: ${title}`, detail: "", repo, url: "", source: `agent:${dep.id}`, status: "info" };
       await Promise.all([env.AMEER.put("orders", JSON.stringify(list)), env.AMEER.put("log", JSON.stringify([entry, ...(log || [])].slice(0, 200)))]);
       actions.push({ type: "order", id: order.id, title, priority: order.priority, repo });
-      return done(`Work order ${order.id.slice(0, 8)} queued.`);
+      // Agents with their own key read their orders for free; paid services start
+      // only when the owner presses Send.
+      const how = !to
+        ? "Not assigned: the owner picks an agent in Work orders."
+        : to.provider === "key"
+          ? `Assigned to ${to.name}, who picks it up the next time it connects.`
+          : `Prepared for ${to.name}; it starts when the owner presses Send on it in Work orders (that service bills him).`;
+      return done(`Work order ${order.id.slice(0, 8)} queued. ${how}`);
     }
     if (block.name === "add_note") {
       const text = clip(input.text, 500).trim();

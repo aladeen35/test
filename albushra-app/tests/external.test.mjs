@@ -152,3 +152,69 @@ test("an agent whose provider key is missing says so", async () => {
   assert.equal(r.status, 503);
   assert.equal(r.j.error, "provider_not_configured");
 });
+
+test("each agent has a responsibility and work orders are assigned by it", async () => {
+  const e = env({ ANTHROPIC_API_KEY: "sk-a", OPENAI_API_KEY: "sk-o" });
+  const claude = (await owner(e, "/api/ext", { op: "create", provider: "key", name: "Claude" })).j;
+  const gpt = (await owner(e, "/api/ext", { op: "create", provider: "openai" })).j.agent;
+  const cue = (await owner(e, "/api/ext", { op: "create", provider: "key", name: "Cue" })).j.agent;
+  assert.match(claude.agent.role, /الكود/);
+  assert.equal(cue.role, ""); // unknown agents are not given an invented job
+  const upd = await owner(e, "/api/ext", { op: "update", id: cue.id, role: "تصميم الصور" });
+  assert.equal(upd.j.agent.role, "تصميم الصور");
+
+  const order = (id, title, assignee) => ({ type: "tool_use", id, name: "create_work_order", input: { title, details: "d", priority: "normal", repo: "", assignee } });
+  const sent = [];
+  const msg = (stop_reason, content) => ok({ id: "m", type: "message", role: "assistant", model: "claude-opus-5-5", stop_reason, usage: { input_tokens: 1, output_tokens: 1 }, content });
+  await withFetch(async (url, init) => {
+    assert.match(String(url), /^https:\/\/api\.anthropic\.com\//); // creating orders never calls a paid external service
+    sent.push(JSON.parse(init.body));
+    return sent.length === 1
+      ? msg("tool_use", [order("a", "Fix login", claude.agent.id), order("b", "Write a post", gpt.id), order("c", "Bad", "x-00000000")])
+      : msg("end_turn", [{ type: "text", text: "تم" }]);
+  }, () => owner(e, "/api/agents/maab/chat", { text: "أصلح الدخول واكتب منشورًا" }));
+  assert.match(sent[0].messages[0].content[0].text, new RegExp(`${cue.id}, Cue: تصميم الصور`));
+  const results = sent[1].messages.at(-1).content;
+  assert.match(results[0].content, /Assigned to Claude/);
+  assert.match(results[1].content, /presses Send/);
+  assert.equal(results[2].is_error, true);
+
+  const mine = await (await pub(e, "/__ameer/agent/orders", claude.key)).json();
+  assert.deepEqual(mine.orders.map((o) => o.title), ["Fix login"]);
+  // Claude works for the product agent: its repository, its name, its chat
+  assert.deepEqual(mine.orders[0].on_behalf_of, { id: "maab", name: "أكاديمية مآب", repo: "Maab" });
+  assert.equal(mine.orders[0].repo, "Maab");
+  await pub(e, `/__ameer/agent/orders/${mine.orders[0].id}`, claude.key, { status: "done", result: "Login fixed" });
+  assert.match(JSON.parse(e.AMEER.m.get("log"))[0].title, /^أكاديمية مآب \(عبر Claude\): Fix login/);
+  assert.match(JSON.parse(e.AMEER.m.get("agent:maab:log")).at(-1).text, /Login fixed/);
+});
+
+test("without an Anthropic key, product agents answer through the owner's Claude over MCP", async () => {
+  const e = env();
+  const claude = (await owner(e, "/api/ext", { op: "create", provider: "key", name: "Claude" })).j;
+  const cue = (await owner(e, "/api/ext", { op: "create", provider: "key", name: "Cue" })).j;
+  const rpc = (key, method, params) => pub(e, "/__ameer/mcp", key, { jsonrpc: "2.0", id: 1, method, params }).then((r) => r.json());
+  const tool = (key, name, args = {}) => rpc(key, "tools/call", { name, arguments: args });
+  assert.equal((await owner(e, "/api/agents")).j.configured, true);
+  await owner(e, "/api/agents/bushra/rules", { text: "اللغة العربية أولًا" });
+  const said = await owner(e, "/api/agents/bushra/chat", { text: "ما وضع التطبيق؟" });
+  assert.equal(said.status, 200);
+  assert.match(said.j.reply, /Claude/);
+
+  const [m] = JSON.parse((await tool(claude.key, "get_my_orders")).result.content[0].text);
+  assert.equal(m.kind, "message");
+  assert.equal(m.on_behalf_of.repo, "mushaf");
+  assert.equal(m.standing_instructions, "اللغة العربية أولًا");
+  assert.deepEqual(m.conversation.map((x) => x.text), ["ما وضع التطبيق؟"]);
+
+  assert.equal((await tool(claude.key, "create_order", { agent: "bushra", assignee: cue.agent.id, title: "صمم صورة", details: "d" })).result.isError, undefined);
+  await tool(claude.key, "save_instructions", { agent: "bushra", instructions: "العربية أولًا، والأعطال قبل الميزات" });
+  assert.match(JSON.parse(e.AMEER.m.get("agent:bushra:rules")).text, /الأعطال/);
+  await tool(claude.key, "update_order", { id: m.id, status: "done", result: "التطبيق يعمل." });
+  const chat = (await owner(e, "/api/agents/bushra/chat")).j;
+  assert.equal(chat.log.at(-1).text, "التطبيق يعمل.");
+
+  // other keys get neither the relay tools nor access to product agents
+  assert.equal((await rpc(cue.key, "tools/list")).result.tools.length, 4);
+  assert.ok((await tool(cue.key, "save_instructions", { agent: "bushra", instructions: "x" })).error);
+});

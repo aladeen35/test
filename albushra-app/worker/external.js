@@ -16,6 +16,7 @@
 //              ext:tok:<sha256>   agent id
 //              orders             shared with worker/agents.js (assignee = agent id)
 
+import { DESKS } from "../hq/desks.js";
 import { PROVIDERS, providerReady, chatOnce, manusCreate, manusGet } from "./providers.js";
 
 const MAX_EXT = 24;
@@ -31,7 +32,21 @@ async function saveList(env, list) {
 }
 export function publicAgent(a) {
   const { hash, ...rest } = a;
-  return rest;
+  return { ...rest, role: roleOf(a) };
+}
+// What each agent is responsible for. Work orders are routed by this text. The
+// owner can change it in the Agents tab; agents we know start with a default,
+// others have none (and get nothing automatically) until the owner writes one.
+const ROLES = {
+  claude: "الكود: إضافة الميزات وإصلاح الأعطال والفحص في مستودعات المنتجات، على فرع مستقل، بلا دمج أو نشر إلا بموافقة المالك.",
+  manus: "البحث والدراسات: المنافسون والأسواق وجمع المعلومات من الإنترنت، وتسليم تقارير وملفات بمصادرها.",
+  openai: "الكتابة والتسويق: المنشورات والإعلانات ونصوص الصفحات ووصف التطبيقات في المتاجر.",
+  gemini: "المراجعة والترجمة: تدقيق النصوص والترجمة بين العربية والإنجليزية وتلخيص المحتوى الطويل.",
+};
+export function roleOf(a) {
+  if (typeof a.role === "string") return a.role;
+  if (a.provider === "key") return /^claude( code)?$/i.test(a.name) ? ROLES.claude : "";
+  return ROLES[a.provider] || "";
 }
 async function sha(s) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
@@ -82,6 +97,7 @@ export async function extOwnerApi(request, env, p, json) {
       kind: body.kind === "woman" ? "woman" : "man",
       hash, createdAt: now, lastSeen: null, status: null,
     };
+    if (clip(body.role, 400).trim()) a.role = clip(body.role, 400).trim();
     await Promise.all([saveList(env, [...list, a]), env.AMEER.put("ext:tok:" + hash, id)]);
     return json({ ok: true, agent: publicAgent(a), key });
   }
@@ -104,6 +120,7 @@ export async function extOwnerApi(request, env, p, json) {
       color: /^#[0-9a-fA-F]{6}$/.test(body.color || "") ? body.color : a.color,
       kind: body.kind === "woman" || body.kind === "man" ? body.kind : a.kind,
     };
+    if (typeof body.role === "string") list[i].role = clip(body.role, 400).trim();
     await saveList(env, list);
     return json({ ok: true, agent: publicAgent(list[i]) });
   }
@@ -135,7 +152,7 @@ export async function sendOrder(env, orderId, to) {
     o.status = "working";
     o.ext = { task: t.id, url: t.url, checkedAt: now };
   } else {
-    const text = await chatOnce(env, a, ORDER_SYSTEM, [{ role: "user", text: orderPrompt(o) }]);
+    const text = await chatOnce(env, a, ORDER_SYSTEM + (roleOf(a) ? `\n\nYour responsibility: ${roleOf(a)}` : ""), [{ role: "user", text: orderPrompt(o) }]);
     o.status = "done";
     o.result = { text: clip(text, 20000), at: new Date().toISOString(), by: a.id };
   }
@@ -204,11 +221,38 @@ export async function extPublic(request, env, url) {
   return pj({ ok: false, error: "not found" }, 404);
 }
 
+// The product agent an order comes from: Claude works on that product in its name.
+const productAgent = (o) => DESKS.find((d) => d && d.id === o.agent) || null;
+// Without ANTHROPIC_API_KEY the product agents speak through the owner's own
+// Claude, connected over MCP: their messages wait for it as orders of kind
+// "message" and its answers land in their chats. Only this agent gets the extra
+// tools (RELAY_TOOLS); every other key keeps seeing nothing but its own orders.
+export const isRelay = (a) => a.provider === "key" && /^claude( code)?$/i.test(a.name);
+export async function relayMessage(env, dep, said, lang) {
+  const relay = (await extList(env)).find(isRelay);
+  if (!relay) return null;
+  const now = new Date().toISOString();
+  const k = `agent:${dep.id}:log`;
+  const [orders, log] = await Promise.all([env.AMEER.get("orders", { type: "json" }), env.AMEER.get(k, { type: "json" })]);
+  const o = { id: crypto.randomUUID(), kind: "message", agent: dep.id, assignee: relay.id, title: clip(said.split("\n")[0], 120), details: said, priority: "normal", repo: dep.repo || "", status: "open", at: now, sentAt: now };
+  const reply = lang === "en" ? "Got it. I answer here through Claude the next time it checks the dashboard (every two hours)." : "وصلت رسالتك. سأرد هنا عبر Claude عند فحصه القادم للوحة (كل ساعتين).";
+  const shown = [...(log || []), { role: "me", text: said, at: now }, { role: "agent", text: reply, at: now, auto: true }].slice(-120);
+  await Promise.all([env.AMEER.put("orders", JSON.stringify([o, ...(orders || [])].slice(0, 200))), env.AMEER.put(k, JSON.stringify(shown))]);
+  return { reply, log: shown };
+}
+const doerName = (me, o) => { const d = productAgent(o); return d && !d.ai ? `${d.name.ar} (عبر ${me.name})` : me.name; };
 async function myOrders(env, me) {
   const orders = (await env.AMEER.get("orders", { type: "json" })) || [];
-  return orders
-    .filter((o) => o.assignee === me.id && o.status !== "done")
-    .map((o) => ({ id: o.id, title: o.title, details: o.details, priority: o.priority, repo: o.repo, status: o.status, at: o.sentAt || o.at }));
+  const mine = orders.filter((o) => o.assignee === me.id && o.status !== "done");
+  return Promise.all(mine.map(async (o) => {
+      const d = productAgent(o);
+      let chat = {};
+      if (o.kind === "message" && d && isRelay(me)) {
+        const [rules, log] = await Promise.all([env.AMEER.get(`agent:${d.id}:rules`, { type: "json" }), env.AMEER.get(`agent:${d.id}:log`, { type: "json" })]);
+        chat = { standing_instructions: rules?.text || "", conversation: (log || []).filter((m) => !m.auto).slice(-12).map((m) => ({ from: m.role === "me" ? "owner" : "agent", text: clip(m.text, 1500), at: m.at })) };
+      }
+      return { kind: o.kind || "work", ...chat, id: o.id, title: o.title, details: o.details, priority: o.priority, on_behalf_of: d ? { id: d.id, name: d.name.ar, repo: d.repo || "" } : null, repo: o.repo || d?.repo || "", status: o.status, at: o.sentAt || o.at };
+    }));
 }
 async function updateOrder(env, me, id, b) {
   if (!b || !["working", "done"].includes(b.status)) return { ok: false, error: "status must be working or done" };
@@ -218,7 +262,14 @@ async function updateOrder(env, me, id, b) {
   o.status = b.status;
   if (b.result || b.url) o.result = { text: clip(b.result, 20000), url: /^https:\/\//.test(b.url || "") ? clip(b.url, 500) : "", at: new Date().toISOString(), by: me.id };
   await env.AMEER.put("orders", JSON.stringify(orders));
-  await addLog(env, { title: `${me.name}: ${o.title}`, source: "ext:" + me.id, status: b.status === "done" ? "done" : "working", url: o.result?.url });
+  await addLog(env, { title: `${doerName(me, o)}: ${o.title}`, source: "ext:" + me.id, status: b.status === "done" ? "done" : "working", url: o.result?.url });
+  // the product agent tells the owner in its own chat
+  if (b.status === "done" && productAgent(o)) {
+    const k = `agent:${o.agent}:log`;
+    const log = (await env.AMEER.get(k, { type: "json" })) || [];
+    log.push({ role: "agent", at: new Date().toISOString(), text: o.kind === "message" ? [clip(o.result?.text, 8000) || "تم.", o.result?.url].filter(Boolean).join("\n") : `أُنجز «${o.title}» عبر ${me.name}.\n${clip(o.result?.text, 1500)}${o.result?.url ? "\n" + o.result.url : ""}`.trim() });
+    await env.AMEER.put(k, JSON.stringify(log.slice(-120)));
+  }
   return { ok: true };
 }
 async function setStatus(env, me, state, text) {
@@ -248,7 +299,7 @@ async function addLog(env, d) {
 /* ---------- MCP (Streamable HTTP, JSON responses, stateless) ---------- */
 const MCP_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const MCP_TOOLS = [
-  { name: "get_my_orders", description: "List the open work orders the owner of Albushra Technology assigned to you.", inputSchema: { type: "object", properties: {}, additionalProperties: false } },
+  { name: "get_my_orders", description: "List the open work orders the owner of Albushra Technology assigned to you. on_behalf_of is the product agent you work for on that order; do the work in its repository and in its name.", inputSchema: { type: "object", properties: {}, additionalProperties: false } },
   {
     name: "update_order",
     description: "Mark one of your work orders as working or done, with the result (text and an optional https link).",
@@ -269,6 +320,44 @@ const MCP_TOOLS = [
     inputSchema: { type: "object", properties: { title: { type: "string" }, detail: { type: "string" }, url: { type: "string" } }, required: ["title"], additionalProperties: false },
   },
 ];
+const RELAY_TOOLS = [
+  { name: "list_team", description: "Product agents you speak for (id, name, repository) and the agents who can carry out orders (id, name, responsibility).", inputSchema: { type: "object", properties: {}, additionalProperties: false } },
+  {
+    name: "create_order",
+    description: "Queue a work order in a product agent's name for the agent whose responsibility fits. Orders for paid services wait until the owner presses Send.",
+    inputSchema: {
+      type: "object",
+      properties: { agent: { type: "string", description: "product agent id" }, assignee: { type: "string", description: "id (x-...) of who does it" }, title: { type: "string" }, details: { type: "string" } },
+      required: ["agent", "assignee", "title", "details"], additionalProperties: false,
+    },
+  },
+  {
+    name: "save_instructions",
+    description: "Replace a product agent's standing instructions when the owner gives it a lasting rule. Pass the complete new text, merged with the current one.",
+    inputSchema: { type: "object", properties: { agent: { type: "string" }, instructions: { type: "string" } }, required: ["agent", "instructions"], additionalProperties: false },
+  },
+];
+async function relayTool(env, name, args) {
+  const team = await extList(env);
+  if (name === "list_team") {
+    return { ok: true, data: { product_agents: DESKS.filter(Boolean).map((d) => ({ id: d.id, name: d.name.ar, repo: d.repo || "" })), workers: team.map((a) => ({ id: a.id, name: a.name, responsibility: roleOf(a) })) } };
+  }
+  const d = DESKS.find((x) => x && x.id === args.agent);
+  if (!d) return { ok: false, error: "unknown product agent" };
+  if (name === "save_instructions") {
+    const text = clip(args.instructions, 4000).trim();
+    if (!text) return { ok: false, error: "instructions are empty; the owner clears them in the dashboard" };
+    await env.AMEER.put(`agent:${d.id}:rules`, JSON.stringify({ text, at: new Date().toISOString() }));
+    return { ok: true, data: "Saved." };
+  }
+  const to = team.find((a) => a.id === args.assignee);
+  const title = clip(args.title, 200).trim();
+  if (!to || !title) return { ok: false, error: "unknown assignee or empty title" };
+  const orders = (await env.AMEER.get("orders", { type: "json" })) || [];
+  const o = { id: crypto.randomUUID(), agent: d.id, assignee: to.id, title, details: clip(args.details, 6000), priority: "normal", repo: d.repo || "", status: "open", at: new Date().toISOString() };
+  await env.AMEER.put("orders", JSON.stringify([o, ...orders].slice(0, 200)));
+  return { ok: true, data: to.provider === "key" ? `Queued for ${to.name}.` : `Prepared for ${to.name}; it starts when the owner presses Send.` };
+}
 async function mcp(request, env, me) {
   if (request.method === "GET") return new Response("SSE stream not offered; POST JSON-RPC", { status: 405, headers: { allow: "POST" } });
   if (request.method === "DELETE") return new Response(null, { status: 204 });
@@ -293,17 +382,18 @@ async function handleRpc(env, me, m) {
         protocolVersion: MCP_VERSIONS.includes(want) ? want : MCP_VERSIONS[1],
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: "ameer-hq", title: "Albushra HQ", version: "1.0.0" },
-        instructions: `You are connected to the private office of Albushra Technology as the agent "${me.name}". Check get_my_orders, do the work, report with update_order, and keep set_status current. Never ask for or share secrets.`,
+        instructions: `You are connected to the private office of Albushra Technology as the agent "${me.name}".${roleOf(me) ? ` Your responsibility: ${roleOf(me)}` : ""} Check get_my_orders, do the work, report with update_order, and keep set_status current. Never ask for or share secrets.`,
       });
     }
     case "ping":
       return ok({});
     case "tools/list":
-      return ok({ tools: MCP_TOOLS });
+      return ok({ tools: isRelay(me) ? [...MCP_TOOLS, ...RELAY_TOOLS] : MCP_TOOLS });
     case "tools/call": {
       const name = m.params?.name, args = m.params?.arguments || {};
       const text = (o) => ok({ content: [{ type: "text", text: typeof o === "string" ? o : JSON.stringify(o, null, 2) }] });
       const fail = (s) => ok({ content: [{ type: "text", text: s }], isError: true });
+      if (isRelay(me) && RELAY_TOOLS.some((x) => x.name === name)) { const r = await relayTool(env, name, args); return r.ok ? text(r.data) : fail(r.error); }
       if (name === "get_my_orders") return text(await myOrders(env, me));
       if (name === "update_order") { const r = await updateOrder(env, me, String(args.id || ""), args); return r.ok ? text("Updated.") : fail(r.error); }
       if (name === "set_status") { await setStatus(env, me, args.state, args.text); return text("Status shown on your desk."); }
@@ -345,10 +435,11 @@ function pj(obj, status = 200, extra = {}) {
 
 /* ---------- chatting with an external agent from its desk / the Agents tab ---------- */
 export function extAsAgent(a) {
-  return { id: a.id, name: { ar: a.name, en: a.name }, color: a.color, kind: a.kind, repo: null, app: null, ai: false, ext: true, provider: a.provider, model: a.model, status: a.status, lastSeen: a.lastSeen };
+  return { id: a.id, name: { ar: a.name, en: a.name }, color: a.color, kind: a.kind, repo: null, app: null, ai: false, ext: true, provider: a.provider, model: a.model, status: a.status, lastSeen: a.lastSeen, role: roleOf(a) };
 }
 const EXT_SYSTEM = (a, rules) =>
   `You are "${a.name}", an AI agent working for Ameer, the owner of Albushra Technology (Sudan and the Gulf; Arabic first). He talks to you from his private dashboard, usually from an Android phone. Reply in the language of his message, short and concrete, in plain sentences that read well on a phone. Do the work you can do yourself in your answer. You cannot change code, deploy, spend money or reach his accounts from here; say what is needed instead. Never ask for or reveal secrets.` +
+  (roleOf(a) ? `\n\nYour responsibility: ${roleOf(a)}` : "") +
   (rules ? `\n\nHis standing instructions for you:\n${rules}` : "");
 
 export async function extAgentRoute(request, env, id, action, json) {

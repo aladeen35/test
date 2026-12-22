@@ -10,6 +10,7 @@
     add: ["أضف وكيلًا", "Add agent"], name: ["الاسم", "Name"], model: ["النموذج (اختياري)", "Model (optional)"], kind: ["الشخصية", "Character"],
     man: ["رجل", "Man"], woman: ["امرأة", "Woman"], provider: ["طريقة الربط", "Connection"],
     p_manus: ["Manus (بمفتاح Manus)", "Manus (Manus key)"], p_openai: ["ChatGPT (بمفتاح OpenAI)", "ChatGPT (OpenAI key)"], p_gemini: ["Gemini (بمفتاح Google)", "Gemini (Google key)"], p_key: ["وكيل آخر يتصل بمفتاحه (MCP / API)", "Other agent with its own key (MCP / API)"],
+    role: ["مهمته", "Responsibility"], rolePh: ["ما العمل الذي يختص به؟ مثال: تصميم الصور", "What is it responsible for? e.g. image design"], noRole: ["بلا مهمة: لن تصله أوامر تلقائيًا", "No responsibility: gets no orders automatically"], save: ["حفظ المهمة", "Save"], saved: ["حُفظت ✓", "Saved ✓"],
     ready: ["جاهز", "ready"], needs: ["يحتاج السر", "needs secret"], keyOnce: ["انسخ المفتاح الآن، لن يظهر مرة أخرى.", "Copy the key now; it won't be shown again."],
     copy: ["نسخ", "Copy"], copied: ["نُسخ ✓", "Copied ✓"], rotate: ["مفتاح جديد", "New key"], del: ["حذف", "Delete"], rotateQ: ["إلغاء المفتاح الحالي وإنشاء مفتاح جديد؟", "Revoke the current key and create a new one?"],
     delQ: ["حذف هذا الوكيل ومكتبه ومفتاحه؟", "Delete this agent, its desk and its key?"], seen: ["آخر اتصال", "Last seen"], never: ["لم يتصل بعد", "never"],
@@ -44,11 +45,12 @@
       (fresh ? keyPanel(fresh) : "") +
       '<div class="ext-list">' + data.agents.map(function (a) {
         return '<div class="card agent" style="--c:' + esc(a.color) + '"><span class="av">' + esc(a.name.charAt(0)) + '</span><div class="ag-t"><b>' + esc(a.name) + "</b><small>" + esc(LABEL[a.provider]) + (a.model ? " · " + esc(a.model) : "") + " · " + esc(t("seen")) + ": " + esc(a.lastSeen ? ago(a.lastSeen) : t("never")) + "</small>" +
-          (a.status && a.status.text ? '<em class="ag-r">' + esc(a.status.text) + "</em>" : "") + '</div><button type="button" class="btn" data-chat="' + esc(a.id) + '">' + esc(L() ? "Talk" : "تحدّث") + '</button><button type="button" class="btn ghost" data-x="rotate" data-id="' + esc(a.id) + '">' + esc(t("rotate")) + '</button><button type="button" class="btn ghost" data-x="delete" data-id="' + esc(a.id) + '">' + esc(t("del")) + "</button></div>";
+          (a.status && a.status.text ? '<em class="ag-r">' + esc(a.status.text) + "</em>" : "") + '</div><label class="ext-role"><span>' + esc(a.role ? t("role") : t("noRole")) + '</span><textarea rows="2" maxlength="400" data-role="' + esc(a.id) + '" placeholder="' + esc(t("rolePh")) + '">' + esc(a.role) + '</textarea></label><button type="button" class="btn ghost" data-x="role" data-id="' + esc(a.id) + '">' + esc(t("save")) + '</button><button type="button" class="btn" data-chat="' + esc(a.id) + '">' + esc(L() ? "Talk" : "تحدّث") + '</button><button type="button" class="btn ghost" data-x="rotate" data-id="' + esc(a.id) + '">' + esc(t("rotate")) + '</button><button type="button" class="btn ghost" data-x="delete" data-id="' + esc(a.id) + '">' + esc(t("del")) + "</button></div>";
       }).join("") + "</div>" +
       '<form class="card ext-form" id="ext-form"><b>' + esc(t("add")) + "</b>" +
       '<label>' + esc(t("provider")) + '<select name="provider">' + ["manus", "openai", "gemini", "key"].map(function (p) { return '<option value="' + p + '">' + esc(t("p_" + p)) + "</option>"; }).join("") + "</select></label>" +
       '<label>' + esc(t("name")) + '<input name="name" maxlength="40" placeholder="Manus"></label>' +
+      '<label>' + esc(t("role")) + '<input name="role" maxlength="400" placeholder="' + esc(t("rolePh")) + '"></label>' +
       '<label>' + esc(t("model")) + '<input name="model" maxlength="80" dir="ltr"></label>' +
       '<label>' + esc(t("kind")) + '<select name="kind"><option value="man">' + esc(t("man")) + '</option><option value="woman">' + esc(t("woman")) + "</option></select></label>" +
       '<button class="btn" type="submit">' + esc(t("add")) + "</button></form>";
@@ -56,7 +58,7 @@
     f.provider.onchange = function () { f.name.placeholder = LABEL[f.provider.value] === "MCP / API" ? "Instinct, Muse, Cue…" : LABEL[f.provider.value]; };
     f.onsubmit = function (e) {
       e.preventDefault();
-      api({ op: "create", provider: f.provider.value, name: f.name.value || (f.provider.value === "key" ? "" : LABEL[f.provider.value]), model: f.model.value, kind: f.kind.value }).then(function (j) {
+      api({ op: "create", provider: f.provider.value, name: f.name.value || (f.provider.value === "key" ? "" : LABEL[f.provider.value]), role: f.role.value, model: f.model.value, kind: f.kind.value }).then(function (j) {
         if (j.ok) { fresh = j; load(); if (onChange) onChange(); }
       });
     };
@@ -72,6 +74,13 @@
     var b = e.target.closest("[data-x]");
     if (!b || !box || !box.contains(b)) return;
     if (b.dataset.x === "closekey") { fresh = null; return draw(); }
+    if (b.dataset.x === "role") {
+      return api({ op: "update", id: b.dataset.id, role: box.querySelector('[data-role="' + b.dataset.id + '"]').value }).then(function (j) {
+        if (!j.ok) return;
+        data.agents = data.agents.map(function (a) { return a.id === j.agent.id ? j.agent : a; });
+        b.textContent = t("saved"); setTimeout(function () { b.textContent = t("save"); }, 1500);
+      });
+    }
     if (b.dataset.x === "rotate" && confirm(t("rotateQ"))) api({ op: "rotate", id: b.dataset.id }).then(function (j) { if (j.ok) { fresh = j; load(); } });
     if (b.dataset.x === "delete" && confirm(t("delQ"))) api({ op: "delete", id: b.dataset.id }).then(function () { load(); if (onChange) onChange(); });
   });
