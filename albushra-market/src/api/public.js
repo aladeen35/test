@@ -55,9 +55,9 @@ export function publicRoutes(r) {
     const range = c.request.headers.get("range");
     const obj = await c.env.FILES.get(v.file_key, range ? { range: c.request.headers } : undefined);
     if (!obj) throw notFound();
-    const ext = v.type === "book" ? "pdf" : "apk";
+    const ext = v.type !== "book" ? "apk" : v.file_key.endsWith(".mp3") ? "mp3" : "pdf";
     const h = new Headers({
-      "content-type": ext === "apk" ? "application/vnd.android.package-archive" : "application/pdf",
+      "content-type": { apk: "application/vnd.android.package-archive", pdf: "application/pdf", mp3: "audio/mpeg" }[ext],
       "content-disposition": `attachment; filename="${v.slug}-${(v.version_name || "1").replace(/[^\w.-]/g, "")}.${ext}"`,
       "cache-control": "private, no-store", "x-content-sha256": v.sha256 || "", "accept-ranges": "bytes", "x-content-type-options": "nosniff",
     });

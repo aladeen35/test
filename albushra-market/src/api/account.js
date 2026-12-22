@@ -9,6 +9,8 @@ import { vapid } from "../lib/push.js";
 import { sniffImage, sniffVideo, ownKey, mediaUrl } from "../lib/files.js";
 import { card, CARD_SQL } from "../lib/catalog.js";
 import { priceTarget, applyCoupon, grantStmts } from "./engage.js";
+import { settleOps, walletBalance } from "./wallet.js";
+import { checkParentPin } from "./content.js";
 
 export function accountRoutes(r) {
   r.on("GET", "/api/me/library", async (c) => {
@@ -30,14 +32,16 @@ export function accountRoutes(r) {
     const u = await requireUser(c);
     if (!u.email_verified) throw new HttpError(403, "أكّد بريدك الإلكتروني قبل الشراء", { verifyEmail: true });
     const b = await body(c.request);
+    if (u.kids_age) await checkParentPin(c.env, u, b.parentPin);
+    const gift = !!b.gift;
     const target = await priceTarget(c.env, b);
     const it = target.kind === "item" ? target.item : null;
     if (target.kind === "bundle" && target.items.length < 2) throw bad("الحزمة غير متاحة حالياً");
     if (target.price <= 0) throw bad("هذا العمل مجاني، نزّله مباشرة");
     if (target.publisher_id === u.id) throw bad("لا يمكنك شراء عملك");
     const ownedN = (await one(c.env, `SELECT COUNT(*) AS n FROM entitlements WHERE user_id = ? AND revoked_at IS NULL AND item_id IN (${target.items.map(() => "?").join(",")})`, u.id, ...target.items.map((x) => x.id))).n;
-    if (ownedN >= target.items.length) throw bad("اشتريت هذا العمل مسبقاً، تجده في مكتبتك");
-    const open = it
+    if (!gift && ownedN >= target.items.length) throw bad("اشتريت هذا العمل مسبقاً، تجده في مكتبتك");
+    const open = gift ? null : it
       ? await one(c.env, "SELECT number FROM orders WHERE user_id = ? AND item_id = ? AND bundle_id IS NULL AND status IN ('awaiting_payment','awaiting_verification','needs_review')", u.id, it.id)
       : await one(c.env, "SELECT number FROM orders WHERE user_id = ? AND bundle_id = ? AND status IN ('awaiting_payment','awaiting_verification','needs_review')", u.id, target.bundle.id);
     if (open && !b.coupon) return json({ ok: true, number: open.number, existing: true });
@@ -48,29 +52,41 @@ export function accountRoutes(r) {
     const number = `BM-${new Date().toISOString().slice(2, 7).replace("-", "")}-${digits(5)}`;
     const oid = id("o");
     const free = q.price === 0;
+    const useWallet = !free && !!b.useWallet;
+    if (useWallet && (await walletBalance(c.env, u.id)) < q.price) throw bad("رصيد المحفظة لا يكفي، اشحنها أو ادفع بتحويل بنكك");
+    const paidNow = free || useWallet;
     const ops = [
       ...(open ? [stmt(c.env, "UPDATE orders SET status = 'cancelled', note = 'استُبدل بطلب بكود خصم' WHERE number = ? AND status = 'awaiting_payment'", open.number)] : []),
       stmt(c.env, `INSERT INTO orders (id, number, user_id, item_id, publisher_id, amount, commission, method, status, created_at, expires_at, bundle_id, coupon_code, list_price, paid_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, oid, number, u.id, target.itemId, target.publisher_id, q.price, commission, free ? "coupon" : "bankak",
-        free ? "paid" : "awaiting_payment", now(), now() + Number(s.order_ttl_hours) * 3600e3, target.bundle?.id || null, q.code, target.price, free ? now() : null),
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, oid, number, u.id, target.itemId, target.publisher_id, q.price, commission, free ? "coupon" : useWallet ? "wallet" : "bankak",
+        "awaiting_payment", now(), now() + Number(s.order_ttl_hours) * 3600e3, target.bundle?.id || null, q.code, target.price, null),
+      stmt(c.env, "UPDATE orders SET gift = ?, gift_message = ? WHERE id = ?", gift ? 1 : 0, gift ? str(b.giftMessage, { max: 300 }) || null : null, oid),
       audit(c.env, u.id, "order.created", `order:${oid}`, { number, amount: q.price, list: target.price, coupon: q.code, bundle: target.bundle?.id }, c.ip),
     ];
     if (q.code) ops.push(
       stmt(c.env, "INSERT INTO coupon_uses (code, user_id, order_id, created_at) VALUES (?, ?, ?, ?)", q.code, u.id, oid, now()),
       stmt(c.env, "UPDATE coupons SET used = used + 1 WHERE code = ?", q.code),
     );
-    if (free) ops.push(...grantStmts(c.env, { id: oid, user_id: u.id, item_id: target.itemId, bundle_id: target.bundle?.id || null }, target.items.map((x) => x.id)));
+    let giftCode = null;
+    if (paidNow) {
+      if (useWallet) ops.push(stmt(c.env, "INSERT INTO wallet_tx (id, user_id, kind, amount, order_id, note, created_at) VALUES (?, ?, 'purchase', ?, ?, ?, ?)", id("w"), u.id, -q.price, oid, `شراء ${number}`, now()));
+      const settled = await settleOps(c.env, { id: oid, number, user_id: u.id, item_id: target.itemId, bundle_id: target.bundle?.id || null, publisher_id: target.publisher_id, amount: q.price, commission, gift: gift ? 1 : 0, gift_message: gift ? str(b.giftMessage, { max: 300 }) || null : null }, null);
+      ops.push(...settled.ops);
+      giftCode = settled.code;
+    }
     await batch(c.env, ops);
-    if (free) await notifyUser(c.env, c, target.publisher_id, "sale", "🎟️ استُخدم كود خصم مجاني", `${q.code} — ${(it || target.bundle).title}`, "/publisher#/offers");
-    return json({ ok: true, number, paid: free });
+    const title = (it || target.bundle).title;
+    if (free) await notifyUser(c.env, c, target.publisher_id, "sale", "🎟️ استُخدم كود خصم مجاني", `${q.code} — ${title}`, "/publisher#/offers");
+    else if (useWallet) await notifyUser(c.env, c, target.publisher_id, "sale", `💰 عملية بيع: «${title}»`, `${(q.price - commission).toLocaleString("ar")} ج.س صافي — دُفعت من المحفظة`, "/publisher#/earnings");
+    return json({ ok: true, number, paid: paidNow, giftCode });
   });
 
   r.on("GET", "/api/orders/:number", async (c) => {
     const u = await requireUser(c);
-    const o = await one(c.env, "SELECT o.*, COALESCE((SELECT title FROM bundles WHERE id = o.bundle_id), i.title) AS title, i.slug, i.type, i.icon_key FROM orders o JOIN items i ON i.id = o.item_id WHERE o.number = ? AND o.user_id = ?", c.params.number, u.id);
+    const o = await one(c.env, "SELECT o.*, COALESCE((SELECT title FROM bundles WHERE id = o.bundle_id), i.title) AS title, i.slug, i.type, i.icon_key, (SELECT code FROM gifts WHERE order_id = o.id) AS gift_code, (SELECT status FROM gifts WHERE order_id = o.id) AS gift_status FROM orders o JOIN items i ON i.id = o.item_id WHERE o.number = ? AND o.user_id = ?", c.params.number, u.id);
     if (!o) throw notFound();
     const s = await settings(c.env);
-    return json({ ok: true, order: { number: o.number, amount: o.amount, currency: o.currency, status: o.status, payment_ref: o.payment_ref, created_at: o.created_at, expires_at: o.expires_at, paid_at: o.paid_at, note: o.note, title: o.title, slug: o.slug, type: o.type, icon: mediaUrl(o.icon_key), list_price: o.list_price, coupon: o.coupon_code, bundle: !!o.bundle_id }, bank: parse(s.bank_json) });
+    return json({ ok: true, order: { number: o.number, amount: o.amount, currency: o.currency, status: o.status, payment_ref: o.payment_ref, created_at: o.created_at, expires_at: o.expires_at, paid_at: o.paid_at, note: o.note, title: o.title, slug: o.slug, type: o.type, icon: mediaUrl(o.icon_key), list_price: o.list_price, coupon: o.coupon_code, bundle: !!o.bundle_id, method: o.method, gift: !!o.gift, giftCode: o.gift_code, giftStatus: o.gift_status }, bank: parse(s.bank_json) });
   });
 
   // Bankak proof: transaction number (unique forever) + optional receipt photo.

@@ -10,6 +10,9 @@ import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.webkit.WebResourceError;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
@@ -70,6 +73,10 @@ public class MainActivity extends Activity {
             @Override public void onPageStarted(WebView v, String url, Bitmap f) { pageHost = host(url); }
             @Override public void doUpdateVisitedHistory(WebView v, String url, boolean reload) { pageHost = host(url); }
             @Override public void onPageFinished(WebView v, String url) { CookieManager.getInstance().flush(); }
+            // No network: open the offline library (served from the page's service worker cache).
+            @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
+                if (r.isForMainFrame() && !r.getUrl().getPath().startsWith("/offline")) v.loadUrl(Store.ORIGIN + "/offline");
+            }
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
@@ -218,5 +225,37 @@ public class MainActivity extends Activity {
             } });
         }
         @JavascriptInterface public void checkNow() { if (ok()) UpdateJob.runAsync(getApplicationContext(), true); }
+        /** Short, meaningful vibrations: light (tap), success, error. */
+        @JavascriptInterface public void haptic(String kind) {
+            if (!ok()) return;
+            try {
+                Vibrator vb = (Vibrator) getSystemService(VIBRATOR_SERVICE);
+                if (vb == null || !vb.hasVibrator()) return;
+                if (Build.VERSION.SDK_INT >= 29) vb.vibrate(VibrationEffect.createPredefined("success".equals(kind) ? VibrationEffect.EFFECT_DOUBLE_CLICK : "error".equals(kind) ? VibrationEffect.EFFECT_HEAVY_CLICK : VibrationEffect.EFFECT_TICK));
+                else vb.vibrate(VibrationEffect.createOneShot("success".equals(kind) ? 30 : 12, VibrationEffect.DEFAULT_AMPLITUDE));
+            } catch (Exception ignore) {}
+        }
+        /** The Android share sheet (WhatsApp, Telegram…) for store links. */
+        @JavascriptInterface public void share(final String title, final String text, final String url) {
+            if (!ok() || url == null || !url.startsWith(Store.ORIGIN)) return;
+            ui.post(new Runnable() { @Override public void run() {
+                Intent s = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, title).putExtra(Intent.EXTRA_TEXT, (text == null || text.isEmpty() ? "" : text + "\n") + url);
+                try { startActivity(Intent.createChooser(s, title == null || title.isEmpty() ? "مشاركة" : title)); } catch (Exception ignore) {}
+            } });
+        }
+        /** Status and navigation bars follow the page theme (day / night). */
+        @JavascriptInterface public void setDark(final boolean dark) {
+            if (!ok()) return;
+            ui.post(new Runnable() { @Override public void run() {
+                int c = dark ? 0xFF0D0F16 : 0xFFF4F5F7;
+                getWindow().setStatusBarColor(c);
+                getWindow().setNavigationBarColor(c);
+                if (Build.VERSION.SDK_INT >= 26) {
+                    int f = getWindow().getDecorView().getSystemUiVisibility();
+                    f = dark ? (f & ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR & ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR) : (f | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+                    getWindow().getDecorView().setSystemUiVisibility(f);
+                }
+            } });
+        }
     }
 }

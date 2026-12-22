@@ -439,5 +439,125 @@ const gp = await (await anon(`/game/${rv.item.slug}`)).text();
 assert.ok(gp.includes(`data-pkg="${pkg1}"`) && gp.includes("data-cert="));
 ok("Android app APIs: catalogue packages, up-to-date check with app info, install data on app pages, /android page");
 
+// ---------------------------------------------------------------- wallet, gifts, statements
+const tp = (await fan.post("/api/wallet/topups", { amount: 5000 })).data.number;
+await fan.post(`/api/wallet/topups/${tp}/proof`, { ref: "TRXWALLET01", payerName: "متابع تجريبي" });
+await fan.post(`/api/wallet/topups/${tp}/proof`, { ref: "TRXWALLET01", payerName: "متابع تجريبي" }, { expect: 400 });
+const tq = (await admin.get("/api/admin/topups")).data.items.find((x) => x.number === tp);
+await admin.post(`/api/admin/topups/${tq.id}/decide`, { decision: "confirm", received: 5000 });
+assert.equal((await fan.get("/api/me/wallet")).data.balance, 5000);
+const wo = (await fan.post("/api/orders", { bundleId, useWallet: true })).data;
+assert.equal(wo.paid, true);
+assert.equal((await fan.get("/api/me/wallet")).data.balance, 4200);
+assert.equal((await fan.get(`/api/orders/${wo.number}`)).data.order.method, "wallet");
+await fan.post(`/api/orders/${wo.number}/refund`, { reason: "other", details: "اشتريتها بالخطأ وأريد إرجاعها" });
+const wrf = (await admin.get("/api/admin/refunds")).data.items.find((x) => x.number === wo.number);
+await admin.post(`/api/admin/refunds/${wrf.id}/decide`, { decision: "approve", reason: "طلب خلال المدة" });
+assert.equal((await fan.get("/api/me/wallet")).data.balance, 5000);
+assert.equal((await fan.post(`/api/items/${itemB}/download`)).status, 200); // owned before the bundle: kept after its refund
+ok("wallet: Bankak top-up confirmed (reference single-use), bundle bought instantly from the wallet, refund returned to the wallet at once");
+
+const friend = new Client("friend");
+await register(friend, "صديق تجريبي", "friend@example.com");
+const go1 = (await fan.post("/api/orders", { itemId: itemB, gift: true, giftMessage: "كل عام وأنت بخير", useWallet: true })).data;
+assert.ok(go1.paid && /^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(go1.giftCode));
+await fan.post(`/api/gifts/${go1.giftCode}/claim`, null, { expect: 400 });
+const gview = (await friend.get(`/api/gifts/${go1.giftCode.toLowerCase().replace(/-/g, "")}`)).data.gift;
+assert.equal(gview.message, "كل عام وأنت بخير"); assert.equal(gview.from, "متابع تجريبي");
+await friend.post(`/api/items/${itemB}/download`, null, { expect: 402 });
+await friend.post(`/api/gifts/${go1.giftCode}/claim`);
+assert.equal((await friend.post(`/api/items/${itemB}/download`)).status, 200);
+await friend.post(`/api/gifts/${go1.giftCode}/claim`, null, { expect: 400 });
+assert.equal((await anon(`/gift/${go1.giftCode}`)).status, 200);
+const gc = (await fan.post("/api/wallet/topups", { amount: 1500, gift: true, message: "هدية صغيرة" })).data.number;
+await fan.post(`/api/wallet/topups/${gc}/proof`, { ref: "TRXGIFTCARD1", payerName: "متابع تجريبي" });
+const gcq = (await admin.get("/api/admin/topups")).data.items.find((x) => x.number === gc);
+const card = (await admin.post(`/api/admin/topups/${gcq.id}/decide`, { decision: "confirm", received: 1500 })).data.code;
+await friend.post(`/api/gifts/${card}/claim`);
+assert.equal((await friend.get("/api/me/wallet")).data.balance, 1500);
+ok("gifts: a book bought as a gift (link + message, claimed once by someone else) and a 1,500 SDG gift card credited to the recipient's wallet");
+
+const inv = await (await fetch(`${BASE}/account/orders/${go1.number}/invoice`, { headers: { cookie: fan.jar } })).text();
+assert.ok(inv.includes(go1.number) && inv.includes("رصيد المحفظة"));
+const stmtHtml = await (await fetch(`${BASE}/publisher/statement?month=${new Date().toISOString().slice(0, 7)}`, { headers: { cookie: pub.jar } })).text();
+assert.ok(stmtHtml.includes("كشف حساب شهري") && stmtHtml.includes("عمولة المنصة"));
+await pub.post("/api/publisher/auto-payout", { on: true });
+assert.equal((await pub.get("/api/publisher/overview")).data.publisher.auto_payout, 1);
+ok("printable invoice for the buyer, monthly statement for the publisher, automatic monthly payouts turned on");
+
+// ---------------------------------------------------------------- kids mode, lists, analytics, SEO
+await friend.post("/api/me/kids", { on: true, age: "4+", newPin: "12" }, { expect: 400 });
+await friend.post("/api/me/kids", { on: true, age: "4+", newPin: "2468" });
+assert.equal((await friend.get("/api/auth/me")).data.user.kids_age, "4+");
+await friend.post("/api/orders", { bundleId }, { expect: 403 });
+await friend.post("/api/orders", { bundleId, parentPin: "0000" }, { expect: 403 });
+await friend.post("/api/orders", { bundleId, parentPin: "2468" });
+await friend.post("/api/wallet/topups", { amount: 1000 }, { expect: 403 });
+assert.ok((await (await fetch(BASE + "/", { headers: { cookie: friend.jar } })).text()).includes("وضع الأطفال مفعّل"));
+await friend.post("/api/me/kids", { on: false }, { expect: 403 });
+await friend.post("/api/me/kids", { on: false, pin: "2468" });
+ok("kids mode: parent PIN required to buy, top-up blocked, banner shown, turning it off needs the PIN");
+
+const lst = (await fan.post("/api/lists", { title: "كتب أحبها", description: "مختارات شخصية", itemId: itemB })).data;
+await fan.post(`/api/lists/${lst.id}/items`, { itemId: item1, on: true });
+const lpage = await (await anon(lst.url)).text();
+assert.ok(lpage.includes("كتب أحبها") && lpage.includes("ألعاب أثير وبشرى"));
+await fan.post(`/api/lists/${lst.id}`, { public: false });
+assert.equal((await anon(lst.url)).status, 404);
+assert.ok((await fan.get(`/api/me/lists?item=${item1}`)).data.lists[0].has);
+await fan.post("/api/lists", { title: "انظر www.spam.com" }, { expect: 400 });
+ok("personal lists: public page with share button, private lists hidden, links refused");
+
+const st30 = (await pub.get("/api/publisher/stats?days=30")).data;
+assert.ok(st30.totals.views >= 1 && st30.items.some((x) => x.id === itemB && x.views >= 1));
+assert.equal(st30.series.length >= 30, true);
+const ip = await (await anon(`/game/${rv.item.slug}`)).text();
+assert.ok(ip.includes('hreflang="en"') && ip.includes("BreadcrumbList") && ip.includes("og:image:alt"));
+const sm = await (await anon("/sitemap.xml")).text();
+assert.ok(sm.includes("/collection/week-picks") && sm.includes("/android"));
+ok("publisher analytics (views, downloads, sales, countries, conversion) and SEO (hreflang, breadcrumbs, Open Graph, richer sitemap)");
+
+// ---------------------------------------------------------------- trust
+const sr = await (await anon("/api/v1/security-report", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ apps: [{ package: pkg1, versionCode: 1, cert: "00".repeat(32) }] }) })).json();
+assert.equal(sr.issues[0].code, "foreign");
+const sr2 = await (await anon("/api/v1/security-report", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ apps: [{ package: pkg1, versionCode: 0, cert: v.cert }] }) })).json();
+assert.equal(sr2.issues[0].code, "outdated");
+ok("security report: foreign-signed install flagged red, outdated install yellow");
+
+const sigA = Array.from({ length: 128 }, (_, i) => (i * 2654435761) >>> 0);
+await admin.post(`/api/admin/reviews/${vb2}/print`, { sig: sigA, words: 4200 });
+const pb2 = (await pub2.post("/api/publisher/items", { type: "book", category: "tech", title: "نسخة منسوخة" })).data;
+const near = sigA.map((x, i) => (i % 10 === 0 ? x + 1 : x));
+const pr2 = (await admin.post(`/api/admin/reviews/${pb2.versionId}/print`, { sig: near, words: 4100 })).data;
+assert.ok(pr2.matches[0].similarity >= 85 && !pr2.matches[0].samePublisher, JSON.stringify(pr2.matches));
+ok(`plagiarism check: a book ${pr2.matches[0].similarity}% similar to another publisher's book is flagged for the reviewer`);
+
+const fr = (await admin.get("/api/admin/fraud")).data;
+const fraudster = fr.people.find((x) => x.email === "fraud@example.com");
+assert.ok(fraudster && fraudster.score >= 40, JSON.stringify(fr.people.map((x) => [x.email, x.score])));
+ok(`fraud signals: the account behind a reused receipt scores ${fraudster.score} (${fraudster.level})`);
+
+// ---------------------------------------------------------------- audiobook
+const ab = (await pub.post("/api/publisher/items", { type: "book", category: "tech", title: "كتاب صوتي تجريبي" })).data;
+await chunkedUpload(pub, ab.versionId, `${FX}/talk.mp3`, "talk.mp3");
+await pub.put(`/api/publisher/versions/${ab.versionId}`, { meta: { title: "كتاب صوتي تجريبي", description: "كتاب صوتي للتجربة.", price: 700, category: "tech", icon: mediaKeys[0], book: { author: "البشرى للتكنولوجيا" } }, releaseNotes: "أول إصدار", ownership: { rights: "author", note: "أنا صاحب التسجيل الصوتي وأملك حقوقه كاملة منذ 2026." } });
+await pub.post(`/api/publisher/versions/${ab.versionId}/submit`, { declare: true });
+const va = await waitStage(pub, ab.versionId);
+assert.equal(va.stage, "human_review", JSON.stringify(va.findings));
+const ra = (await admin.get(`/api/admin/reviews/${ab.versionId}`)).data;
+await admin.post(`/api/admin/reviews/${ab.versionId}/claim`);
+for (const [k] of ra.checklist) await admin.post(`/api/admin/reviews/${ab.versionId}/checklist`, { key: k, value: true });
+await admin.post(`/api/admin/reviews/${ab.versionId}/decide`, { decision: "approve" });
+const abSlug = (await pub.get("/api/publisher/overview")).data.items.find((x) => x.id === ab.itemId).slug;
+assert.ok((await (await anon(`/book/${abSlug}`)).text()).includes("استمع لعيّنة مجانية"));
+assert.ok((await (await anon(`/read/${abSlug}`)).text()).includes("data-listen"));
+const sa = await (await anon(`/api/items/${ab.itemId}/read`, { method: "POST", headers: { "content-type": "application/json", "x-bushra": "1" }, body: "{}" })).json();
+assert.equal(sa.mode, "sample"); assert.equal(sa.audio, true);
+const sbytes = (await (await anon(sa.url)).arrayBuffer()).byteLength;
+const tooFar = await anon(sa.url, { headers: { range: "bytes=900000-" } });
+assert.ok(sbytes < file(`${FX}/talk.mp3`).length * 0.2 && sbytes > 1000, `sample ${sbytes}`);
+assert.equal(tooFar.headers.get("content-range").split("/")[1], String(sbytes));
+ok(`audiobook: MP3 scanned (${va.findings.find((f) => f.code === "audio_ok") ? "valid frames, duration read" : "?"}), approved, listen page with a ${Math.round(sbytes / 1024)} KB sample that never streams past the cut`);
+
 if (process.env.SECRETS_OUT) (await import("node:fs")).writeFileSync(process.env.SECRETS_OUT, JSON.stringify({ admin: adminSecret, pub: pubSecret }));
 console.log(`\nall ${step} steps passed`);

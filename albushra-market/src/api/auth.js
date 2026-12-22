@@ -140,7 +140,7 @@ export function authRoutes(r) {
 }
 
 export function pub(u) {
-  return { id: u.id, email: u.email, name: u.name, role: u.role, role_ar: ROLE_AR[u.role], email_verified: !!u.email_verified, totp_enabled: !!u.totp_enabled, phone: u.phone || null };
+  return { id: u.id, email: u.email, name: u.name, role: u.role, role_ar: ROLE_AR[u.role], email_verified: !!u.email_verified, totp_enabled: !!u.totp_enabled, phone: u.phone || null, kids_age: u.kids_age || null };
 }
 
 async function sendCode(env, userId, email, purpose) {

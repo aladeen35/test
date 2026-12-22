@@ -316,9 +316,10 @@ export function publisherRoutes(r) {
     const s = await settings(c.env);
     const isBook = v.type === "book";
     const name = str(b.fileName, { min: 3, max: 120, name: "اسم الملف" });
-    if (isBook ? !/\.pdf$/i.test(name) : !/\.apk$/i.test(name)) throw bad(isBook ? "الكتاب يجب أن يكون PDF" : "التطبيق يجب أن يكون APK");
+    if (isBook ? !/\.(pdf|mp3)$/i.test(name) : !/\.apk$/i.test(name)) throw bad(isBook ? "الكتاب يجب أن يكون PDF، أو MP3 للكتاب الصوتي" : "التطبيق يجب أن يكون APK");
+    const audio = isBook && /\.mp3$/i.test(name);
     const size = int(b.size, { min: 1024, max: (isBook ? Number(s.max_book_mb) : Number(s.max_apk_mb)) * 1048576, name: "حجم الملف" });
-    const key = `quarantine/${v.item_id}/${v.id}/${isBook ? "book.pdf" : "app.apk"}`;
+    const key = `quarantine/${v.item_id}/${v.id}/${audio ? "book.mp3" : isBook ? "book.pdf" : "app.apk"}`;
     const mp = await c.env.FILES.createMultipartUpload(key, { httpMetadata: { contentType: isBook ? "application/pdf" : "application/vnd.android.package-archive" }, customMetadata: { by: u.id, version: v.id, name } });
     const sid = id("up");
     await run(c.env, "INSERT INTO upload_sessions (id, user_id, key, upload_id, purpose, file_name, size, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", sid, u.id, key, mp.uploadId, `version:${v.id}`, name, size, now());

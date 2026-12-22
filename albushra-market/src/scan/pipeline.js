@@ -5,6 +5,7 @@ import { one, run, now, parse, audit, batch, stmt } from "../lib/db.js";
 import { sha256Stream } from "../lib/crypto.js";
 import { analyzeApk } from "./apk.js";
 import { analyzePdf } from "./pdf.js";
+import { analyzeAudio } from "./audio.js";
 import { r2Reader } from "./zip.js";
 import { notifyStaff, notifyUser } from "../lib/notify.js";
 
@@ -29,7 +30,14 @@ export async function scanVersion(env, ctx, versionId, { rescan = false } = {}) 
     const isZip = magic[0] === 0x50 && magic[1] === 0x4b;
     const isPdf = String.fromCharCode(...magic.subarray(0, 5)) === "%PDF-";
 
-    if (item.type === "book") {
+    const isMp3 = (magic[0] === 0x49 && magic[1] === 0x44 && magic[2] === 0x33) || (magic[0] === 0xff && (magic[1] & 0xe0) === 0xe0);
+    if (item.type === "book" && v.file_key.endsWith(".mp3")) {
+      if (!isMp3) add("red", "not_audio", "الملف ليس MP3 حقيقياً (نوعه الحقيقي لا يطابق امتداده)");
+      else {
+        report = await analyzeAudio(r2Reader(env.FILES, v.file_key), size);
+        findings.push(...report.findings);
+      }
+    } else if (item.type === "book") {
       if (!isPdf) add("red", "not_pdf", "الملف ليس PDF حقيقياً (نوعه الحقيقي لا يطابق امتداده)");
       else {
         report = await analyzePdf((await env.FILES.get(v.file_key)).body, size);

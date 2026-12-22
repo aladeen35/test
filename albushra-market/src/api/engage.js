@@ -259,8 +259,8 @@ export function engageRoutes(r) {
   // The catalogue's package names: the phone keeps its installed list to itself and only
   // asks about apps that exist here.
   r.on("GET", "/api/v1/packages", async (c) => {
-    const rows = await all(c.env, "SELECT package_name FROM items WHERE status = 'published' AND package_name IS NOT NULL");
-    return json({ ok: true, packages: rows.map((x) => x.package_name) }, 200, { "cache-control": "public, max-age=900" });
+    const rows = await all(c.env, "SELECT package_name, status FROM items WHERE status IN ('published','suspended','removed') AND package_name IS NOT NULL");
+    return json({ ok: true, packages: rows.filter((x) => x.status === "published").map((x) => x.package_name), watch: rows.filter((x) => x.status !== "published").map((x) => x.package_name) }, 200, { "cache-control": "public, max-age=900" });
   });
   r.on("POST", "/api/v1/updates", updates);
 
@@ -434,7 +434,7 @@ export async function applyCoupon(env, userId, target, codeIn) {
 
 // Entitlement statements for an order (every item of a bundle).
 export function grantStmts(env, o, itemIds) {
-  return itemIds.map((iid) => env.DB.prepare("INSERT INTO entitlements (user_id, item_id, order_id, granted_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, item_id) DO UPDATE SET order_id = excluded.order_id, granted_at = excluded.granted_at, revoked_at = NULL").bind(o.user_id, iid, o.id, now()));
+  return itemIds.map((iid) => env.DB.prepare("INSERT INTO entitlements (user_id, item_id, order_id, granted_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, item_id) DO UPDATE SET order_id = excluded.order_id, granted_at = excluded.granted_at, revoked_at = NULL WHERE entitlements.revoked_at IS NOT NULL").bind(o.user_id, iid, o.id, now()));
 }
 
 // Live sponsored placement for a slot (respects dates); counts an impression.

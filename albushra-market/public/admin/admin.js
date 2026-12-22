@@ -31,6 +31,8 @@ const NAV = [
   ["payments", "مطابقة المدفوعات", "money", "payments", "finance"],
   ["refunds", "الاسترداد", "refund", "refunds", "finance"],
   ["payouts", "سحب الأرباح", "bank", "payouts", "finance"],
+  ["topups", "شحن المحافظ", "money", null, "finance"],
+  ["fraud", "مراقبة الاحتيال", "flag", null, "finance"],
   ["reports", "البلاغات", "flag", "reports", "reports"],
   ["items", "الأعمال", "box", null, "content"],
   ["collections", "المجموعات المختارة", "box", null, "content"],
@@ -147,7 +149,7 @@ async function render() {
   m.innerHTML = '<div class="spin"></div>';
   const [p0, p1] = path().split("/");
   try {
-    const views = { "": overview, review: p1 ? () => reviewOne(p1) : reviewQueue, kyc: p1 ? () => kycOne(p1) : kycQueue, payments, refunds, payouts, reports, items, publishers, support, audit, team, settings, feed, more, collections, prereg, promotions };
+    const views = { "": overview, review: p1 ? () => reviewOne(p1) : reviewQueue, kyc: p1 ? () => kycOne(p1) : kycQueue, payments, refunds, payouts, reports, items, publishers, support, audit, team, settings, feed, more, collections, prereg, promotions, topups, fraud };
     await (views[p0] || overview)();
     wireTop();
     m.focus?.();
@@ -279,6 +281,7 @@ async function reviewOne(vid) {
         <p class="muted" style="margin:2px 0">${TYPE_AR[it.type]} • ${esc(p.store)} • ${it.publishedAt ? `تحديث #${ar(v.seq)}` : "عمل جديد"} • ${money(m.price)}</p>
         <span class="pill ${STAGE_AR[v.stage][0]}">${STAGE_AR[v.stage][1]}</span> ${v.claimedBy ? `<span class="pill mute">${mine ? "أنت تراجعه" : "مستلَم"}</span>` : ""}</div></div>
         ${v.changes && v.changes.length ? `<p class="note small" style="margin-top:10px"><b>تغييرات عن المنشور:</b> ${v.changes.map(([k, a, b]) => `${esc(k)}: ${esc(a)} ← ${esc(b)}`).join(" • ")}</p>` : ""}</div>
+      ${isBook && sc.kind === "pdf" ? '<div class="panel" id="plag"><h2 class="l">فحص الانتحال</h2><p class="muted small">جارٍ التحقق…</p></div>' : ""}
       <div class="panel"><h2 class="l">نتيجة الفحص الآلي</h2>
         <div class="verdict ${v.risk || ""}">${v.risk === "red" ? "⛔" : v.risk === "yellow" ? "⚠️" : "✅"} ${verdictTxt} <span class="sp" style="flex:1"></span><small>${ar(cnt("red"))} خطر • ${ar(cnt("yellow"))} تنبيه • ${date(v.scannedAt, true)}</small></div>
         <ul class="findings" style="margin-top:10px">${findings.map((f) => `<li class="${f.level}">${esc(f.ar)}</li>`).join("") || "<li>لا ملاحظات</li>"}</ul>
@@ -321,6 +324,7 @@ async function reviewOne(vid) {
     </div>
   </div>`;
   $("#rescan")?.addEventListener("click", async (e) => { e.target.disabled = true; try { const r = await api(`/api/admin/reviews/${vid}/rescan`, { method: "POST", body: {} }); toast(`أُعيد الفحص: ${RISK_AR[r.risk]?.[1] || ""}`, "ok"); reviewOne(vid); } catch (er) { fail(er); e.target.disabled = false; } });
+  if ($("#plag")) plagiarism(vid, $("#plag"));
   $("#claim")?.addEventListener("click", async () => { try { await api(`/api/admin/reviews/${vid}/claim`, { method: "POST", body: {} }); reviewOne(vid); } catch (er) { fail(er); } });
   $("#release")?.addEventListener("click", async () => { try { await api(`/api/admin/reviews/${vid}/claim`, { method: "POST", body: { release: true } }); reviewOne(vid); } catch (er) { fail(er); } });
   $$("[data-ck]").forEach((c) => c.addEventListener("change", async () => { try { await api(`/api/admin/reviews/${vid}/checklist`, { method: "POST", body: { key: c.dataset.ck, value: c.checked } }); } catch (er) { c.checked = !c.checked; fail(er); } }));
@@ -388,7 +392,7 @@ async function kycOne(id) {
 }
 
 // ------------------------------------------------------------ money
-function moneyTabs(cur) { return `<nav class="tabs">${[["payments", "مطابقة التحويلات", "payments"], ["refunds", "الاسترداد", "refunds"], ["payouts", "سحب الأرباح", "payouts"]].map(([k, t, b]) => `<a href="/${k}" data-nav${k === cur ? ' aria-current="page"' : ""}>${t}${BADGES[b] ? `<span class="c">(${ar(BADGES[b])})</span>` : ""}</a>`).join("")}</nav>`; }
+function moneyTabs(cur) { return `<nav class="tabs">${[["payments", "مطابقة التحويلات", "payments"], ["topups", "شحن المحافظ", null], ["refunds", "الاسترداد", "refunds"], ["payouts", "سحب الأرباح", "payouts"]].map(([k, t, b]) => `<a href="/${k}" data-nav${k === cur ? ' aria-current="page"' : ""}>${t}${BADGES[b] ? `<span class="c">(${ar(BADGES[b])})</span>` : ""}</a>`).join("")}</nav>`; }
 async function payments() {
   const status = new URLSearchParams(location.search).get("status") || "awaiting_verification";
   const d = await api(`/api/admin/payments?status=${status}`);
@@ -424,6 +428,64 @@ async function payments() {
     try { const res = await api(`/api/admin/payments/${b.dataset.id}/decide`, { method: "POST", body: conf ? { decision: "confirm", received: Number(r.received), note: r.note } : { decision: "reject", reason: r.reason } }); toast(res.mismatch ? "المبلغ مختلف — نُقل للمراجعة" : "تم", res.mismatch ? "err" : "ok"); refreshBadges(); payments().then(wireTop); } catch (er) { fail(er); }
   }));
 }
+// ------------------------------------------------------------ plagiarism (book fingerprints)
+async function plagiarism(vid, box) {
+  const show = (r) => {
+    const top = r.matches && r.matches[0];
+    box.innerHTML = `<h2 class="l">فحص الانتحال</h2>${!r.words ? "" : `<p class="muted small">${ar(r.words)} كلمة فُحصت</p>`}
+      ${!top ? '<p><span class="pill ok">✓ لا تشابه مع الكتب المنشورة</span></p>' : `<ul class="tl">${r.matches.map((m) => `<li><span class="pill ${m.similarity >= 70 ? "bad" : m.similarity >= 45 ? "warn" : "mute"}">${ar(m.similarity)}٪</span> «${esc(m.title)}» — ${esc(m.store)}${m.samePublisher ? " (الناشر نفسه)" : ""}</li>`).join("")}</ul>
+      ${top.similarity >= 70 && !top.samePublisher ? '<p class="note small">⚠️ تشابه عالٍ مع كتاب ناشر آخر: اطلب من الناشر إثبات حقوقه قبل الاعتماد.</p>' : ""}`}
+      <button class="btn sm ghost" type="button" data-rerun>إعادة الفحص</button>`;
+    $("[data-rerun]", box).addEventListener("click", run);
+  };
+  async function run() {
+    box.innerHTML = '<h2 class="l">فحص الانتحال</h2><p class="muted small">يستخرج النص ويقارنه على جهازك…</p>';
+    try {
+      const { bookPrint } = await import("/bookprint.js");
+      const r = await bookPrint(`/api/admin/reviews/${vid}/file`, (p) => { const s = $(".muted", box); if (s) s.textContent = `استخراج النص ${ar(Math.round(p * 100))}٪`; });
+      if (!r.sig) { box.innerHTML = '<h2 class="l">فحص الانتحال</h2><p class="small"><span class="pill warn">نص قليل</span> قد يكون الكتاب صوراً ممسوحة؛ قارنه يدوياً.</p>'; return; }
+      show(await api(`/api/admin/reviews/${vid}/print`, { method: "POST", body: r }));
+    } catch (e) { box.innerHTML = `<h2 class="l">فحص الانتحال</h2><p class="small"><span class="pill mute">${esc(e.message)}</span> استلم العمل للمراجعة ثم أعد الفحص.</p><button class="btn sm ghost" type="button" data-rerun>إعادة الفحص</button>`; $("[data-rerun]", box).addEventListener("click", run); }
+  }
+  const prev = (await api(`/api/admin/reviews/${vid}/print`)).print;
+  if (prev) show(prev); else run();
+}
+
+// ------------------------------------------------------------ wallet top-ups
+async function topups() {
+  const status = new URLSearchParams(location.search).get("status") || "awaiting_verification";
+  const d = await api(`/api/admin/topups?status=${status}`);
+  $("#main").innerHTML = top("شحن المحافظ") + moneyTabs("topups") + `<nav class="tabs">${[["awaiting_verification", "بانتظار المطابقة"], ["needs_review", "تحتاج مراجعة"], ["paid", "مؤكدة"], ["awaiting_payment", "بانتظار التحويل"], ["cancelled", "ملغاة"]].map(([k, t]) => `<a href="/topups?status=${k}" data-nav${k === status ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</nav>
+    <p class="muted small">شحن المحفظة وبطاقات الهدايا تُطابَق مثل الطلبات: رقم العملية والمبلغ واسم المحوِّل في كشف بنكك.</p>
+    <div class="cards">${d.items.map((o) => `<div class="qc ${o.nameMatch ? "green" : "yellow"}" style="grid-template-columns:1fr auto">
+      <span><b>${sdg(o.amount)} — ${o.gift ? "بطاقة هدية" : "شحن محفظة"}</b><small>${esc(o.number)} • ${esc(o.buyer)} • ${ago(o.created_at)}</small>
+        <span class="meta"><span class="pill info" dir="ltr">${esc(o.ref || "—")}</span><span class="pill ${o.nameMatch ? "ok" : "warn"}">المحوِّل: ${esc(o.payer || "—")}</span>${o.note ? `<span class="pill mute">${esc(o.note)}</span>` : ""}</span>
+        ${o.receipt ? `<div class="ocrbox" data-ocr="${o.id}">${ocrHtml(o)}</div>` : ""}</span>
+      <span style="display:grid;gap:6px">${o.receipt ? `<a class="btn sm" href="${o.receipt}" target="_blank">الإشعار</a><button class="btn sm" data-read="${o.id}">قراءة آلية</button>` : ""}${["awaiting_verification", "needs_review"].includes(o.status) ? `<button class="btn sm ok" data-tp="confirm" data-id="${o.id}" data-amt="${o.amount}">تأكيد</button><button class="btn sm" data-tp="reject" data-id="${o.id}">رفض</button>` : ""}</span></div>`).join("") || '<div class="panel"><p class="muted" style="text-align:center">لا شيء</p></div>'}</div>`;
+  $$("[data-read]").forEach((b) => b.addEventListener("click", async () => {
+    const box = $(`[data-ocr="${b.dataset.read}"]`), o = d.items.find((x) => x.id === b.dataset.read);
+    box.innerHTML = '<span class="muted small">جارٍ قراءة الإيصال…</span>';
+    try { const { readReceipt } = await import("/ocr.js"); const r = await readReceipt(o.receipt); o.ocr = (await api(`/api/admin/topups/${o.id}/ocr`, { method: "POST", body: { refs: r.refs, amounts: r.amounts, confidence: r.confidence } })).ocr; box.innerHTML = ocrHtml(o); } catch (er) { box.innerHTML = `<span class="pill bad">${esc(er.message)}</span>`; }
+  }));
+  $$("[data-tp]").forEach((b) => b.addEventListener("click", async () => {
+    const conf = b.dataset.tp === "confirm";
+    const r = await dialog({ title: conf ? "تأكيد الشحن" : "رفض الإثبات", okClass: conf ? "ok" : "danger", ok: conf ? "تأكيد وإضافة الرصيد" : "رفض",
+      fields: conf ? [{ name: "received", label: "المبلغ المستلم فعلاً", type: "number", required: true, value: b.dataset.amt }] : [{ name: "reason", label: "السبب (يصل للمستخدم)", type: "textarea", required: true, min: 10, value: "لم نجد تحويلاً بهذا الرقم والمبلغ في كشف الحساب." }] });
+    if (!r) return;
+    try { const res = await api(`/api/admin/topups/${b.dataset.id}/decide`, { method: "POST", body: conf ? { decision: "confirm", received: Number(r.received) } : { decision: "reject", reason: r.reason } }); toast(res.mismatch ? "المبلغ مختلف — نُقل للمراجعة" : "تم", res.mismatch ? "err" : "ok"); topups().then(wireTop); } catch (er) { fail(er); }
+  }));
+}
+
+// ------------------------------------------------------------ fraud signals
+async function fraud() {
+  const d = await api("/api/admin/fraud");
+  const L = { red: ["bad", "خطر مرتفع"], yellow: ["warn", "يستحق المتابعة"], green: ["mute", "منخفض"] };
+  $("#main").innerHTML = top("مراقبة الاحتيال") + `<p class="muted small">إشارات آلية من آخر 30 يوماً: استرداد متكرر، أرقام عمليات مكررة، مبالغ لا تطابق، إيصالات مستخدمة في طلبات أخرى، حسابات كثيرة من عنوان واحد، أكواد مجانية من حسابات جديدة. <b>هي إشارات وليست أحكاماً</b> — تحقق قبل أي إجراء.</p>
+    <div class="kpis"><div class="kpi"><small>خطر مرتفع</small><b>${ar(d.people.filter((x) => x.level === "red").length)}</b></div><div class="kpi"><small>يستحق المتابعة</small><b>${ar(d.people.filter((x) => x.level === "yellow").length)}</b></div><div class="kpi"><small>عناوين مشتركة</small><b>${ar(d.sharedIps.length)}</b></div><div class="kpi"><small>تقييمات سلبية مريبة</small><b>${ar(d.reviewBombs.length)}</b></div></div>
+    ${d.people.length ? `<div class="tw"><table class="t"><thead><tr><th>الحساب</th><th>الدرجة</th><th>الإشارات</th><th></th></tr></thead><tbody>${d.people.map((x) => `<tr><td><b>${esc(x.name || "—")}</b><br><small class="muted" dir="ltr">${esc(x.email || "")}</small></td><td><span class="pill ${L[x.level][0]}">${ar(x.score)} • ${L[x.level][1]}</span></td><td style="min-width:190px"><small>${x.signals.map(esc).join("<br>")}</small></td><td><a class="btn sm" href="/audit?actor=${encodeURIComponent(x.id)}" data-nav>السجل</a></td></tr>`).join("")}</tbody></table></div>` : '<div class="panel"><p class="muted" style="text-align:center">✓ لا إشارات احتيال حالياً</p></div>'}
+    ${d.reviewBombs.length ? `<div class="panel"><h2 class="l">تقييمات سلبية من حسابات جديدة</h2><ul class="tl">${d.reviewBombs.map((r) => `<li>«${esc(r.title)}»: ${ar(r.n)} تقييم نجمة واحدة من حسابات عمرها أقل من يومين</li>`).join("")}</ul><p class="muted small">راجعها من «البلاغات» أو أخفِها إن ثبت التلاعب.</p></div>` : ""}`;
+}
+
 function ocrHtml(o) {
   const r = o.ocr;
   if (!r) return "";
@@ -524,7 +586,7 @@ async function support() {
 }
 async function audit() {
   const q = new URLSearchParams(location.search);
-  const d = await api(`/api/admin/audit?${new URLSearchParams({ target: q.get("target") || "", action: q.get("action") || "" })}`);
+  const d = await api(`/api/admin/audit?${new URLSearchParams({ target: q.get("target") || "", action: q.get("action") || "", actor: q.get("actor") || "" })}`);
   $("#main").innerHTML = top("سجل التدقيق") + `<p class="muted small">سجل لا يُعدَّل ولا يُحذف — حتى مدير النظام لا يستطيع (قيد في قاعدة البيانات).</p>
     <form class="form" id="sf" style="max-width:none;grid-template-columns:1fr 1fr auto;display:grid;margin-bottom:12px"><input name="action" placeholder="الإجراء (مثل review. أو payout.)" value="${esc(q.get("action") || "")}" dir="ltr"><input name="target" placeholder="الهدف (مثل version:...)" value="${esc(q.get("target") || "")}" dir="ltr"><button class="btn">تصفية</button></form>
     <div class="tw"><table class="t"><thead><tr><th>الوقت</th><th>المنفّذ</th><th>الإجراء</th><th>الهدف</th><th>التفاصيل</th><th>IP</th></tr></thead><tbody>${d.items.map((a) => `<tr><td style="white-space:nowrap">${date(a.created_at, true)}</td><td>${esc(a.actor || "النظام")}</td><td dir="ltr">${esc(a.action)}</td><td dir="ltr" style="font-size:12px">${esc(a.target || "")}</td><td style="font-size:12px;max-width:340px;word-break:break-word" dir="auto">${esc(a.details)}</td><td dir="ltr" style="font-size:12px">${esc(a.ip || "")}</td></tr>`).join("")}</tbody></table></div>`;

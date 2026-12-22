@@ -9,7 +9,7 @@ function fail(e) {
   if (e instanceof ApiError && e.data && e.data.login) { location.href = `/login?next=${encodeURIComponent("/publisher" + location.hash)}`; return; }
   toast(e.message, "err");
 }
-const NAV = [["#/", "الرئيسية"], ["#/new", "عمل جديد"], ["#/reviews", "التقييمات"], ["#/offers", "العروض"], ["#/promote", "الترويج"], ["#/verify", "التوثيق"], ["#/earnings", "الأرباح والسحب"], ["#/store", "ملف المتجر"]];
+const NAV = [["#/", "الرئيسية"], ["#/stats", "الإحصاءات"], ["#/new", "عمل جديد"], ["#/reviews", "التقييمات"], ["#/offers", "العروض"], ["#/promote", "الترويج"], ["#/verify", "التوثيق"], ["#/earnings", "الأرباح والسحب"], ["#/store", "ملف المتجر"]];
 function nav() {
   const h = location.hash || "#/";
   $("#pnav").innerHTML = NAV.map(([k, t]) => `<a href="${k}"${h === k || (k !== "#/" && h.startsWith(k)) ? ' aria-current="page"' : ""}>${t}</a>`).join("") + '<a href="/account">حسابي</a><span class="hbtns"><button class="hbtn" type="button" data-lang-toggle>EN</button><button class="hbtn" type="button" data-theme-cycle>☾</button></span>';
@@ -42,6 +42,7 @@ async function route() {
     if (h === "/new") return newItem();
     if (h === "/earnings") return earnings();
     if (h === "/reviews") return reviewsView();
+    if (h === "/stats" || h.startsWith("/stats?")) return statsView(Number(new URLSearchParams(h.split("?")[1] || "").get("days")) || 30);
     if (h === "/offers") return offersView();
     if (h === "/promote") return promoteView();
     let m;
@@ -291,10 +292,10 @@ function readonly(v) {
 const ACT = { "version.submitted": "أُرسل للمراجعة", "scan.done": "انتهى الفحص الآلي", "review.claimed": "استلمه مراجع", "review.approved": "اعتُمد ونُشر", "review.rejected": "رُفض", "review.changes_requested": "طُلب تعديل", "version.file_uploaded": "رُفع الملف", "version.withdrawn": "سُحب للتعديل", "review.opened": "فتحه مراجع", "review.file_downloaded": "نزّل المراجع الملف للتجربة", "review.released": "أُعيد للطابور" };
 
 function filePane(pane, v, isBook) {
-  pane.innerHTML = `<h2>${isBook ? "ملف الكتاب (PDF)" : "ملف التوزيع (APK موقّع بمفتاحك)"}</h2>
+  pane.innerHTML = `<h2>${isBook ? "ملف الكتاب: PDF، أو MP3 للكتاب الصوتي" : "ملف التوزيع (APK موقّع بمفتاحك)"}</h2>${isBook ? '<p class="muted small">الكتاب الصوتي: ملف MP3 واحد. يسمع غير المشترين أول 10٪ (حتى 5 دقائق) عيّنةً مجانية.</p>' : ""}
     ${v.file ? `<p>الملف الحالي: <b>${esc(v.file.name)}</b> • ${size(v.file.size)}</p>` : ""}
     ${v.lockedPackage ? `<p class="note small">هذا تحديث: يجب أن يحمل الحزمة <code dir="ltr">${esc(v.lockedPackage)}</code> ونفس بصمة التوقيع ورقم إصدار أعلى، وإلا يُرفض آلياً.</p>` : ""}
-    <label class="drop" id="drop"><input type="file" id="fi" accept="${isBook ? "application/pdf,.pdf" : ".apk,application/vnd.android.package-archive"}" hidden>
+    <label class="drop" id="drop"><input type="file" id="fi" accept="${isBook ? "application/pdf,.pdf,audio/mpeg,.mp3" : ".apk,application/vnd.android.package-archive"}" hidden>
       <b>اضغط لاختيار الملف</b><span class="muted small">يُرفع على أجزاء ويُستأنف لو انقطع الاتصال. ${isBook ? "حتى 200 م.ب" : "حتى 500 م.ب"}. تُستخرج البيانات تلقائياً بعد الإرسال.</span></label>
     <div id="up" hidden><p id="upt"></p><div class="bar"><i id="upb"></i></div></div>
     ${!isBook ? '<p class="muted small">لا نقبل روابط APK خارجية. نسخ debuggable أو الموقّعة بشهادة التطوير تُرفض آلياً.</p>' : '<p class="muted small">PDF نظيف: بلا JavaScript أو إجراءات تلقائية أو ملفات مضمّنة.</p>'}
@@ -430,7 +431,11 @@ async function earnings() {
     ${e.payouts.length ? `<section class="box"><h2>طلبات السحب</h2><table class="t"><thead><tr><th>التاريخ</th><th>المبلغ</th><th>الحالة</th><th>المرجع</th></tr></thead><tbody>${e.payouts.map((x) => `<tr><td>${date(x.created_at)}</td><td>${sdg(x.amount)}</td><td><span class="pill ${PST[x.status][0]}">${PST[x.status][1]}</span></td><td>${esc(x.paid_ref || x.reason || "")}</td></tr>`).join("")}</tbody></table></section>` : ""}
     ${e.monthly.length ? `<section class="box"><h2>المبيعات الشهرية</h2><table class="t"><thead><tr><th>الشهر</th><th>عدد</th><th>الإجمالي</th><th>الصافي</th></tr></thead><tbody>${e.monthly.map((x) => `<tr><td>${esc(x.m)}</td><td>${ar(x.n)}</td><td>${sdg(x.gross)}</td><td>${sdg(x.net)}</td></tr>`).join("")}</tbody></table></section>` : ""}
     <section class="box"><h2>كشف الحساب</h2>${e.ledger.length ? `<div style="overflow-x:auto"><table class="t"><thead><tr><th>التاريخ</th><th>البند</th><th>المرجع</th><th>المبلغ</th><th>متاح من</th></tr></thead><tbody>${e.ledger.map((l) => `<tr><td>${date(l.created_at)}</td><td>${KIND[l.kind] || l.kind}</td><td>${esc(l.number || l.note || "")}</td><td class="amt ${l.amount >= 0 ? "pos" : "neg"}" dir="ltr">${l.amount >= 0 ? "+" : ""}${ar(l.amount)}</td><td>${date(l.available_at)}</td></tr>`).join("")}</tbody></table></div>` : '<p class="muted">لا حركات بعد.</p>'}</section>
+    ${e.level >= 3 ? `<section class="box"><h2>السحب التلقائي الشهري</h2><p class="muted small">في أول كل شهر ننشئ لك طلب سحب بكامل الرصيد القابل للسحب (إن تجاوز ${sdg(e.minPayout)})، ويحوّله فريق المالية بعد المراجعة.</p>
+      <label class="check"><input type="checkbox" id="ap"${p.auto_payout ? " checked" : ""}><span>تفعيل السحب التلقائي الشهري</span></label></section>` : ""}
+    <section class="box"><h2>الكشوف الشهرية</h2><p class="muted small">كشف لكل شهر يمكنك طباعته أو حفظه PDF.</p><div class="chips">${[0, 1, 2, 3, 4, 5].map((k) => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - k); const m = d.toISOString().slice(0, 7); return `<a class="chip" href="/publisher/statement?month=${m}" target="_blank">${m}</a>`; }).join("")}</div></section>
     <section class="box"><h2>إشعارات فورية</h2><p class="muted">اعرف فور قبول عملك أو كل عملية بيع.</p><button class="btn" id="pu">تفعيل إشعارات الهاتف</button></section>`;
+  $("#ap")?.addEventListener("change", async (ev) => { try { await api("/api/publisher/auto-payout", { method: "POST", body: { on: ev.target.checked } }); toast(ev.target.checked ? "فُعّل السحب التلقائي الشهري" : "أُوقف السحب التلقائي", "ok"); } catch (er) { fail(er); ev.target.checked = !ev.target.checked; } });
   $("#po")?.addEventListener("submit", async (ev) => { ev.preventDefault(); try { await api("/api/publisher/payouts", { method: "POST", body: { amount: Number(ev.target.amount.value), code: ev.target.code.value } }); toast("أُرسل طلب السحب", "ok"); route(); } catch (er) { fail(er); } });
   $("#pu").addEventListener("click", async () => { try { await enablePush({}); await api("/api/push/test", { method: "POST", body: {} }); toast("فُعّلت الإشعارات", "ok"); } catch (er) { fail(er); } });
 }
@@ -506,4 +511,26 @@ async function promoteView() {
     if (!v) return;
     try { const r = await api("/api/publisher/promotions", { method: "POST", body: { ...v, days: Number(v.days) } }); toast(`أُرسل الطلب — المبلغ ${sdg(r.price)}`, "ok"); promoteView(); } catch (er) { fail(er); }
   });
+}
+
+// ------------------------------------------------------------ analytics
+const CC = { SD: "السودان", SA: "السعودية", AE: "الإمارات", EG: "مصر", QA: "قطر", KW: "الكويت", OM: "عُمان", BH: "البحرين", US: "أمريكا", GB: "بريطانيا", XX: "غير معروف" };
+function spark(series, key, color) {
+  const w = 320, h = 70, max = Math.max(1, ...series.map((x) => x[key]));
+  const pts = series.map((x, i) => `${(i / Math.max(1, series.length - 1)) * w},${h - (x[key] / max) * (h - 6) - 3}`).join(" ");
+  return `<svg class="spk" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="${key}" style="direction:ltr"><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><polygon points="0,${h} ${pts} ${w},${h}" fill="${color}" opacity=".12"/></svg>`;
+}
+async function statsView(days) {
+  view.innerHTML = '<div class="skel" aria-busy="true">' + '<div class="sk"><i></i><span><b></b><em></em></span></div>'.repeat(4) + "</div>";
+  const d = await api(`/api/publisher/stats?days=${days}`);
+  if (!d.items.length) { view.innerHTML = '<h1 style="margin-top:18px">الإحصاءات</h1><div class="empty"><p>تظهر الإحصاءات بعد نشر أول عمل.</p></div>'; return; }
+  const t = d.totals, conv = t.views ? Math.min(100, Math.round(((t.downloads + t.sales) / t.views) * 1000) / 10) : 0;
+  const cmax = Math.max(1, ...d.countries.map((x) => x.n));
+  view.innerHTML = `<header class="ph" style="margin-top:18px"><h1 style="margin:0">الإحصاءات</h1><nav class="seg">${[7, 30, 90].map((k) => `<a href="#/stats?days=${k}"${k === days ? ' aria-current="true"' : ""}>${ar(k)} يوماً</a>`).join("")}</nav></header>
+    <div class="kpis"><div class="kpi"><small>مشاهدات الصفحات</small><b>${ar(t.views)}</b>${spark(d.series, "views", "#2f6fe0")}</div><div class="kpi"><small>التنزيلات</small><b>${ar(t.downloads)}</b>${spark(d.series, "downloads", "#16a34a")}</div>
+      <div class="kpi"><small>المبيعات</small><b>${ar(t.sales)}</b><small>${sdg(t.net)} صافي</small>${spark(d.series, "sales", "#c8901a")}</div><div class="kpi"><small>التحويل</small><b>${ar(conv)}٪</b><small>من المشاهدة إلى تنزيل أو شراء • ${ar(d.followers)} متابع</small></div></div>
+    <section class="box"><h2>حسب العمل</h2><div style="overflow-x:auto"><table class="t"><thead><tr><th>العمل</th><th>مشاهدات</th><th>تنزيلات</th><th>مبيعات</th><th>قوائم أمنيات</th><th>التحويل</th></tr></thead><tbody>${d.items.map((x) => `<tr><td><a href="${esc(x.url)}" target="_blank">${esc(x.title)}</a></td><td>${ar(x.views)}</td><td>${ar(x.downloads)}</td><td>${ar(x.sales)}${x.net ? ` <small class="muted">${sdg(x.net)}</small>` : ""}</td><td>${ar(x.wish)}</td><td>${x.conversion == null ? "—" : `${ar(x.conversion)}٪`}</td></tr>`).join("")}</tbody></table></div></section>
+    <section class="box"><h2>من أين يزورونك</h2>${d.countries.length ? `<ul class="bars">${d.countries.map((c) => `<li><span>${esc(CC[c.country] || c.country)}</span><i><b style="width:${Math.round((c.n / cmax) * 100)}%"></b></i><em>${ar(c.n)}</em></li>`).join("")}</ul>` : '<p class="muted">لا بيانات بعد.</p>'}</section>
+    ${d.coupons.length || d.promos.length ? `<section class="box"><h2>العروض والإعلانات</h2><ul class="tl">${d.coupons.map((c) => `<li>كود <b dir="ltr">${esc(c.code)}</b>: ${ar(c.used)} من ${ar(c.max_uses)} استخدام</li>`).join("")}${d.promos.map((p) => `<li>إعلان «${esc(p.title)}» (${p.slot === "banner" ? "الشريط" : "البحث"}): ${ar(p.impressions)} ظهور • ${ar(p.clicks)} نقرة${p.impressions ? ` (${ar(Math.round((p.clicks / p.impressions) * 1000) / 10)}٪)` : ""}</li>`).join("")}</ul></section>` : ""}
+    <p class="muted small">المشاهدات تُحسب من زيارات صفحات أعمالك (لا تُحتسب زياراتك أنت). الدولة تقريبية من الشبكة، ولا نخزّن عناوين الزوار.</p>`;
 }
