@@ -44,7 +44,7 @@ const T = {
   sit: ["اجلس وتحدّث مع الوكيل", "Sit and talk to the agent"], walk: ["تجوّل في المقر", "Walk around"], walkEnd: ["إنهاء التجوّل", "Stop walking"],
   hello: ["أهلًا!", "Hi!"], seen: ["آخر اتصال", "seen"], notYet: ["لم يتصل بعد", "not connected yet"], needsKey: ["ينتظر مفتاحه", "needs its key"],
   openai: ["ChatGPT جاهز", "ChatGPT ready"], gemini: ["Gemini جاهز", "Gemini ready"], manus: ["Manus جاهز", "Manus ready"], extAgent: ["وكيل من الخارج", "External agent"],
-  manageExt: ["إدارة الوكلاء والمفاتيح", "Manage agents & keys"], provider: ["الربط", "Connection"], model: ["النموذج", "Model"], waveE: ["لوّح", "Wave"], clapE: ["صفّق", "Clap"], walkHint: ["المس الأرض للمشي، والمس كرسيًا ذهبيًا للجلوس مع وكيل.", "Tap the floor to walk; tap a gold chair to sit with an agent."], you: ["أنت", "You"], workOrders: ["أوامر العمل", "Work orders"],
+  role: ["مهمته", "Responsibility"], noRole: ["لم تُحدَّد بعد", "Not set yet"], manageExt: ["إدارة الوكلاء والمفاتيح", "Manage agents & keys"], provider: ["الربط", "Connection"], model: ["النموذج", "Model"], waveE: ["لوّح", "Wave"], clapE: ["صفّق", "Clap"], walkHint: ["المس الأرض للمشي، والمس كرسيًا ذهبيًا للجلوس مع وكيل.", "Tap the floor to walk; tap a gold chair to sit with an agent."], you: ["أنت", "You"], workOrders: ["أوامر العمل", "Work orders"],
   sitHint: ["اجلس في الكرسي الذهبي بجانب أي وكيل لتعطيه تعليمات وأوامر جديدة.", "Sit in the gold chair next to any agent to give it new instructions and commands."],
 };
 const t = (k) => (T[k] ? T[k][lang === "en" ? 1 : 0] : k);
@@ -997,6 +997,7 @@ function openDesk(id) {
   let html = "";
   if (dep.ext) {
     html += row(t("provider"), esc(dep.provider === "key" ? t("extAgent") : dep.provider === "openai" ? "ChatGPT" : dep.provider === "gemini" ? "Gemini" : "Manus"));
+    html += `<p><b>${esc(t("role"))}:</b> ${esc(dep.role || t("noRole"))}</p>`;
     if (dep.model) html += row(t("model"), `<span dir="ltr">${esc(dep.model)}</span>`);
     if (dep.lastSeen) html += row(t("seen"), esc(ago(dep.lastSeen)));
     if (dep.status?.text) html += `<p class="last">${esc(dep.status.text)}<br><small>${esc(ago(dep.status.at))}</small></p>`;

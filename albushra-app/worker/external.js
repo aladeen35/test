@@ -31,7 +31,21 @@ async function saveList(env, list) {
 }
 export function publicAgent(a) {
   const { hash, ...rest } = a;
-  return rest;
+  return { ...rest, role: roleOf(a) };
+}
+// What each agent is responsible for. Work orders are routed by this text. The
+// owner can change it in the Agents tab; agents we know start with a default,
+// others have none (and get nothing automatically) until the owner writes one.
+const ROLES = {
+  claude: "الكود: إضافة الميزات وإصلاح الأعطال والفحص في مستودعات المنتجات، على فرع مستقل، بلا دمج أو نشر إلا بموافقة المالك.",
+  manus: "البحث والدراسات: المنافسون والأسواق وجمع المعلومات من الإنترنت، وتسليم تقارير وملفات بمصادرها.",
+  openai: "الكتابة والتسويق: المنشورات والإعلانات ونصوص الصفحات ووصف التطبيقات في المتاجر.",
+  gemini: "المراجعة والترجمة: تدقيق النصوص والترجمة بين العربية والإنجليزية وتلخيص المحتوى الطويل.",
+};
+export function roleOf(a) {
+  if (typeof a.role === "string") return a.role;
+  if (a.provider === "key") return /^claude( code)?$/i.test(a.name) ? ROLES.claude : "";
+  return ROLES[a.provider] || "";
 }
 async function sha(s) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
@@ -82,6 +96,7 @@ export async function extOwnerApi(request, env, p, json) {
       kind: body.kind === "woman" ? "woman" : "man",
       hash, createdAt: now, lastSeen: null, status: null,
     };
+    if (clip(body.role, 400).trim()) a.role = clip(body.role, 400).trim();
     await Promise.all([saveList(env, [...list, a]), env.AMEER.put("ext:tok:" + hash, id)]);
     return json({ ok: true, agent: publicAgent(a), key });
   }
@@ -104,6 +119,7 @@ export async function extOwnerApi(request, env, p, json) {
       color: /^#[0-9a-fA-F]{6}$/.test(body.color || "") ? body.color : a.color,
       kind: body.kind === "woman" || body.kind === "man" ? body.kind : a.kind,
     };
+    if (typeof body.role === "string") list[i].role = clip(body.role, 400).trim();
     await saveList(env, list);
     return json({ ok: true, agent: publicAgent(list[i]) });
   }
@@ -135,7 +151,7 @@ export async function sendOrder(env, orderId, to) {
     o.status = "working";
     o.ext = { task: t.id, url: t.url, checkedAt: now };
   } else {
-    const text = await chatOnce(env, a, ORDER_SYSTEM, [{ role: "user", text: orderPrompt(o) }]);
+    const text = await chatOnce(env, a, ORDER_SYSTEM + (roleOf(a) ? `\n\nYour responsibility: ${roleOf(a)}` : ""), [{ role: "user", text: orderPrompt(o) }]);
     o.status = "done";
     o.result = { text: clip(text, 20000), at: new Date().toISOString(), by: a.id };
   }
@@ -293,7 +309,7 @@ async function handleRpc(env, me, m) {
         protocolVersion: MCP_VERSIONS.includes(want) ? want : MCP_VERSIONS[1],
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: "ameer-hq", title: "Albushra HQ", version: "1.0.0" },
-        instructions: `You are connected to the private office of Albushra Technology as the agent "${me.name}". Check get_my_orders, do the work, report with update_order, and keep set_status current. Never ask for or share secrets.`,
+        instructions: `You are connected to the private office of Albushra Technology as the agent "${me.name}".${roleOf(me) ? ` Your responsibility: ${roleOf(me)}` : ""} Check get_my_orders, do the work, report with update_order, and keep set_status current. Never ask for or share secrets.`,
       });
     }
     case "ping":
@@ -345,10 +361,11 @@ function pj(obj, status = 200, extra = {}) {
 
 /* ---------- chatting with an external agent from its desk / the Agents tab ---------- */
 export function extAsAgent(a) {
-  return { id: a.id, name: { ar: a.name, en: a.name }, color: a.color, kind: a.kind, repo: null, app: null, ai: false, ext: true, provider: a.provider, model: a.model, status: a.status, lastSeen: a.lastSeen };
+  return { id: a.id, name: { ar: a.name, en: a.name }, color: a.color, kind: a.kind, repo: null, app: null, ai: false, ext: true, provider: a.provider, model: a.model, status: a.status, lastSeen: a.lastSeen, role: roleOf(a) };
 }
 const EXT_SYSTEM = (a, rules) =>
   `You are "${a.name}", an AI agent working for Ameer, the owner of Albushra Technology (Sudan and the Gulf; Arabic first). He talks to you from his private dashboard, usually from an Android phone. Reply in the language of his message, short and concrete, in plain sentences that read well on a phone. Do the work you can do yourself in your answer. You cannot change code, deploy, spend money or reach his accounts from here; say what is needed instead. Never ask for or reveal secrets.` +
+  (roleOf(a) ? `\n\nYour responsibility: ${roleOf(a)}` : "") +
   (rules ? `\n\nHis standing instructions for you:\n${rules}` : "");
 
 export async function extAgentRoute(request, env, id, action, json) {

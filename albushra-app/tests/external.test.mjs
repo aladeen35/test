@@ -152,3 +152,33 @@ test("an agent whose provider key is missing says so", async () => {
   assert.equal(r.status, 503);
   assert.equal(r.j.error, "provider_not_configured");
 });
+
+test("each agent has a responsibility and work orders are assigned by it", async () => {
+  const e = env({ ANTHROPIC_API_KEY: "sk-a", OPENAI_API_KEY: "sk-o" });
+  const claude = (await owner(e, "/api/ext", { op: "create", provider: "key", name: "Claude" })).j;
+  const gpt = (await owner(e, "/api/ext", { op: "create", provider: "openai" })).j.agent;
+  const cue = (await owner(e, "/api/ext", { op: "create", provider: "key", name: "Cue" })).j.agent;
+  assert.match(claude.agent.role, /الكود/);
+  assert.equal(cue.role, ""); // unknown agents are not given an invented job
+  const upd = await owner(e, "/api/ext", { op: "update", id: cue.id, role: "تصميم الصور" });
+  assert.equal(upd.j.agent.role, "تصميم الصور");
+
+  const order = (id, title, assignee) => ({ type: "tool_use", id, name: "create_work_order", input: { title, details: "d", priority: "normal", repo: "", assignee } });
+  const sent = [];
+  const msg = (stop_reason, content) => ok({ id: "m", type: "message", role: "assistant", model: "claude-opus-5-5", stop_reason, usage: { input_tokens: 1, output_tokens: 1 }, content });
+  await withFetch(async (url, init) => {
+    assert.match(String(url), /^https:\/\/api\.anthropic\.com\//); // creating orders never calls a paid external service
+    sent.push(JSON.parse(init.body));
+    return sent.length === 1
+      ? msg("tool_use", [order("a", "Fix login", claude.agent.id), order("b", "Write a post", gpt.id), order("c", "Bad", "x-00000000")])
+      : msg("end_turn", [{ type: "text", text: "تم" }]);
+  }, () => owner(e, "/api/agents/maab/chat", { text: "أصلح الدخول واكتب منشورًا" }));
+  assert.match(sent[0].messages[0].content[0].text, new RegExp(`${cue.id}, Cue: تصميم الصور`));
+  const results = sent[1].messages.at(-1).content;
+  assert.match(results[0].content, /Assigned to Claude/);
+  assert.match(results[1].content, /presses Send/);
+  assert.equal(results[2].is_error, true);
+
+  const mine = await (await pub(e, "/__ameer/agent/orders", claude.key)).json();
+  assert.deepEqual(mine.orders.map((o) => o.title), ["Fix login"]);
+});
