@@ -40,15 +40,18 @@ function scrollTo(target, smooth) {
 
 export function boot() {
   window.MOTION = { apply, scrollTo };
-  initGrain(reduce);
+  if (!window.APP_MODE) initGrain(reduce);
   bar = document.createElement("div");
   bar.className = "scroll-bar"; bar.setAttribute("aria-hidden", "true");
   document.body.appendChild(bar);
 
   if (reduce) { ready = Promise.resolve(); return; }
   root.classList.add("cine");
-  smoother = ScrollSmoother.create({ wrapper: "#smooth-wrapper", content: "#smooth-content", smooth: 1.1, effects: false, smoothTouch: 0.08, normalizeScroll: false });
-  ready = runPreloader(gsap);
+  if (window.APP_MODE) ready = Promise.resolve(); // the app: native scrolling, no preloader
+  else {
+    smoother = ScrollSmoother.create({ wrapper: "#smooth-wrapper", content: "#smooth-content", smooth: 1.1, effects: false, smoothTouch: 0.08, normalizeScroll: false });
+    ready = runPreloader(gsap);
+  }
 
   // content changes height when lists re-render (dictionary, tools): keep triggers in sync
   let t;
@@ -80,7 +83,7 @@ function apply(main) {
   const page = hero ? "home" : route === "about" ? "about" : "";
   let seen;
   try { seen = !page || sessionStorage.getItem("ab:swarm:" + page) === "1"; } catch { seen = true; }
-  const sw = !reduce && !seen;
+  const sw = !reduce && !seen && !window.APP_MODE;
 
   ctx = gsap.context(() => {
     chrome();

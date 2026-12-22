@@ -65,6 +65,8 @@ async function whoami() {
   return (me = { id: u.id, email: u.email, name: (p && p.display_name) || "", role: (p && p.role) || "member" });
 }
 
+const blocked = () => { try { return JSON.parse(localStorage.getItem("ab:blockedAuthors") || "[]"); } catch { return []; } };
+const block = (id) => { try { localStorage.setItem("ab:blockedAuthors", JSON.stringify([...new Set([...blocked(), id])])); } catch { /* storage off */ } };
 const CATS = { quality: ["الجودة", "Quality"], safety: ["سلامة الغذاء", "Food safety"], nutrition: ["التغذية", "Nutrition"], microbiology: ["الميكروبيولوجيا", "Microbiology"], experience: ["تجربة ميدانية", "Field experience"] };
 const NCATS = { safety: ["سلامة الغذاء", "Food safety"], recall: ["سحب واستدعاء", "Recalls"], nutrition: ["التغذية", "Nutrition"], regulation: ["تشريعات", "Regulation"], science: ["علوم وأبحاث", "Science"] };
 const cat = (m, k) => (m[k] ? W(m[k][0], m[k][1]) : k);
@@ -133,9 +135,10 @@ const postCard = (p) => `<article class="cm-post"><div class="nw-meta"><span cla
 
 async function listView(root, u) {
   const c = await sb();
-  const { data, error } = await c.from("posts").select("id,title,body,category,lang,published_at,created_at,profiles(display_name)").eq("status", "published").order("published_at", { ascending: false }).limit(60);
+  const { data, error } = await c.from("posts").select("id,title,body,category,lang,author_id,published_at,created_at,profiles(display_name)").eq("status", "published").order("published_at", { ascending: false }).limit(60);
   root.innerHTML = bar(u, "") + `<div class="filters" role="group" id="cmCats"><button class="chip" data-v="" aria-pressed="true">${esc(W("كل الأقسام", "All topics"))}</button>${Object.keys(CATS).map((k) => `<button class="chip" data-v="${k}" aria-pressed="false">${esc(cat(CATS, k))}</button>`).join("")}</div><div class="cm-list" id="cmList"></div>`;
-  const draw = (k) => { const rows = (data || []).filter((p) => !k || p.category === k); $("#cmList").innerHTML = rows.length ? rows.map(postCard).join("") : `<div class="empty">${esc(error ? W("تعذّر التحميل الآن.", "Couldn't load right now.") : W("لا توجد منشورات بعد. كن أول من يكتب!", "No posts yet. Be the first to write!"))}<div class="cta" style="justify-content:center"><a class="btn btn-gold" href="#/community/new">${esc(W("اكتب مقالًا", "Write a post"))}</a></div></div>`; };
+  const bl = blocked();
+  const draw = (k) => { const rows = (data || []).filter((p) => (!k || p.category === k) && !bl.includes(p.author_id)); $("#cmList").innerHTML = rows.length ? rows.map(postCard).join("") : `<div class="empty">${esc(error ? W("تعذّر التحميل الآن.", "Couldn't load right now.") : W("لا توجد منشورات بعد. كن أول من يكتب!", "No posts yet. Be the first to write!"))}<div class="cta" style="justify-content:center"><a class="btn btn-gold" href="#/community/new">${esc(W("اكتب مقالًا", "Write a post"))}</a></div></div>`; };
   $("#cmCats").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; $$("#cmCats button").forEach((x) => x.setAttribute("aria-pressed", x === b)); draw(b.dataset.v); });
   draw("");
 }
@@ -151,16 +154,18 @@ async function postView(root, u, id) {
     <div class="nw-meta"><span class="chip">${esc(cat(CATS, p.category))}</span><span>${esc((p.profiles && p.profiles.display_name) || "")}</span><time>${esc(fmt(p.published_at || p.created_at))}</time></div>
     <h2 class="cm-title">${esc(p.title)}</h2>${paras(p.body)}
     <div class="row cm-acts">${p.status === "published" ? A.likeBtn("post:" + p.id) + A.shareBtn({ k: W("مجتمع مصباح الجودة", "Quality Lamp community"), t: p.title, b: p.body.slice(0, 260), h: "#/community/p/" + p.id }) : ""}
+      ${(!u || u.id !== p.author_id) && p.status === "published" ? `<button class="btn btn-ghost sm" data-block="${p.author_id}">${esc(W("إخفاء محتوى هذا العضو", "Hide this member's content"))}</button>` : ""}
       ${u && u.id !== p.author_id && p.status === "published" ? `<button class="btn btn-ghost sm" data-report="post:${p.id}">${esc(W("إبلاغ", "Report"))}</button>` : ""}
       ${u && (u.id === p.author_id || admin) ? `<button class="btn btn-ghost sm" id="cmDel">${esc(W("حذف", "Delete"))}</button>` : ""}</div></article>
   <section class="cm-comments"><h3>${esc(W("التعليقات", "Comments"))} <span class="chip">${(cm || []).filter((x) => x.status === "published").length}</span></h3>
-    <ol>${(cm || []).map((x) => `<li class="${x.status === "hidden" ? "cm-hidden" : ""}"><div class="nw-meta"><b>${esc((x.profiles && x.profiles.display_name) || "")}</b><time>${esc(fmt(x.created_at))}</time>${x.status === "hidden" ? `<span class="chip bad">${esc(W("مخفي", "Hidden"))}</span>` : ""}</div>${paras(x.body)}
-      <div class="row">${u && u.id !== x.author_id && x.status === "published" ? `<button class="lnk" data-report="comment:${x.id}">${esc(W("إبلاغ", "Report"))}</button>` : ""}${admin ? `<button class="lnk" data-hide="${x.id}" data-to="${x.status === "hidden" ? "published" : "hidden"}">${esc(x.status === "hidden" ? W("إظهار", "Show") : W("إخفاء", "Hide"))}</button>` : ""}${u && (u.id === x.author_id || admin) ? `<button class="lnk" data-cdel="${x.id}">${esc(W("حذف", "Delete"))}</button>` : ""}</div></li>`).join("")}</ol>
+    <ol>${(cm || []).filter((x) => !blocked().includes(x.author_id)).map((x) => `<li class="${x.status === "hidden" ? "cm-hidden" : ""}"><div class="nw-meta"><b>${esc((x.profiles && x.profiles.display_name) || "")}</b><time>${esc(fmt(x.created_at))}</time>${x.status === "hidden" ? `<span class="chip bad">${esc(W("مخفي", "Hidden"))}</span>` : ""}</div>${paras(x.body)}
+      <div class="row">${(!u || u.id !== x.author_id) ? `<button class="lnk" data-block="${x.author_id}">${esc(W("إخفاء محتوى هذا العضو", "Hide this member's content"))}</button>` : ""}${u && u.id !== x.author_id && x.status === "published" ? `<button class="lnk" data-report="comment:${x.id}">${esc(W("إبلاغ", "Report"))}</button>` : ""}${admin ? `<button class="lnk" data-hide="${x.id}" data-to="${x.status === "hidden" ? "published" : "hidden"}">${esc(x.status === "hidden" ? W("إظهار", "Show") : W("إخفاء", "Hide"))}</button>` : ""}${u && (u.id === x.author_id || admin) ? `<button class="lnk" data-cdel="${x.id}">${esc(W("حذف", "Delete"))}</button>` : ""}</div></li>`).join("")}</ol>
     ${p.status !== "published" ? "" : u ? `<form id="cmCF" class="cm-cf"><label for="cmC" class="lbl">${esc(W("أضف تعليقًا", "Add a comment"))}</label><textarea id="cmC" rows="3" minlength="2" maxlength="2000" required></textarea><div class="row"><button class="btn btn-gold sm">${esc(W("نشر التعليق", "Post comment"))}</button><span class="note" id="cmCM" role="status"></span></div></form>` : `<p class="note"><a href="#/community/signin">${esc(W("سجّل الدخول للتعليق", "Sign in to comment"))}</a></p>`}</section>`;
   const reload = () => postView(root, u, id);
   const f = $("#cmCF"); f && f.addEventListener("submit", async (e) => { e.preventDefault(); const { error } = await c.from("comments").insert({ post_id: p.id, body: $("#cmC").value.trim() }); if (error) msg($("#cmCM"), /limit|rate/i.test(error.message) ? W("وصلت للحد اليومي للتعليقات.", "Daily comment limit reached.") : error.message, true); else reload(); });
   root.addEventListener("click", async function h(e) {
-    const t = e.target.closest("[data-report],[data-hide],[data-cdel],#cmDel"); if (!t) return;
+    const t = e.target.closest("[data-report],[data-hide],[data-cdel],#cmDel,[data-block]"); if (!t) return;
+    if (t.dataset.block) { if (!confirm(W("إخفاء كل منشورات وتعليقات هذا العضو على هذا الجهاز؟", "Hide all posts and comments from this member on this device?"))) return; block(t.dataset.block); root.removeEventListener("click", h); A.toast(W("لن يظهر لك محتوى هذا العضو بعد الآن.", "You won't see this member's content any more.")); location.hash = "#/community"; return; }
     if (t.dataset.report) { const [type, tid] = t.dataset.report.split(":"); const reason = prompt(W("سبب الإبلاغ (اختياري):", "Reason (optional):")); if (reason === null) return; const { error } = await c.from("reports").insert({ target_type: type, target_id: Number(tid), reason: reason.slice(0, 500) || null }); A.toast ? A.toast(error ? error.message : W("شكرًا، وصل البلاغ للمراجعة.", "Thanks, the report was sent for review.")) : null; return; }
     root.removeEventListener("click", h);
     if (t.dataset.hide) await c.from("comments").update({ status: t.dataset.to }).eq("id", t.dataset.hide);
@@ -193,6 +198,13 @@ async function mineView(root, u) {
   const st = { pending: W("بانتظار المراجعة", "Awaiting review"), published: W("منشور", "Published"), rejected: W("مرفوض", "Rejected") };
   root.innerHTML = bar(u, "mine") + `<form class="row card cm-name" id="cmNF"><label for="cmN" class="lbl">${esc(W("اسمك الظاهر", "Your display name"))}</label><input id="cmN" type="text" minlength="2" maxlength="60" required value="${esc(u.name)}"><button class="btn btn-ghost sm">${esc(W("حفظ", "Save"))}</button><span class="note" id="cmNM" role="status"></span></form>
     <div class="cm-list">${(data || []).length ? data.map((p) => `<article class="cm-post"><div class="nw-meta"><span class="chip ${p.status === "published" ? "ok" : p.status === "rejected" ? "bad" : ""}">${esc(st[p.status])}</span><time>${esc(fmt(p.created_at))}</time></div><h3><a href="#/community/p/${p.id}">${esc(p.title)}</a></h3>${p.review_note ? `<p class="note">${esc(W("ملاحظة المراجع: ", "Reviewer note: "))}${esc(p.review_note)}</p>` : ""}${p.status === "pending" ? `<a class="lnk" href="#/community/edit/${p.id}">${esc(W("تعديل", "Edit"))}</a>` : ""}</article>`).join("") : `<div class="empty">${esc(W("لم تكتب أي مقال بعد.", "You haven't written anything yet."))}</div>`}</div>`;
+  root.insertAdjacentHTML("beforeend", `<div class="card cm-del" style="margin-top:28px"><h3 style="font-size:16px;margin:0 0 6px">${esc(W("حذف الحساب", "Delete account"))}</h3><p class="note">${esc(W("يحذف حسابك واسمك وكل مقالاتك وتعليقاتك وبلاغاتك نهائياً، ولا يمكن التراجع.", "Permanently deletes your account, name and all your posts, comments and reports. This can't be undone."))}</p><button class="btn btn-ghost sm" id="cmDelAcc" type="button">${esc(W("احذف حسابي نهائياً", "Delete my account"))}</button><span class="note" id="cmDelMsg" role="status"></span></div>`);
+  $("#cmDelAcc").addEventListener("click", async () => {
+    if (!confirm(W("حذف حسابك وكل محتواك نهائياً؟", "Delete your account and all your content permanently?"))) return;
+    const { error } = await c.rpc("delete_my_account");
+    if (error) { msg($("#cmDelMsg"), W("تعذّر الحذف الآن. راسلنا على aladeen35@gmail.com وسنحذفه خلال 7 أيام.", "Couldn't delete right now. Email aladeen35@gmail.com and we'll delete it within 7 days."), true); return; }
+    await c.auth.signOut(); me = null; A.toast(W("حُذف حسابك.", "Your account was deleted.")); location.hash = "#/community";
+  });
   $("#cmNF").addEventListener("submit", async (e) => { e.preventDefault(); const n = $("#cmN").value.trim(); const { error } = await c.from("profiles").update({ display_name: n }).eq("id", u.id); if (!error) me.name = n; msg($("#cmNM"), error ? error.message : W("تم الحفظ", "Saved"), !!error); });
 }
 
@@ -227,6 +239,12 @@ A.pages.community = (sub) => {
       try { u = await whoami(); } catch { root.innerHTML = `<div class="empty">${esc(W("تعذّر الاتصال بالخدمة الآن. حاول لاحقًا.", "Couldn't reach the service right now. Try again later."))}</div>`; return; }
       if (!document.body.contains(root)) return;
       const needs = ["new", "mine", "admin", "edit"].includes(view);
+      if (A.appMode && (view === "signin" || needs)) {
+        root.innerHTML = bar(null, view === "signin" ? "" : view) + `<div class="card app-note">${I.globe}<div><h2 style="font-size:19px;margin:0 0 6px">${esc(W("الكتابة والتعليق من الموقع", "Write and comment on the website"))}</h2>
+          <p class="note">${esc(W("تقرأ المجتمع كاملاً هنا في التطبيق. لتسجيل الدخول وكتابة المقالات والتعليقات وإدارة حسابك افتح صفحة المجتمع في المتصفح.", "You can read the whole community here. To sign in, write posts and comments or manage your account, open the community page in your browser."))}</p>
+          <a class="btn btn-gold" href="${SITE}#/community/${view === "signin" ? "signin" : view}" target="_blank" rel="noopener">${I.external}<span>${esc(W("افتح المجتمع في المتصفح", "Open community in browser"))}</span></a></div></div>`;
+        return;
+      }
       if ((view === "signin" || needs) && !u) { root.innerHTML = bar(u, view === "signin" ? "" : view) + signinForm(view === "signin" ? "" : view); wireSignin(view === "signin" ? "" : view); return; }
       if (view === "signin") { location.hash = "#/community"; return; }
       try {

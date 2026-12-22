@@ -1,0 +1,15 @@
+{
+  "appId": "com.aladeen35.qualitytools",
+  "appName": "أدوات الجودة",
+  "webDir": "dist-app",
+  "android": {
+    "backgroundColor": "#121212",
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SplashScreen": { "launchAutoHide": false, "backgroundColor": "#121212", "showSpinner": false, "androidScaleType": "CENTER_INSIDE" },
+    "SystemBars": { "style": "DARK", "insetsHandling": "css" }
+  }
+}

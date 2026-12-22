@@ -129,6 +129,7 @@ const maxPtFor = (h) => Math.round(Math.min(18, Math.max(5, h * 0.33)) * 10) / 1
 function printDoc(body, css, title) {
   const fonts = $$('link[rel="stylesheet"]').filter((l) => /fonts\.googleapis\.com/.test(l.href)).map((l) => `<link rel="stylesheet" href="${esc(l.href)}">`).join("");
   const html = `<!doctype html><html lang="${A.lang}" dir="${A.lang === "ar" ? "rtl" : "ltr"}"><head><meta charset="utf-8"><title>${esc(title)}</title>${fonts}<style>*{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff;color:#000}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}${css}</style></head><body>${body}</body></html>`;
+  if (window.NativePrint) { window.NativePrint.html(html, title); return html; }
   const old = document.getElementById("ptPrintFrame"); if (old) old.remove();
   const fr = document.createElement("iframe");
   fr.id = "ptPrintFrame"; fr.title = "print"; fr.tabIndex = -1; fr.setAttribute("aria-hidden", "true");

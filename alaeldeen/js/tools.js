@@ -27,7 +27,7 @@
     document.body.classList.add("print-rec");
     const done = () => { document.body.classList.remove("print-rec"); window.removeEventListener("afterprint", done); };
     window.addEventListener("afterprint", done);
-    setTimeout(() => { window.print(); setTimeout(done, 1000); }, 60);
+    setTimeout(() => { const p = window.print(); if (p && p.then) p.then(done); else setTimeout(done, 1000); }, 60);
   }
   const kvTable = (rows) => `<table class="t" style="min-width:0">${rows.filter((r) => r[1] !== undefined && r[1] !== "").map(([k, v]) => `<tr><th style="width:32%">${esc(k)}</th><td>${v}</td></tr>`).join("")}</table>`;
 
@@ -471,15 +471,66 @@
   }
 
   /* ---------- toolkit index + router ---------- */
-  const card = (g) => g.map((x) => { const n = x.id === "inspection" ? store.get("tool:inspection", []).length : store.get("tool:" + x.id, []).length; return `<a class="card hover" href="#/tools/${x.id}" style="display:flex;flex-direction:column"><span class="ic">${I[x.icon]}</span><h3>${esc(L(x.t))}</h3><p>${esc(L(x.d))}</p><div class="row" style="margin-top:auto">${Array.isArray(store.get("tool:" + x.id, null)) && n ? `<span class="chip">${n} ${esc(t("records"))}</span>` : ""}<span class="spacer"></span><span class="more">${esc(t("open"))} ${I.arrow}</span></div></a>`; }).join("");
+  /* toolkit hub: search, filters, favourites and recently used */
+  const GROUPS = [
+    ["practical", { ar: "الأدوات العملية", en: "Practical tools" }, { ar: "ملصقات المنتجات ورموز التشغيلة والباركود والحاسبات والمؤقتات — للاستخدام اليومي.", en: "Product labels, batch codes, barcodes, calculators and timers — for everyday use." }],
+    ["logs", { ar: "السجلات والمتابعة", en: "Logs & monitoring" }, { ar: "تفتيش، حرارة، معايرة، مسحات، آفات، شكاوى، تدريب وزيارات.", en: "Inspections, temperatures, calibration, swabs, pests, complaints, training and visits." }],
+    ["plans", { ar: "الخطط والتحليل", en: "Plans & analysis" }, { ar: "HACCP، عدم المطابقة، السبب الجذري، المخاطر، الحساسية، الاستدعاء والموردين.", en: "HACCP, NCRs, root cause, risk, allergens, recall and suppliers." }],
+    ["calc", { ar: "الحاسبات", en: "Calculators" }, { ar: "التخفيف، نسبة الامتثال، CFU والقيمة الغذائية.", en: "Dilution, compliance %, CFU and nutrition." }],
+  ];
+  const GROUP_OF = { inspection: "logs", temp: "logs", calibration: "logs", swab: "logs", pest: "logs", complaints: "logs", training: "logs", shelflife: "logs", cooling: "logs", visits: "logs", minutes: "logs",
+    dilution: "calc", compliance: "calc", cfu: "calc", nutrition: "calc" };
+  const groupOf = (x) => (x.cat === "practical" ? "practical" : GROUP_OF[x.id] || "plans");
+  const recCount = (x) => { const v = store.get("tool:" + x.id, null); return Array.isArray(v) ? v.length : 0; };
+  const favs = () => store.get("toolFav", []);
+  const recents = () => store.get("toolRecent", []).filter((id) => list.some((x) => x.id === id));
+  const favLabel = (on) => (on ? W("إزالة من المفضلة", "Remove from favourites") : W("أضف للمفضلة", "Add to favourites"));
+  const tile = (x, fav) => { const n = recCount(x); return `<article class="tt" data-tool="${x.id}" data-g="${groupOf(x)}" data-hay="${esc(A.norm([L(x.t), L(x.d), x.t.en, x.t.ar, x.id].join(" ")))}">
+      <a class="tt-link" href="#/tools/${x.id}"><span class="ic">${I[x.icon] || I.tools}</span><span class="tt-tx"><b>${esc(L(x.t))}</b><small>${esc(L(x.d))}</small>${n ? `<span class="chip">${n} ${esc(t("records"))}</span>` : ""}</span></a>
+      <div class="tt-ft"><button type="button" class="tt-fav" data-fav="${x.id}" aria-pressed="${fav}" aria-label="${esc(favLabel(fav))}">${fav ? I.starF : I.star}</button></div></article>`; };
+  const EMPTY = () => W("لا توجد أداة مطابقة. جرّب كلمة أخرى.", "No matching tool. Try another word.");
   function index() {
-    return `${pageHead(t("toolsT"), t("toolsSub"), [[t("nav.tools")]], "", { eyebrow: t("toolsTag") })}<section class="sec"><div class="wrap">${disclaimer()}
-      ${[["practical", W("الأدوات العملية", "Practical tools"), W("ليبلات المنتجات، رموز التشغيلة، الباركود، ملصقات التحضير، الحاسبات والمؤقتات — جاهزة للطباعة والاستخدام اليومي.", "Product labels, batch codes, barcodes, prep labels, calculators and timers — ready to print and use daily.")], ["", W("أدوات نظام الجودة", "Quality system tools"), W("سجلات وخطط وتقييمات وحاسبات لنظام الجودة وسلامة الغذاء.", "Logs, plans, assessments and calculators for the quality and food safety system.")]].map(([c, h, sub], gi) => { const g = list.filter((x) => (x.cat || "") === c); return g.length ? `<div class="sec-hd" id="tg-${c || "qms"}" style="margin-top:${gi ? 44 : 22}px"><div><h2 style="font-size:24px">${esc(h)} <span class="chip">${g.length}</span></h2><p>${esc(sub)}</p></div></div><div class="grid g3">${card(g)}</div>` : ""; }).join("")}
-      <div class="sec-hd" style="margin-top:44px"><div><h2 style="font-size:24px">${esc(t("planned"))}</h2><p>${esc(t("plannedSub"))}</p></div></div>
-      <div class="skills">${planned.map((p) => `<span class="chip">${esc(W(p[0], p[1]))}</span>`).join("")}</div></div></section>`;
+    const fv = favs(), rc = recents();
+    const head = A.appMode
+      ? `<header class="ph app-hub"><div class="wrap"><h1 tabindex="-1">${esc(W("أدوات الجودة وسلامة الغذاء", "Quality & food safety tools"))}</h1><p>${esc(W(`${list.length} أداة عملية تعمل على جهازك حتى بدون إنترنت.`, `${list.length} practical tools that run on your device, even offline.`))}</p></div></header>`
+      : pageHead(t("toolsT"), t("toolsSub"), [[t("nav.tools")]], "", { eyebrow: t("toolsTag") });
+    const chips = [["", W("الكل", "All"), list.length], ["fav", "★ " + W("المفضلة", "Favourites"), fv.length], ...GROUPS.map(([k, n]) => [k, L(n), list.filter((x) => groupOf(x) === k).length])];
+    const recentHtml = rc.length ? `<div class="th-recent" id="thRecent"><h2>${esc(W("آخر ما استخدمت", "Recently used"))}</h2><div class="th-rrow">${rc.map((id) => { const x = list.find((y) => y.id === id); return `<a class="th-ritem" href="#/tools/${id}"><span class="ic">${I[x.icon] || I.tools}</span><span>${esc(L(x.t))}</span></a>`; }).join("")}</div></div>` : "";
+    const groupsHtml = GROUPS.map(([k, n, d]) => { const g = list.filter((x) => groupOf(x) === k); return g.length ? `<section class="th-group" data-group="${k}"><div class="th-gh"><h2>${esc(L(n))} <span class="chip">${g.length}</span></h2><p>${esc(L(d))}</p></div><div class="th-grid">${g.map((x) => tile(x, fv.includes(x.id))).join("")}</div></section>` : ""; }).join("");
+    const plannedHtml = planned.length ? `<div class="sec-hd" style="margin-top:36px"><div><h2 style="font-size:20px">${esc(t("planned"))}</h2><p>${esc(t("plannedSub"))}</p></div></div><div class="skills">${planned.map((p) => `<span class="chip">${esc(W(p[0], p[1]))}</span>`).join("")}</div>` : "";
+    return { html: `${head}<section class="sec tools-hub"><div class="wrap">
+      <div class="th-tools"><div class="searchbar">${I.search}<input type="search" id="tq" placeholder="${esc(W("ابحث عن أداة: ملصق، حرارة، HACCP…", "Search tools: label, temperature, HACCP…"))}" aria-label="${esc(W("بحث في الأدوات", "Search tools"))}" autocomplete="off"></div>
+        <div class="filters th-chips" role="group" aria-label="${esc(W("التصنيف", "Category"))}">${chips.map(([k, n, c], i) => `<button type="button" class="chip" data-tg="${k}" aria-pressed="${i === 0}">${esc(n)} <b>${c}</b></button>`).join("")}</div></div>
+      ${recentHtml}<div id="thGroups">${groupsHtml}</div>
+      <div class="empty" id="thEmpty" hidden>${esc(EMPTY())}</div>
+      ${disclaimer()}${plannedHtml}
+    </div></section>`,
+    after() {
+      const root = $("#app"); let g = "";
+      const apply = () => {
+        const q = A.norm($("#tq").value), fv2 = favs(); let shown = 0;
+        $$(".tt", root).forEach((el) => { const ok = (!q || el.dataset.hay.includes(q)) && (!g || (g === "fav" ? fv2.includes(el.dataset.tool) : el.dataset.g === g)); el.hidden = !ok; if (ok) shown++; });
+        $$(".th-group", root).forEach((s) => (s.hidden = !s.querySelector(".tt:not([hidden])")));
+        const r = $("#thRecent"); if (r) r.hidden = !!(q || g);
+        const em = $("#thEmpty"); em.hidden = shown > 0;
+        em.textContent = g === "fav" && !q ? W("لم تضف أدوات للمفضلة بعد. اضغط ☆ على أي أداة لتظهر هنا.", "No favourites yet. Tap ☆ on any tool to pin it here.") : EMPTY();
+      };
+      $("#tq").addEventListener("input", apply);
+      $$("[data-tg]", root).forEach((b) => b.addEventListener("click", () => { g = b.dataset.tg; $$("[data-tg]", root).forEach((x) => x.setAttribute("aria-pressed", x === b)); apply(); }));
+      $("#thGroups").addEventListener("click", (e) => {
+        const b = e.target.closest(".tt-fav"); if (!b) return;
+        const id = b.dataset.fav, f = favs(), on = !f.includes(id);
+        store.set("toolFav", on ? [...f, id] : f.filter((x) => x !== id));
+        b.setAttribute("aria-pressed", on); b.innerHTML = on ? I.starF : I.star; b.setAttribute("aria-label", favLabel(on));
+        const c = $('[data-tg="fav"] b', root); if (c) c.textContent = favs().length;
+        toast(on ? W("أضيفت إلى المفضلة", "Added to favourites") : W("أزيلت من المفضلة", "Removed from favourites"));
+        if (g === "fav") apply();
+      });
+    } };
   }
   function page(sub) {
     if (!sub) return index();
+    if (list.some((x) => x.id === sub)) store.set("toolRecent", [sub, ...store.get("toolRecent", []).filter((x) => x !== sub)].slice(0, 6));
     const map = { inspection: inspectionPage, ncr: ncr.page, rca: rca.page, risk: risk.page, temp: temp.page, dilution: dilutionPage, compliance: compliancePage };
     const fn = map[sub] || (extra[sub] && extra[sub].page);
     return fn ? fn() : A.pages.notfound();

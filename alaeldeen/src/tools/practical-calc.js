@@ -67,7 +67,7 @@ function printLabel(inner, size) {
   document.body.classList.add("print-rec");
   const done = () => { document.body.classList.remove("print-rec"); window.removeEventListener("afterprint", done); };
   window.addEventListener("afterprint", done);
-  setTimeout(() => { window.print(); setTimeout(done, 1000); }, 60);
+  setTimeout(() => { const p = window.print(); if (p && p.then) p.then(done); else setTimeout(done, 1000); }, 60);
 }
 
 /* editable rows */

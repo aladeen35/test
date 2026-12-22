@@ -2,7 +2,7 @@ import js from "@eslint/js";
 import globals from "globals";
 
 export default [
-  { ignores: ["dist/**", "node_modules/**", "src/cinema/legacy-motion.js"] },
+  { ignores: ["dist/**", "dist-app/**", "android/**", "node_modules/**", "src/cinema/legacy-motion.js"] },
   js.configs.recommended,
   {
     files: ["**/*.js"],

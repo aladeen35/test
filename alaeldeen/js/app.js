@@ -3,6 +3,7 @@
   "use strict";
   const S = window.SITE, I = window.ICONS;
   const app = (window.APP = {});
+  app.appMode = !!window.APP_MODE;
 
   /* ---------- utilities ---------- */
   const store = {
@@ -87,10 +88,12 @@
     if (!document.getElementById("askFab")) { const f = document.createElement("a"); f.id = "askFab"; f.className = "ask-fab"; f.href = "#/assistant"; document.body.appendChild(f); }
     const fab = document.getElementById("askFab"); fab.innerHTML = `${I.lamp}<span>${esc(lang === "ar" ? "اسأل المساعد" : "Ask the assistant")}</span>`; fab.setAttribute("aria-label", lang === "ar" ? "مساعد الجودة الذكي" : "Quality AI assistant");
     $("#searchDlg").innerHTML = `<div class="box" role="dialog" aria-modal="true" aria-label="${esc(t("search"))}"><div class="searchbar">${I.search}<input id="sq" type="search" placeholder="${esc(t("searchPh"))}" aria-label="${esc(t("search"))}" autocomplete="off"><button class="icon-btn" data-close aria-label="${esc(t("close"))}" style="border:0">${I.x}</button></div><div class="res" id="sres" role="listbox"><div class="hint">${esc(t("searchHint"))}</div></div></div>`;
+    if (app.onChrome) app.onChrome();
   }
   function markNav(route) {
     const key = { "": "home", about: "profile", experience: "profile", certifications: "profile", books: "library" }[route] ?? route;
     const fab = document.getElementById("askFab"); if (fab) fab.hidden = route === "assistant";
+    if (app.onNav) app.onNav(route);
     $$("[data-nav]").forEach((a) => { const on = a.dataset.nav === key; a.classList.toggle("on", on); on ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); });
   }
 
@@ -416,11 +419,12 @@
 
   P.privacy = () => {
     const ar = lang === "ar";
-    const eff = "2026-11-05";
+    const eff = "2026-12-22";
     const sec = ar ? [
       ["من نحن", "هذا الموقع هو الموقع المهني للمهندس علاء الدين البشرى عمر، أخصائي جودة وسلامة الغذاء، ويضم منصة «مصباح الجودة» وأدوات الجودة والقاموس والمكتبة والمساعد الذكي. للتواصل في أي أمر يخص الخصوصية: aladeen35@gmail.com."],
       ["البيانات التي نجمعها", "تصفح الموقع واستخدام الأدوات لا يتطلب حسابًا، ولا نستخدم ملفات تعريف الارتباط (Cookies) للتتبع ولا أدوات تحليلات أو إعلانات. الحساب مطلوب فقط إذا أردت الكتابة أو التعليق في المجتمع (انظر أدناه)."],
       ["مجتمع مصباح الجودة", "عند التسجيل نحفظ بريدك الإلكتروني لإرسال رابط الدخول فقط، واسمك الظاهر الذي تختاره، ومشاركاتك وتعليقاتك وبلاغاتك. يظهر اسمك الظاهر مع ما تنشره، ولا يُعرض بريدك لأحد. تُراجَع المقالات قبل نشرها، ويحق للمشرف رفض أو إخفاء أي محتوى مخالف. يمكنك حذف مشاركاتك وتعليقاتك بنفسك، ولحذف حسابك بالكامل راسلنا على aladeen35@gmail.com. تُخزَّن هذه البيانات لدى Supabase (خوادم في الاتحاد الأوروبي) بحماية على مستوى الصفوف."],
+      ["تطبيق أندرويد «أدوات الجودة»", "التطبيق نسخة من هذا الموقع تعمل على جهازك. لا يطلب أي صلاحيات غير الاتصال بالإنترنت، ولا يصل إلى جهات الاتصال أو الموقع أو الكاميرا أو الصور. ما تدخله في الأدوات يُحفظ داخل التطبيق على جهازك فقط ويُحذف بحذف التطبيق أو مسح بياناته. عند الحفظ أو المشاركة أو الطباعة تُفتح نافذة النظام وأنت من يختار الوجهة. لا يحتوي التطبيق على إعلانات ولا أدوات تتبع أو تحليلات. طريقة حذف حساب المجتمع: aladeen35.github.io/test/alaeldeen/delete-account.html"],
       ["الإعجابات والأخبار", "لعرض عدد الإعجابات العام يُنشأ على جهازك رقم عشوائي مجهول لا يرتبط باسمك أو بريدك، ويُحفظ مع المحتوى الذي أعجبك فقط. صفحة الأخبار تعرض عناوين وروابط من مصادرها الرسمية والإخبارية، وفتح الخبر ينقلك لموقع المصدر وسياسته."],
       ["ما يُحفظ على جهازك فقط", "ما تدخله في الأدوات (التفتيش، NCR، تحليل السبب الجذري، المخاطر، سجل الحرارة، خطط HACCP، نتائج CFU) وتقدمك في الدروس والمفضلة واللغة المختارة يُحفظ في متصفحك (التخزين المحلي) على جهازك فقط، ولا يصل إلينا. يمكنك حذفه من زر الحذف في كل أداة أو بمسح بيانات الموقع من إعدادات المتصفح."],
       ["الصور والتقارير", "الصور التي تضيفها إلى تقارير عدم المطابقة تُصغَّر وتبقى على جهازك. لا تضف صور منشأة أو تقاريرها دون موافقتها، ولا تضف صورًا تُظهر وجوه أشخاص دون إذنهم."],
@@ -434,6 +438,7 @@
       ["Who we are", "This is the professional site of Eng. Alaeldeen Albushra Omer, a food quality & safety specialist. It includes the Quality Lamp platform, quality tools, dictionary, library and AI assistant. For any privacy question: aladeen35@gmail.com."],
       ["What we collect", "Browsing the site and using the tools need no account, and we use no tracking cookies, analytics or advertising tools. An account is needed only to write or comment in the community (see below)."],
       ["Quality Lamp community", "When you join we keep your email (only to send sign-in links), the display name you choose, and your posts, comments and reports. Your display name appears with what you publish; your email is never shown. Posts are reviewed before publishing, and the moderator may reject or hide content that breaks the rules. You can delete your own posts and comments; to delete your whole account, email aladeen35@gmail.com. This data is stored with Supabase (EU servers) behind row-level security."],
+      ["The \"Quality Tools\" Android app", "The app is a version of this site that runs on your device. It asks for no permission other than internet access and doesn't read your contacts, location, camera or photos. What you enter in the tools is saved inside the app on your device only and is removed when you uninstall the app or clear its data. Saving, sharing and printing open the system dialog, and you choose where things go. The app has no ads, tracking or analytics. To delete a community account: aladeen35.github.io/test/alaeldeen/delete-account.html"],
       ["Likes and news", "To show public like counts, your browser gets a random anonymous id that is not linked to your name or email and is stored only with the items you liked. The news page shows headlines and links from official and news sources; opening a story takes you to the source site and its own policy."],
       ["What stays on your device", "What you enter in the tools (inspections, NCRs, root cause analysis, risks, temperature log, HACCP plans, CFU results), your lesson progress, favourites and language are kept in your browser's local storage on your device only and never reach us. Delete it with each tool's delete button or by clearing this site's data in your browser."],
       ["Photos and reports", "Photos added to NCRs are resized and stay on your device. Don't add photos or reports of a facility without its consent, or photos showing people's faces without their permission."],
@@ -490,7 +495,7 @@
   /* ---------- router ---------- */
   function route() {
     const h = location.hash.replace(/^#\/?/, ""); const [path, ...rest] = h.split("/"); const sub = rest.join("/");
-    const name = path || "home";
+    const name = path || (app.appMode ? "tools" : "home");
     let fn = P[name] || (name === "tools" && window.TOOLS && window.TOOLS.page);
     if (!fn) fn = P.notfound;
     let out = fn(sub || undefined);
@@ -528,6 +533,6 @@
       if (e.key === "Escape") { closeSearch(); closeDrawer(); }
       if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); openSearch(); }
     });
-    if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+    if (!app.appMode && "serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
   });
 })();
