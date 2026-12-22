@@ -9,7 +9,7 @@
     youH: ["تحتاج قرارًا أو ضغطة منك", "Needs a decision or a tap from you"], todoH: ["سيبدأ بها الوكيل عند فحصه القادم", "The agent starts at its next check"], doingH: ["يعمل عليها وكيل الآن", "An agent is on it"], doneH: ["آخر ما اكتمل", "Latest finished"],
     empty: ["لا شيء هنا", "Nothing here"], all: ["كل الوكلاء", "All agents"], add: ["مهمة جديدة", "New task"], title: ["ما المطلوب؟", "What is needed?"], details: ["تفاصيل (اختياري)", "Details (optional)"], forA: ["لأي منتج؟", "Which product?"], who: ["من ينفّذها؟", "Who does it?"],
     pr: ["الأولوية", "Priority"], high: ["عاجلة", "High"], normal: ["عادية", "Normal"], low: ["منخفضة", "Low"], save: ["أضف المهمة", "Add task"], pickWho: ["اختر من ينفّذها", "Choose who does it"], send: ["أرسل", "Send"], sending: ["جارٍ الإرسال…", "Sending…"],
-    markDone: ["تمّت", "Done"], reopen: ["أعد فتحها", "Reopen"], del: ["حذف", "Delete"], copy: ["نسخ", "Copy"], copied: ["نُسخت ✓", "Copied ✓"], result: ["النتيجة", "Result"], msg: ["رسالة", "Message"], meeting: ["اجتماع", "Meeting"], fail: ["تعذّر، حاول مرة أخرى", "Failed, try again"], down: ["الموقع متوقف", "Site is down"], ci: ["آخر نشر فاشل", "Last deploy failed"], openL: ["افتح", "Open"], needKey: ["هذا الوكيل ينتظر مفتاحه", "This agent needs its key"], blocked: ["متوقف وينتظرك", "Blocked, waiting for you"],
+    markDone: ["تمّت", "Done"], reopen: ["أعد فتحها", "Reopen"], del: ["حذف", "Delete"], copy: ["نسخ", "Copy"], copied: ["نُسخت ✓", "Copied ✓"], result: ["النتيجة", "Result"], msg: ["رسالة", "Message"], meeting: ["اجتماع", "Meeting"], fail: ["تعذّر، حاول مرة أخرى", "Failed, try again"], down: ["الموقع متوقف", "Site is down"], ci: ["آخر نشر فاشل", "Last deploy failed"], openL: ["افتح", "Open"], au_no_token: ["أضف السر AUTOMATION_GH_TOKEN لتتحدث الأخبار واللوحة في موعدها", "Add the AUTOMATION_GH_TOKEN secret so the news and this dashboard refresh on time"], au_bad_token: ["رمز GitHub للتحديث التلقائي مرفوض أو انتهى، أنشئ رمزًا جديدًا", "The GitHub token for automatic refresh is rejected or expired; create a new one"], au_failed: ["تعذّر تشغيل التحديث التلقائي، سيُعاد خلال دقائق", "Automatic refresh failed; it retries in minutes"], needKey: ["هذا الوكيل ينتظر مفتاحه", "This agent needs its key"], blocked: ["متوقف وينتظرك", "Blocked, waiting for you"],
   };
   var t = function (k) { return (T[k] || [k, k])[L()]; };
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
@@ -34,6 +34,8 @@
       if (s && !s.ok) out.push({ a: a, text: t("down"), url: s.url });
       if (c && c.status === "completed" && ["failure", "timed_out", "startup_failure"].indexOf(c.conclusion) >= 0) out.push({ a: a, text: t("ci") + " · " + r.name, url: c.url || r.url });
     });
+    var au = snap.automation;
+    if (au && !au.ok) out.unshift({ a: ag("news"), text: t("au_" + au.reason), url: au.reason === "failed" ? "https://github.com/aladeen35/albushra-news/actions" : au.reason === "bad_token" ? "https://github.com/settings/personal-access-tokens" : "https://github.com/aladeen35/test/settings/secrets/actions" });
     return out;
   }
   function card(o, c) {

@@ -154,3 +154,15 @@ curl -X POST https://albushra.app/__ameer/ingest \
 
 ### الدردشة بدون مفتاح Claude API (عبر MCP)
 إن لم يُضف السر `ANTHROPIC_API_KEY` فرسائلك لوكلاء المنتجات تمر عبر الوكيل المتصل باسم **Claude**: تظهر عبارة «وصلت رسالتك»، ثم يأتي الرد في المحادثة نفسها عند فحصه للوحة (كل ساعتين). هو أيضًا من يحفظ التعليمات الدائمة ويوزّع الأوامر. لا تغيّر اسم هذا الوكيل: مفتاح الوكيل المسمى Claude يقرأ محادثات وكلاء المنتجات ويكتب ردودهم، وبقية المفاتيح ترى أوامرها فقط. إضافة السر تجعل الردود فورية وتُحسب من رصيد Claude API.
+
+## التحديث في الموعد (الأخبار واللوحة)
+GitHub يؤخر الجدولة ساعات، فكانت الأخبار تتحدث كل 3 إلى 10 ساعات بدل 20 دقيقة، وبيانات هذه اللوحة كذلك بدل 30 دقيقة. الآن يستيقظ خادم Cloudflare كل 10 دقائق ويشغّل ما حان موعده. الفترة التي تختارها في لوحة إدارة الأخبار تُحترم. يحتاج رمزًا واحدًا، مرة واحدة:
+1. افتح https://github.com/settings/personal-access-tokens/new
+2. **Token name**: `albushra-clock` · **Expiration**: أطول مدة متاحة.
+3. **Repository access** ← **Only select repositories** ← اختر `albushra-news` و`test`.
+4. **Permissions** ← **Repository permissions** ← **Actions** ← **Read and write**. لا تختر غيرها.
+5. **Generate token** ← انسخ الرمز.
+6. https://github.com/aladeen35/test/settings/secrets/actions/new ← الاسم `AUTOMATION_GH_TOKEN` ← الصق الرمز ← **Add secret**.
+7. Actions ← «albushra.app» ← **Run workflow**.
+
+بدون الرمز، أو إن انتهى، يظهر تنبيه في «المهام» تحت «تنتظرك».

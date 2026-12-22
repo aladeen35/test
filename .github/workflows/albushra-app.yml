@@ -120,6 +120,7 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           MANUS_API_KEY: ${{ secrets.MANUS_API_KEY }}
+          AUTOMATION_GH_TOKEN: ${{ secrets.AUTOMATION_GH_TOKEN }}
         run: |
           for name in AMEER_OWNER_EMAILS AMEER_INGEST_TOKEN; do
             if [ -n "${!name}" ]; then
@@ -128,12 +129,13 @@ jobs:
               echo "::warning::$name is not set; ameer.albushra.app stays locked / without data. See albushra-app/docs/AMEER-AR.md"
             fi
           done
-          # optional AI keys: each one switches on its agents (names only are printed)
-          for name in ANTHROPIC_API_KEY OPENAI_API_KEY GEMINI_API_KEY MANUS_API_KEY; do
+          # optional keys: each AI key switches on its agents, AUTOMATION_GH_TOKEN the
+          # on-time refresh of the news and the dashboard (names only are printed)
+          for name in ANTHROPIC_API_KEY OPENAI_API_KEY GEMINI_API_KEY MANUS_API_KEY AUTOMATION_GH_TOKEN; do
             if [ -n "${!name}" ]; then
               printf '%s' "${!name}" | npx wrangler secret put "$name" >/dev/null && echo "set $name"
             else
-              echo "::notice::$name is not set; its agents on ameer.albushra.app stay off. See albushra-app/docs/AMEER-AR.md"
+              echo "::notice::$name is not set; what it switches on stays off. See albushra-app/docs/AMEER-AR.md"
             fi
           done
       - name: Verify every subdomain over HTTPS

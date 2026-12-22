@@ -18,6 +18,7 @@
 import ROUTES from "./routes.json";
 import { ameerHost, ameerApp, ameerIngest, AMEER_SUB } from "./ameer.js";
 import { APP_SUB } from "./appauth.js";
+import { heartbeat } from "./heartbeat.js";
 import { extPublic } from "./external.js";
 
 const APEX = ROUTES.apex; // "albushra.app"
@@ -31,6 +32,10 @@ export default {
   async fetch(request, env, ctx) {
     const res = await handle(request, env, ctx);
     return withBaseHeaders(res);
+  },
+  // every 10 minutes (wrangler.toml): start the refresh jobs that are due
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(heartbeat(env));
   },
 };
 

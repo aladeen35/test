@@ -367,7 +367,7 @@
     root.lang = lang; root.dir = lang === "en" ? "ltr" : "rtl"; root.setAttribute("data-lang", lang);
     document.querySelectorAll("[data-t]").forEach(function (el) { el.textContent = t(el.getAttribute("data-t")); });
   }
-  function tasks() { if (window.AmeerTasks) window.AmeerTasks.render($("task-board"), snap(), dock).then(dock); }
+  function tasks() { if (window.AmeerTasks) window.AmeerTasks.render($("task-board"), Object.assign({}, snap(), { automation: state && state.automation }), dock).then(dock); }
   // The Android app with fingerprint sign-in: pair or remove a phone (worker/appauth.js).
   function phoneApp(code) {
     var draw = function (j) {
