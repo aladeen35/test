@@ -69,3 +69,25 @@ html[dir="rtl"] .lb-book { transform: rotateY(22deg); }
 .lb-stats b { font-family: var(--font-en); font-size: 34px; color: var(--gold); }
 .lb-stats span { color: var(--muted); }
 .lb-stats .note { flex-basis: 100%; margin: 0; }
+
+/* phones and tablets: split view — the chosen book on top, the bookcase scrolling underneath */
+@media (max-width: 1000px) {
+  .lb-layout { --lb-top: 90px; --lb-bottom: 12px; scroll-margin-top: var(--lb-top); display: flex; flex-direction: column; gap: 10px; height: calc(100dvh - var(--lb-top) - var(--lb-bottom)); min-height: 420px; }
+  html.app-mode .lb-layout { --lb-top: calc(58px + var(--sat) + 10px); --lb-bottom: calc(var(--tabbar) + var(--sab) + 10px); }
+  .lb-detail { order: -1; flex: 0 0 auto; max-height: 48%; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px; position: static; }
+  .lb-case { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 12px 10px 4px; }
+  .lb-detail-in { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 14px; align-items: start; }
+  .lb-detail .lb-stage { height: 146px; margin: 0; animation: none; }
+  .lb-detail .lb-stage::after { display: none; }
+  .lb-detail .lb-book { --w: 92px; --h: 130px; --d: 18px; }
+  .lb-detail .lb-book .bk-code { font-size: 15px; }
+  .lb-detail .lb-book .bk-sub, .lb-detail .lb-book .bk-issuer { font-size: 8px; }
+  .lb-detail .lb-book .bk-year { font-size: 10px; bottom: 6px; }
+  .lb-info h2 { font-size: 17px; line-height: 1.45; }
+  .lb-info .row { margin: 6px 0 8px !important; }
+  .lb-meta { font-size: 13px; }
+  .lb-desc { font-size: 14px; margin-top: 6px; }
+  .lb-info h3 { margin: 10px 0 6px; font-size: 14px; }
+  .lb-info .cta { margin-top: 10px !important; gap: 8px; }
+  .lb-info .cta .btn { height: 40px; padding: 0 14px; font-size: 13.5px; }
+}

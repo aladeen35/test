@@ -8,6 +8,7 @@ import { AR_BOOKS, AR_SHELVES } from "./library-ar.js";
 const A = window.APP, I = window.ICONS, S = window.SITE;
 const { esc, L, t, $, $$, pageHead } = A;
 const W = (a, e) => (A.lang === "ar" ? a : e);
+const narrow = () => window.matchMedia("(max-width: 1000px)").matches;
 const reduce = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const CAT = {
@@ -145,7 +146,7 @@ A.pages.library = () => {
   const cats = Object.entries(CAT).map(([k, v]) => [k, v, books.filter((b) => b.cat === k).length]);
   return {
     title: W("المكتبة العلمية", "Digital Library"),
-    html: `${pageHead(W("المكتبة العلمية", "Digital Library"), W("أهم مراجع الجودة وسلامة الغذاء الرسمية على رفوف واحدة، مع رف خاص بمؤلفاتي. اضغط أي كتاب لترى نبذة عنه وتفتحه.", "The key official quality and food safety references on one bookcase, with a shelf for my own books. Tap any book for a summary and a link to open it."), [[W("المكتبة", "Library")]], "lb-head", { eyebrow: W("Digital Library", "المكتبة العلمية"), after: `<p class="lb-quote">${esc(W("«المعرفة… هي المفتاح نحو جودة أفضل وسلامة أعمق في عالمنا الغذائي»", "“Knowledge today… safer food tomorrow.”"))}</p>` })}
+    html: `${pageHead(W("المكتبة العلمية", "Digital Library"), W("أهم مراجع الجودة وسلامة الغذاء الرسمية على رفوف واحدة، مع رف خاص بمؤلفاتي. اضغط أي كتاب لترى نبذة عنه وتفتحه.", "The key official quality and food safety references on one bookcase, with a shelf for my own books. Tap any book for a summary and a link to open it."), [[W("المكتبة", "Library")]], "lb-head", { eyebrow: W("Digital Library", "Reference library"), after: `<p class="lb-quote">${esc(W("«المعرفة… هي المفتاح نحو جودة أفضل وسلامة أعمق في عالمنا الغذائي»", "“Knowledge today… safer food tomorrow.”"))}</p>` })}
     <section class="sec lb"><div class="wrap">
       <div class="lb-tools"><div class="searchbar">${I.search}<input type="search" id="lbq" placeholder="${esc(W("ابحث باسم الكتاب أو الجهة أو الموضوع…", "Search by title, issuer or topic…"))}" aria-label="${esc(W("بحث في المكتبة", "Search the library"))}"></div>
         <div class="filters" role="group" aria-label="${esc(W("التصنيف", "Category"))}"><button class="chip" data-lc="" aria-pressed="true">${esc(W("الكل", "All"))} <b>${books.length}</b></button>${cats.map(([k, v, n]) => `<button class="chip" data-lc="${k}" aria-pressed="false">${esc(L(v))} <b>${n}</b></button>`).join("")}</div></div>
@@ -175,7 +176,12 @@ function mount(books) {
       gsap.fromTo(detail.querySelector(".lb-book"), { rotateY: rtl ? 95 : -95, z: -120, autoAlpha: 0 }, { rotateY: rtl ? 22 : -22, z: 0, autoAlpha: 1, duration: 1.1, ease: "cine" });
       gsap.fromTo(detail.querySelectorAll(".lb-info > *"), { y: 18, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.7, stagger: 0.05, ease: "cine", delay: 0.15 });
     }
-    if (fromUser && window.innerWidth < 1000) A.scrollTo(detail, true);
+    detail.scrollTop = 0;
+    // split view: bring the whole layout (book on top, shelves below) into the screen
+    if (fromUser && narrow()) {
+      const lay = $(".lb-layout"), top = parseFloat(getComputedStyle(lay).getPropertyValue("--lb-top")) || 90;
+      if (Math.abs(lay.getBoundingClientRect().top - top) > 24) A.scrollTo(lay, true);
+    }
   };
   // hover: pull the book off the shelf
   const tilt = rtl ? 18 : -18;
@@ -194,7 +200,7 @@ function mount(books) {
     const rx = gsap.quickTo(caseEl, "rotationX", { duration: 1.2, ease: "power3" }), ry = gsap.quickTo(caseEl, "rotationY", { duration: 1.2, ease: "power3" });
     caseEl.addEventListener("pointermove", (e) => { const r = caseEl.getBoundingClientRect(); ry(((e.clientX - r.left) / r.width - 0.5) * 7); rx(-((e.clientY - r.top) / r.height - 0.5) * 5); });
     caseEl.addEventListener("pointerleave", () => { rx(0); ry(0); });
-    $$(".lb-shelf", caseEl).forEach((sh) => {
+    if (!narrow()) $$(".lb-shelf", caseEl).forEach((sh) => { // on phones the shelves scroll inside the case
       gsap.fromTo(sh.querySelectorAll(".bk"), { y: -60, rotateX: -30, autoAlpha: 0 }, { y: 0, rotateX: 0, autoAlpha: 1, stagger: 0.06, ease: "cineBack", scrollTrigger: { trigger: sh, start: "top 92%", end: "top 55%", scrub: 0.7 } });
       gsap.fromTo(sh.querySelector(".lb-plank"), { scaleX: 0.4, autoAlpha: 0 }, { scaleX: 1, autoAlpha: 1, ease: "none", scrollTrigger: { trigger: sh, start: "top 95%", end: "top 70%", scrub: 0.5 } });
     });

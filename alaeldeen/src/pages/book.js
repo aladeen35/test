@@ -10,30 +10,41 @@ const W = (a, e) => (A.lang === "ar" ? a : e);
 const reduce = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const tr = (k) => A.t(k);
 
+const TOC_EN = { 9: "Introduction: a cry for added value", 11: "The comprehensive strategic transformation matrix", 14: "Part one: the painful gap — why are we losing the gold?",
+  15: "Chapter 1: diagnosing Sudan's economic resources", 18: "Chapter 2: missing supply chains and the field-to-factory gap", 21: "Part two: Sudan's raw resources — from crop to industrial opportunity",
+  22: "Chapter 3: sesame and vegetable oils", 26: "Chapter 4: gum arabic", 29: "Chapter 5: livestock and meat", 33: "Chapter 6: horticulture, fruit and vegetables",
+  36: "Part three: the quality system — turning raw material into a safe product", 37: "Chapter 7: the manufacturing mindset and HACCP", 41: "Part four: from idea to factory — the practical guide",
+  42: "Chapter 8: a practical guide to building the plant", 45: "Part five: the transformation roadmap — from stolen gold to national industry", 46: "Chapter 9: roles and the roadmap",
+  49: "Conclusion and executive recommendations", 51: "Practical appendices", 61: "References and sources" };
+const PRODUCTS_EN = ["Natural sesame oil", "Peanut butter", "Tahini", "Dried hibiscus (karkadeh)", "Gum arabic"];
+const HACCP_EN = ["Hazard analysis", "Critical control points", "Quality", "Traceability & transparency"];
 function designed(b) {
-  const chain = b.chain.map((c, i) => `<span class="pg-step"><b>${i + 1}</b>${esc(c.ar)}</span>`).join(`<span class="pg-arr">←</span>`);
+  const ar = A.lang === "ar";
+  const chain = b.chain.map((c, i) => `<span class="pg-step"><b>${i + 1}</b>${esc(L(c))}</span>`).join(`<span class="pg-arr">${ar ? "←" : "→"}</span>`);
+  const products = ar ? b.products : PRODUCTS_EN, haccp = ar ? b.haccp : HACCP_EN;
+  const msg = W("السلام عليكم، بخصوص كتاب الذهب المسلوب", "Hello, about the book Stolen Gold");
   return [
-    { img: "assets/book-sg-author.webp", alt: "نبذة عن الكاتب", intro: true },
-    { img: "assets/book-sg-title.webp", alt: "صفحة العنوان ونبذة الكتاب", intro: true },
-    { intro: true, html: `<div class="pg-paper"><span class="pg-kicker">عن الكتاب</span><h3>${esc(b.title.ar)}</h3><p class="pg-q">${esc(b.question.ar)}</p><p>${esc(b.blurb.ar)}</p><p class="pg-aud">${esc(b.audience.ar)}</p></div>` },
-    { intro: true, html: `<div class="pg-paper"><span class="pg-kicker">من الخامة إلى المنتج</span><h3>سلسلة القيمة</h3><div class="pg-chain">${chain}</div>
-        <p>أمثلة من غلاف الكتاب لمنتجات سودانية يمكن أن تُصنَّع محليًا بجودة تنافسية:</p>
-        <ul class="pg-list">${b.products.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
-        <p class="pg-hint">وكلها تمر عبر ضوابط سلامة الغذاء: ${b.haccp.map(esc).join("، ")}.</p></div>` },
-    { intro: true, video: true, html: `<div class="pg-paper pg-video"><span class="pg-kicker">عرض الكتاب</span><h3>شاهد المؤلف يقدّم الكتاب</h3>
-        <div class="pg-yt" data-yt="${b.video}"><img src="${b.spread}" alt="" loading="lazy"><button type="button" class="play" aria-label="تشغيل عرض الكتاب">${I.play}</button></div>
-        <a class="pg-link" href="${b.url}" target="_blank" rel="noopener">${I.external}<span>فتح على يوتيوب</span></a></div>` },
-    { intro: true, html: `<div class="pg-paper"><span class="pg-kicker">النسخة الكاملة</span><h3>الكتاب كاملًا يبدأ في الصفحة التالية</h3>
-        <p>${b.pdfPages} صفحة في خمسة أبواب وتسعة فصول، مع الخاتمة والتوصيات والملاحق العملية والمراجع. قلّب الصفحات أو انتقل إلى أي فصل من المحتويات.</p>
-        <a class="pg-full" href="${b.pdf}" download="${esc(b.title.ar)}.pdf">${I.download}<span>تحميل الكتاب PDF</span></a>
-        <p>للتعاون في النشر والتوزيع أو للتواصل مع المؤلف:</p>
-        <div class="pg-contact"><a href="https://wa.me/${S.profile.whatsapp}?text=${encodeURIComponent("السلام عليكم، بخصوص كتاب الذهب المسلوب")}" target="_blank" rel="noopener">${I.wa}<span>واتساب</span></a><a href="mailto:${S.profile.email}?subject=${encodeURIComponent("كتاب الذهب المسلوب")}">${I.mail}<span dir="ltr">${S.profile.email}</span></a></div></div>` },
+    { img: "assets/book-sg-author.webp", alt: W("نبذة عن الكاتب", "About the author"), intro: true },
+    { img: "assets/book-sg-title.webp", alt: W("صفحة العنوان ونبذة الكتاب", "Title page and summary"), intro: true },
+    { intro: true, html: `<div class="pg-paper"><span class="pg-kicker">${esc(W("عن الكتاب", "About the book"))}</span><h3>${esc(L(b.title))}</h3><p class="pg-q">${esc(L(b.question))}</p><p>${esc(L(b.blurb))}</p><p class="pg-aud">${esc(L(b.audience))}</p></div>` },
+    { intro: true, html: `<div class="pg-paper"><span class="pg-kicker">${esc(W("من الخامة إلى المنتج", "From raw material to product"))}</span><h3>${esc(W("سلسلة القيمة", "The value chain"))}</h3><div class="pg-chain">${chain}</div>
+        <p>${esc(W("أمثلة من غلاف الكتاب لمنتجات سودانية يمكن أن تُصنَّع محليًا بجودة تنافسية:", "Examples from the book's cover of Sudanese products that can be made locally to a competitive quality:"))}</p>
+        <ul class="pg-list">${products.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+        <p class="pg-hint">${esc(W("وكلها تمر عبر ضوابط سلامة الغذاء: ", "All of them pass through food safety controls: "))}${haccp.map(esc).join(ar ? "، " : ", ")}.</p></div>` },
+    { intro: true, video: true, html: `<div class="pg-paper pg-video"><span class="pg-kicker">${esc(W("عرض الكتاب", "Book presentation"))}</span><h3>${esc(W("شاهد المؤلف يقدّم الكتاب", "Watch the author present the book"))}</h3>
+        <div class="pg-yt" data-yt="${b.video}"><img src="${b.spread}" alt="" loading="lazy"><button type="button" class="play" aria-label="${esc(W("تشغيل عرض الكتاب", "Play the book presentation"))}">${I.play}</button></div>
+        <a class="pg-link" href="${b.url}" target="_blank" rel="noopener">${I.external}<span>${esc(W("فتح على يوتيوب", "Open on YouTube"))}</span></a></div>` },
+    { intro: true, html: `<div class="pg-paper"><span class="pg-kicker">${esc(W("النسخة الكاملة", "The full edition"))}</span><h3>${esc(W("الكتاب كاملًا يبدأ في الصفحة التالية", "The full book starts on the next page"))}</h3>
+        <p>${esc(W(`${b.pdfPages} صفحة في خمسة أبواب وتسعة فصول، مع الخاتمة والتوصيات والملاحق العملية والمراجع. قلّب الصفحات أو انتقل إلى أي فصل من المحتويات.`, `${b.pdfPages} pages in five parts and nine chapters, with the conclusion, recommendations, practical appendices and references. The book itself is in Arabic. Turn the pages or jump to any chapter from the contents.`))}</p>
+        <a class="pg-full" href="${b.pdf}" download="stolen-gold.pdf">${I.download}<span>${esc(W("تحميل الكتاب PDF", "Download the book (PDF)"))}</span></a>
+        <p>${esc(W("للتعاون في النشر والتوزيع أو للتواصل مع المؤلف:", "For publishing and distribution, or to contact the author:"))}</p>
+        <div class="pg-contact"><a href="https://wa.me/${S.profile.whatsapp}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${I.wa}<span>${esc(W("واتساب", "WhatsApp"))}</span></a><a href="mailto:${S.profile.email}?subject=${encodeURIComponent(L(b.title))}">${I.mail}<span dir="ltr">${S.profile.email}</span></a></div></div>` },
   ];
 }
 function pagesOf(b) {
-  const P = [{ img: b.cover, alt: "غلاف كتاب الذهب المسلوب", cls: "pg-cover" }, ...designed(b)];
-  for (let i = 1; i <= b.pdfPages; i++) P.push({ img: `${b.pageDir}/p${String(i).padStart(2, "0")}.webp`, alt: `صفحة ${i}`, pdf: i });
-  P.push({ html: `<div class="pg-backcover"><img src="assets/logo-mark.png" alt="" class="pg-logo"><h3>${esc(b.title.ar)}</h3><p class="pg-q">${esc(b.fullSubtitle.ar)}</p><p>${esc(b.blurb.ar)}</p><span class="pg-author">${esc(b.author.ar)}</span><small class="pg-pub">${esc(b.publisher.ar)} · ${esc(b.edition.ar)}</small></div>`, cls: "pg-bc" });
+  const P = [{ img: b.cover, alt: W("غلاف كتاب الذهب المسلوب", "Stolen Gold — cover"), cls: "pg-cover" }, ...designed(b)];
+  for (let i = 1; i <= b.pdfPages; i++) P.push({ img: `${b.pageDir}/p${String(i).padStart(2, "0")}.webp`, alt: W(`صفحة ${i}`, `Page ${i}`), pdf: i });
+  P.push({ html: `<div class="pg-backcover"><img src="assets/logo-mark.png" alt="" class="pg-logo"><h3>${esc(L(b.title))}</h3><p class="pg-q">${esc(L(b.fullSubtitle))}</p><p>${esc(L(b.blurb))}</p><span class="pg-author">${esc(L(b.author))}</span><small class="pg-pub">${esc(L(b.publisher))} · ${esc(L(b.edition))}</small></div>`, cls: "pg-bc" });
   if (P.length % 2) P.splice(P.length - 1, 0, { html: `<div class="pg-paper"></div>` }); // keep an even page count
   return P; // leaf i = P[2i] (front) + P[2i+1] (back)
 }
@@ -42,14 +53,14 @@ const face = (p, side) => `<div class="face ${side} ${p.cls || ""}">${p.img ? `<
 A.pages.books = () => {
   const b = S.books.find((x) => x.featured), others = S.books.filter((x) => !x.featured);
   const P = pagesOf(b), n = P.length / 2;
-  const toc = b.toc.map((c) => `<li class="${c.lvl ? "sub" : ""}"><button type="button" data-goto="${c.p}"><span>${esc(c.t)}</span><b>${c.p - b.pageOffset > 0 ? c.p - b.pageOffset : ""}</b></button></li>`).join("");
+  const toc = b.toc.map((c) => `<li class="${c.lvl ? "sub" : ""}"><button type="button" data-goto="${c.p}"><span>${esc(A.lang === "ar" ? c.t : TOC_EN[c.p] || c.t)}</span><b>${c.p - b.pageOffset > 0 ? c.p - b.pageOffset : ""}</b></button></li>`).join("");
   return {
     title: L(b.title),
     html: `${pageHead(tr("books.t"), tr("books.sub"), [[tr("nav.library"), "#/library"], [tr("books.t")]])}
     <section class="sec"><div class="wrap">
       <div class="reader card">
         <div class="rd-top"><div><span class="eyebrow">${esc(W("الكتاب كاملًا", "The full book"))} · ${esc(L(b.edition))} · ${b.pdfPages} ${esc(W("صفحة", "pages"))}</span><h2 class="book-title">${esc(L(b.title))}</h2><p class="book-sub">${esc(L(b.fullSubtitle))}</p><p class="rd-by">${esc(W("تأليف", "By"))} ${esc(L(b.author))} · ${esc(L(b.publisher))}</p></div>
-          <div class="cta" style="margin:0"><a class="btn btn-gold" href="${b.pdf}" download="${esc(b.title.ar)}.pdf">${I.download}<span>${esc(W("تحميل PDF", "Download PDF"))}</span></a><a class="btn btn-line" href="${b.pdf}" target="_blank" rel="noopener">${I.external}<span>${esc(W("فتح PDF", "Open PDF"))}</span></a></div>
+          <div class="cta" style="margin:0"><a class="btn btn-gold" href="${b.pdf}" download="stolen-gold.pdf">${I.download}<span>${esc(W("تحميل PDF", "Download PDF"))}</span></a><a class="btn btn-line" href="${b.pdf}" target="_blank" rel="noopener">${I.external}<span>${esc(W("فتح PDF", "Open PDF"))}</span></a></div>
           <div class="row" style="margin-top:10px;width:100%">${A.likeBtn("book:mine-" + b.id)}${A.shareBtn({ k: W("كتاب · الطبعة الأولى 2026", "Book · First edition 2026"), t: L(b.title), b: [L(b.fullSubtitle), L(b.question)], h: "#/books", img: b.cover })}</div></div>
         <div class="rd-body">
           <div class="rd-main">

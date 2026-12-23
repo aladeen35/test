@@ -3,7 +3,7 @@
 const A = window.APP, I = window.ICONS, S = window.SITE;
 const { esc, $, $$ } = A;
 const W = (a, e) => (A.lang === "ar" ? a : e);
-export const APP_VERSION = "1.0.0";
+export const APP_VERSION = "1.0.1";
 const SITE_URL = "https://aladeen35.github.io/test/alaeldeen/";
 
 const TABS = [

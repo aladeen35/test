@@ -34,7 +34,9 @@
   }
   function csv(rows) { return "﻿" + rows.map((r) => r.map((c) => '"' + String(c == null ? "" : c).replace(/"/g, '""') + '"').join(",")).join("\r\n"); }
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  Object.assign(app, { store, esc, L, t, $, $$, toast, download, csv, uid, fmtDate, norm, get lang() { return lang; } });
+  Object.assign(app, { store, esc, L, t, $, $$, toast, download, csv, uid, fmtDate, norm });
+  // a live getter (Object.assign would copy the boot-time value and every module would keep it)
+  Object.defineProperty(app, "lang", { get: () => lang, enumerable: true });
 
   /* ---------- learner progress ---------- */
   const prog = {
