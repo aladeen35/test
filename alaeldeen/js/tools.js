@@ -18,7 +18,25 @@
   const planned = [["مخطط تدفق العمليات", "Process flow diagram"]];
 
   const crumbsFor = (tool) => [[t("toolsT"), "#/tools"], [L(tool.t)]];
-  const disclaimer = () => `<div class="disclaimer">${I.warn}<div>${esc(t("disclaimer"))}<br><span style="opacity:.8">${esc(t("localNote"))}</span></div></div>`;
+  const disclaimer = () => (A.appMode
+    ? `<details class="disclaimer tk-note"><summary>${I.warn}<span>${esc(W("ملاحظة مهمة قبل الاستخدام", "Before you use it"))}</span></summary><div>${esc(t("disclaimer"))}<br><span style="opacity:.85">${esc(t("localNote"))}</span></div></details>`
+    : `<div class="disclaimer">${I.warn}<div>${esc(t("disclaimer"))}<br><span style="opacity:.8">${esc(t("localNote"))}</span></div></div>`);
+
+  /* ---------- toolkit UI kit (shared look for every tool; styled in css/toolkit.css) ---------- */
+  const ui = {
+    // a titled section card. o: { icon, sub, id, cls, right (html), open }
+    section: (title, body, o = {}) => `<section class="tk-sec card ${o.cls || ""}"${o.id ? ` id="${o.id}"` : ""}>${title ? `<header class="tk-sh">${o.icon ? `<span class="tk-si">${I[o.icon] || ""}</span>` : ""}<div class="tk-st"><h2>${esc(title)}</h2>${o.sub ? `<p>${esc(o.sub)}</p>` : ""}</div>${o.right || ""}</header>` : ""}<div class="tk-sb">${body}</div></section>`,
+    // the headline result. o: { label, value, unit, tone: ok|warn|bad|gold|teal|info, note (html), id }
+    result: (o) => `<div class="tk-res${o.tone ? " is-" + o.tone : ""}"${o.id ? ` id="${o.id}"` : ""} role="status" aria-live="polite">${o.label ? `<span class="tk-rl">${esc(o.label)}</span>` : ""}<b class="tk-rv"><span dir="ltr">${esc(o.value)}</span>${o.unit ? `<small>${esc(o.unit)}</small>` : ""}</b>${o.note ? `<div class="tk-rn">${o.note}</div>` : ""}</div>`,
+    // key figures. rows: [label, valueHtml, tone?]
+    stats: (rows) => `<dl class="tk-stats">${rows.map(([k, v, tone]) => `<div${tone ? ` class="is-${tone}"` : ""}><dt>${esc(k)}</dt><dd>${v}</dd></div>`).join("")}</dl>`,
+    // the working shown step by step (left-to-right maths)
+    formula: (html) => `<div class="tk-formula" dir="ltr">${html}</div>`,
+    // primary actions: a sticky bar at the bottom of the screen in the app, a plain row on the website
+    actions: (html, id) => `<div class="tk-actions no-print"${id ? ` id="${id}"` : ""}>${html}</div>`,
+    // an empty state with an icon
+    empty: (text, icon) => `<div class="empty tk-empty">${icon && I[icon] ? I[icon] : ""}<span>${esc(text)}</span></div>`,
+  };
 
   /* ---------- print helper ---------- */
   function printHtml(title, inner) {
@@ -57,64 +75,103 @@
       return `<div class="field ${f.full ? "full" : ""}">${lab}${inp}${hint}<span class="err" id="${id}-e"></span></div>`;
     };
     let editing = null;
+    const fmtWhen = (r) => { const d = r.updated || r.created; return d ? fmtDate(new Date(d).toISOString()) : ""; };
+    const hayOf = (r) => A.norm(Object.values(r).map((v) => (v && typeof v === "object" ? JSON.stringify(v) : v)).join(" "));
     function page() {
       const tool = list.find((x) => x.id === cfg.id);
       return {
         title: L(tool.t),
         html: `${pageHead(L(tool.t), L(tool.d), crumbsFor(tool))}
-        <section class="sec"><div class="wrap">${disclaimer()}
-          ${cfg.intro ? `<div style="margin-top:18px">${cfg.intro()}</div>` : ""}
-          <form class="card" id="rform" novalidate style="margin-top:18px"><div class="row" style="margin-bottom:14px"><h2 style="font-size:20px;margin:0" id="formTitle"></h2><span class="spacer"></span><button type="button" class="btn btn-ghost btn-sm" id="rNew">${I.plus}<span>${esc(t("newRec"))}</span></button></div>
-            <div class="form" id="rfields"></div>
-            <div class="row" style="margin-top:18px"><button class="btn btn-gold" type="submit">${I.check}<span>${esc(t("save"))}</span></button><button type="button" class="btn btn-ghost" id="rPrintCur">${I.printer}<span>${esc(t("print"))}</span></button><span class="err" id="rErr" role="alert"></span></div></form>
-          <div class="row" style="margin:32px 0 12px"><h2 style="font-size:22px;margin:0">${esc(t("records"))} <span class="chip" id="rCount"></span></h2><span class="spacer"></span>${cfg.filter ? `<select id="rFilter" style="width:auto;height:38px" aria-label="filter"><option value="">${esc(t("all"))}</option>${cfg.filter.opts.map((o) => `<option value="${o.v}">${esc(L(o.l))}</option>`).join("")}</select>` : ""}
-            <button class="btn btn-ghost btn-sm" id="rCsv">${I.download}<span>${esc(t("exportCsv"))}</span></button><button class="btn btn-ghost btn-sm" id="rJson">${I.download}<span>${esc(t("exportJson"))}</span></button><label class="btn btn-ghost btn-sm" style="cursor:pointer">${I.plus}<span>${esc(t("importJson"))}</span><input type="file" id="rImp" accept="application/json,.json" hidden></label></div>
-          ${cfg.below ? `<div id="rBelow"></div>` : ""}
-          <div id="rList"></div>
+        <section class="sec tk"><div class="wrap">${disclaimer()}
+          ${cfg.intro ? `<div class="tk-intro">${cfg.intro()}</div>` : ""}
+          <div class="tk-tabs" role="tablist" aria-label="${esc(L(tool.t))}">
+            <button type="button" role="tab" id="tabForm" aria-controls="panForm" aria-selected="true">${I.plus}<span id="tabFormT">${esc(t("newRec"))}</span></button>
+            <button type="button" role="tab" id="tabList" aria-controls="panList" aria-selected="false">${I.clip}<span>${esc(t("records"))}</span><b class="tk-count" id="rCount">0</b></button>
+          </div>
+          <div class="tk-panel" id="panForm" role="tabpanel" aria-labelledby="tabForm">
+            <form class="card tk-form" id="rform" novalidate>
+              <div class="tk-fh"><h2 id="formTitle"></h2><button type="button" class="btn btn-ghost btn-sm" id="rNew" hidden>${I.plus}<span>${esc(t("newRec"))}</span></button></div>
+              <div class="form" id="rfields"></div>
+              <p class="err tk-ferr" id="rErr" role="alert"></p>
+              ${ui.actions(`<button class="btn btn-gold" type="submit">${I.check}<span>${esc(t("save"))}</span></button><button type="button" class="btn btn-ghost" id="rPrintCur">${I.printer}<span>${esc(t("print"))}</span></button>`)}
+            </form>
+          </div>
+          <div class="tk-panel" id="panList" role="tabpanel" aria-labelledby="tabList" hidden>
+            <div class="tk-lt">
+              <div class="searchbar tk-search">${I.search}<input type="search" id="rQ" placeholder="${esc(W("ابحث في السجلات…", "Search records…"))}" aria-label="${esc(W("بحث في السجلات", "Search records"))}" autocomplete="off"></div>
+              ${cfg.filter ? `<select id="rFilter" aria-label="${esc(W("تصفية", "Filter"))}"><option value="">${esc(t("all"))}</option>${cfg.filter.opts.map((o) => `<option value="${o.v}">${esc(L(o.l))}</option>`).join("")}</select>` : ""}
+            </div>
+            <div class="tk-lx row">
+              <button type="button" class="btn btn-ghost btn-sm" id="rCsv">${I.download}<span>${esc(t("exportCsv"))}</span></button>
+              <button type="button" class="btn btn-ghost btn-sm" id="rJson">${I.download}<span>${esc(t("exportJson"))}</span></button>
+              <label class="btn btn-ghost btn-sm" style="cursor:pointer">${I.plus}<span>${esc(t("importJson"))}</span><input type="file" id="rImp" accept="application/json,.json" hidden></label>
+            </div>
+            ${cfg.below ? `<div id="rBelow" class="tk-below"></div>` : ""}
+            <p class="note tk-shown" id="rShown" aria-live="polite"></p>
+            <div id="rList" class="tk-recs"></div>
+          </div>
         </div></section>`,
         after: mount,
       };
     }
     function mount() {
       const form = $("#rform");
+      const showTab = (which) => {
+        const f = which === "form";
+        $("#tabForm").setAttribute("aria-selected", f); $("#tabList").setAttribute("aria-selected", !f);
+        $("#panForm").hidden = !f; $("#panList").hidden = f;
+      };
+      $("#tabForm").addEventListener("click", () => showTab("form"));
+      $("#tabList").addEventListener("click", () => { showTab("list"); drawList(); });
       const fill = (rec) => {
         editing = rec ? rec.id : null; const r = rec || cfg.defaults();
         $("#formTitle").textContent = rec ? `${t("edit")} — ${cfg.label(rec)}` : t("newRec");
+        $("#tabFormT").textContent = rec ? t("edit") : t("newRec");
+        $("#rNew").hidden = !rec;
         $("#rfields").innerHTML = cfg.fields.map((f) => field(f, r[f.k])).join("");
         cfg.fields.filter((f) => f.type === "custom").forEach((f) => f.mount($(`[data-custom="${f.k}"]`), r));
         cfg.onFill && cfg.onFill(r);
+        $("#rErr").textContent = "";
       };
       const read = () => { const r = {}; cfg.fields.forEach((f) => { if (f.type === "custom") r[f.k] = f.read(); else { const el = $("#f-" + f.k); r[f.k] = f.type === "number" ? (el.value === "" ? "" : Number(el.value)) : el.value.trim(); } }); return r; };
       const validate = (r) => {
         let ok = true;
-        cfg.fields.forEach((f) => { if (f.type === "custom") return; const el = $("#f-" + f.k), e = $("#f-" + f.k + "-e"); let msg = f.req && (r[f.k] === "" || r[f.k] == null) ? t("required") : ""; if (!msg && cfg.check) msg = cfg.check(f.k, r) || ""; el.setAttribute("aria-invalid", msg ? "true" : "false"); e.textContent = msg; if (msg) ok = false; });
+        cfg.fields.forEach((f) => { if (f.type === "custom") return; const el = $("#f-" + f.k), e = $("#f-" + f.k + "-e"); let msg = f.req && (r[f.k] === "" || r[f.k] == null) ? t("required") : ""; if (!msg && f.type === "number" && el.value !== "" && !Number.isFinite(Number(el.value))) msg = W("أدخل رقمًا صحيحًا.", "Enter a valid number."); if (!msg && cfg.check) msg = cfg.check(f.k, r) || ""; el.setAttribute("aria-invalid", msg ? "true" : "false"); e.textContent = msg; if (msg) ok = false; });
         if (cfg.extraValid && !cfg.extraValid(r)) ok = false;
         return ok;
       };
+      const recCard = (r) => `<article class="tk-rec card">
+          <header class="tk-rec-h"><b>${esc(cfg.label(r))}</b><time>${esc(fmtWhen(r))}</time></header>
+          <dl class="tk-rec-b">${cfg.columns.map((c) => `<div><dt>${esc(L(c.l))}</dt><dd>${c.f(r) || "—"}</dd></div>`).join("")}</dl>
+          <footer class="tk-rec-a"><button type="button" class="btn btn-ghost btn-sm" data-ed="${r.id}">${I.note}<span>${esc(t("edit"))}</span></button><button type="button" class="btn btn-ghost btn-sm" data-pr="${r.id}">${I.printer}<span>${esc(t("print"))}</span></button><button type="button" class="btn btn-ghost btn-sm tk-del" data-del="${r.id}" aria-label="${esc(t("del"))}">${I.trash}</button></footer>
+        </article>`;
       const drawList = () => {
-        let all = recs(); $("#rCount").textContent = all.length;
-        const fv = $("#rFilter") ? $("#rFilter").value : ""; if (fv) all = all.filter((r) => cfg.filter.test(r, fv));
-        $("#rList").innerHTML = all.length ? `<div class="table-wrap"><table class="t"><thead><tr>${cfg.columns.map((c) => `<th>${esc(L(c.l))}</th>`).join("")}<th></th></tr></thead><tbody>${all.slice().reverse().map((r) => `<tr>${cfg.columns.map((c) => `<td>${c.f(r)}</td>`).join("")}<td style="white-space:nowrap"><button class="icon-btn" data-ed="${r.id}" aria-label="${esc(t("edit"))}" style="width:34px;height:34px">${I.note}</button> <button class="icon-btn" data-pr="${r.id}" aria-label="${esc(t("print"))}" style="width:34px;height:34px">${I.printer}</button> <button class="icon-btn" data-del="${r.id}" aria-label="${esc(t("del"))}" style="width:34px;height:34px">${I.trash}</button></td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">${esc(t("none"))}</div>`;
+        const all = recs(); $("#rCount").textContent = all.length;
+        const fv = $("#rFilter") ? $("#rFilter").value : "", q = A.norm($("#rQ").value);
+        const shown = all.filter((r) => (!fv || cfg.filter.test(r, fv)) && (!q || hayOf(r).includes(q)));
+        $("#rShown").textContent = all.length ? W(`${shown.length} من ${all.length} سجل`, `${shown.length} of ${all.length} records`) : "";
+        $("#rList").innerHTML = shown.length ? shown.slice().reverse().map(recCard).join("") : ui.empty(all.length ? t("noResults") : t("none"), "clip");
         cfg.below && cfg.below($("#rBelow"), recs());
       };
       const doPrint = (r) => printHtml(`${L(list.find((x) => x.id === cfg.id).t)} — ${cfg.label(r)}`, cfg.print(r));
       form.addEventListener("submit", (e) => {
         e.preventDefault(); const r = read();
-        if (!validate(r)) { $("#rErr").textContent = t("fixErrors"); const b = $("[aria-invalid=true]", form); b && b.focus(); return; }
+        if (!validate(r)) { $("#rErr").textContent = t("fixErrors"); const bad = $("[aria-invalid=true]", form); bad && bad.focus(); return; }
         $("#rErr").textContent = "";
         const all = recs(); cfg.compute && cfg.compute(r);
         if (editing) { const i = all.findIndex((x) => x.id === editing); r.id = editing; r.created = all[i] ? all[i].created : Date.now(); r.updated = Date.now(); all[i] = r; }
         else { r.id = uid(); r.created = Date.now(); all.push(r); }
-        if (store.set(key, all)) { toast(t("saved")); fill(null); drawList(); }
+        if (store.set(key, all)) { toast(t("saved")); fill(null); drawList(); A.haptic && A.haptic("success"); }
       });
       $("#rNew").addEventListener("click", () => fill(null));
       $("#rPrintCur").addEventListener("click", () => { const r = read(); cfg.compute && cfg.compute(r); doPrint(r); });
       $("#rList").addEventListener("click", (e) => {
         const ed = e.target.closest("[data-ed]"), pr = e.target.closest("[data-pr]"), del = e.target.closest("[data-del]");
-        if (ed) { fill(recs().find((r) => r.id === ed.dataset.ed)); A.scrollTo(form, true); }
+        if (ed) { fill(recs().find((r) => r.id === ed.dataset.ed)); showTab("form"); A.scrollTo(form, true); }
         if (pr) doPrint(recs().find((r) => r.id === pr.dataset.pr));
         if (del && confirm(t("confirmDel"))) { store.set(key, recs().filter((r) => r.id !== del.dataset.del)); if (editing === del.dataset.del) fill(null); drawList(); toast(t("deleted")); }
       });
+      $("#rQ").addEventListener("input", drawList);
       $("#rFilter") && $("#rFilter").addEventListener("change", drawList);
       $("#rCsv").addEventListener("click", () => { const all = recs(); const keys = cfg.csvKeys || cfg.fields.filter((f) => f.type !== "custom" || f.csv).map((f) => f.k); download(`${cfg.id}-${new Date().toISOString().slice(0, 10)}.csv`, csv([keys, ...all.map((r) => keys.map((k) => (cfg.csvVal ? cfg.csvVal(k, r) : r[k])))]), "text/csv;charset=utf-8"); });
       $("#rJson").addEventListener("click", () => download(`${cfg.id}-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ tool: cfg.id, exported: new Date().toISOString(), records: recs() }, null, 2), "application/json"));
@@ -538,5 +595,5 @@
   // other files add tools through TOOLS.register(meta, pageFn); they get the shared helpers in TOOLS.h
   const extra = {};
   function register(meta, pageFn, at) { extra[meta.id] = { page: pageFn }; if (at == null) list.push(meta); else list.splice(at, 0, meta); }
-  window.TOOLS = { list, page, register, h: { recordTool, printHtml, disclaimer, crumbsFor, kvTable, today, opt, readImage, store, esc, L, t, $, $$, toast, download, csv, uid, fmtDate, pageHead } };
+  window.TOOLS = { list, page, register, groups: GROUPS, groupOf, h: { ui, recordTool, printHtml, disclaimer, crumbsFor, kvTable, today, opt, readImage, store, esc, L, t, $, $$, toast, download, csv, uid, fmtDate, pageHead } };
 })();

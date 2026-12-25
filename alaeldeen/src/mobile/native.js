@@ -5,7 +5,8 @@
    - label printing (HTML at physical size) → Android print dialog for that document
    - navigator.share → system share sheet
    - hardware back button → close the open sheet, go back, or leave the app */
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, SystemBars, SystemBarsStyle } from "@capacitor/core";
+import { onPrefs, effectiveTheme, textSize } from "./prefs.js";
 
 export async function initNative() {
   if (!Capacitor.isNativePlatform()) return;
@@ -70,10 +71,17 @@ export async function initNative() {
     window.NativePrint = { async html(html, title) { bridge.printHtml(await inlineImages(html), title || "print"); } };
   }
 
+  // status/navigation bar icons follow the theme; text size goes through the WebView's text zoom
+  const bars = () => SystemBars.setStyle({ style: effectiveTheme() === "light" ? SystemBarsStyle.Light : SystemBarsStyle.Dark }).catch(() => {});
+  const zoom = () => window.AndroidApp && window.AndroidApp.setTextZoom(Math.round(textSize() * 100));
+  bars(); zoom();
+  onPrefs((c) => { if (c.theme) bars(); if (c.textSize) zoom(); });
+
   // hardware back
   App.addListener("backButton", () => {
     const open = document.querySelector(".sdlg.open, .share-sheet:not([hidden]), .drawer.open");
     if (open) { const c = open.querySelector("[data-close], [data-sclose]"); if (c) c.click(); else open.classList.remove("open"); return; }
+    if (document.documentElement.classList.contains("sheet-open")) return;
     const h = location.hash.replace(/^#\/?/, "");
     if (h) history.back(); else App.exitApp();
   });

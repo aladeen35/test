@@ -1,4 +1,3 @@
-import "./app/mode.js"; // first: sets window.APP_MODE for the Android build
 /* Entry point. Styles first, then the content/app scripts (they attach to window and run
    in this order), then the cinematic engine. */
 import "../css/site.css";
@@ -12,7 +11,8 @@ import "../css/assistant.css";
 import "../css/book.css";
 import "../css/share.css";
 import "../css/cloud.css";
-import "../css/app.css";
+import "../css/tools-hub.css";
+import "../css/toolkit.css";
 import "./styles/tailwind.css";
 import "./styles/cinema.css";
 
@@ -36,6 +36,3 @@ import "./pages/assistant.js";
 import "./pages/book.js";
 import "./pages/share.js";
 import "./pages/cloud.js";
-import { APP_MODE } from "./app/mode.js";
-import "./app/shell.js"; // app chrome; does nothing on the website
-if (APP_MODE) import("./app/native.js").then((m) => m.initNative());

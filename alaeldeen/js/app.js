@@ -49,8 +49,11 @@
   /* ---------- shared fragments ---------- */
   const btn = (href, label, cls, icon) => `<a class="btn ${cls || "btn-gold"}" href="${href}">${icon ? I[icon] : ""}<span>${esc(label)}</span>${cls && cls.includes("noarrow") ? "" : I.arrow}</a>`;
   const crumbs = (items) => `<ol class="crumbs" aria-label="breadcrumb"><li><a href="#/">${esc(t("nav.home"))}</a></li>${items.map((it) => `<li>${it[1] ? `<a href="${it[1]}">${esc(it[0])}</a>` : `<span aria-current="page">${esc(it[0])}</span>`}</li>`).join("")}</ol>`;
-  const pageHead = (title, sub, cr, cls, extra) => `<header class="ph ${cls || ""}"><div class="wrap">${cr ? crumbs(cr) : ""}${extra && extra.eyebrow ? `<span class="eyebrow">${esc(extra.eyebrow)}</span>` : ""}<h1 tabindex="-1">${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ""}${extra && extra.after ? extra.after : ""}</div></header>`;
-  Object.assign(app, { crumbs, pageHead, btn });
+  let headImpl = null;
+  const basePageHead = (title, sub, cr, cls, extra) => `<header class="ph ${cls || ""}"><div class="wrap">${cr ? crumbs(cr) : ""}${extra && extra.eyebrow ? `<span class="eyebrow">${esc(extra.eyebrow)}</span>` : ""}<h1 tabindex="-1">${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ""}${extra && extra.after ? extra.after : ""}</div></header>`;
+  const pageHead = (...a) => (headImpl ? headImpl(...a) : basePageHead(...a));
+  app.setPageHead = (fn) => { headImpl = fn; };
+  Object.assign(app, { crumbs, pageHead, basePageHead, btn });
 
   /* ---------- header / footer ---------- */
   const ext = (u) => (/^mailto:/.test(u) ? "" : ' target="_blank" rel="noopener"');
@@ -517,11 +520,14 @@
   function closeDrawer() { const d = $("#drawer"); if (d.classList.contains("open")) { d.classList.remove("open"); const b = $("#openMenu"); b && b.setAttribute("aria-expanded", "false"); } }
 
   function setLang(l) { if (l === lang) return; lang = l; store.set("lang", l); renderChrome(); route(); }
+  app.setLang = setLang;
+  app.openSearch = () => openSearch();
+  app.closeSearch = () => closeSearch();
 
   /* ---------- boot ---------- */
   document.addEventListener("DOMContentLoaded", () => {
     renderChrome(); route();
-    window.addEventListener("hashchange", route);
+    window.addEventListener("hashchange", () => (app.navigate ? app.navigate(route) : route()));
     document.addEventListener("click", (e) => {
       const lb = e.target.closest("[data-lang]"); if (lb) setLang(lb.dataset.lang);
       if (e.target.closest("#openMenu")) { $("#drawer").classList.add("open"); $("#openMenu").setAttribute("aria-expanded", "true"); setTimeout(() => $("#drawer .close").focus(), 10); }

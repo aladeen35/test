@@ -1,0 +1,129 @@
+/* ==========================================================================
+   Quality Tools — app design tokens (Android app only: html.app-mode)
+   Dark is the default; html[data-theme="light"] switches to the light palette.
+   Type: Readex Pro (variable 160–700) for Arabic and Latin, bigger scale than the website.
+   ========================================================================== */
+html.app-mode {
+  --font-ar: "Readex Pro Variable", "IBM Plex Sans Arabic", "Noto Sans Arabic", system-ui, sans-serif;
+  --font-en: "Readex Pro Variable", "Inter", system-ui, sans-serif;
+  --font-num: "Readex Pro Variable", "Inter", system-ui, sans-serif;
+
+  /* surfaces */
+  --bg: #0f1013;
+  --bg-2: #15171b;
+  --surface: #1b1d22;
+  --surface-2: #23262c;
+  --surface-3: #2c3037;
+  --scrim: rgba(0, 0, 0, .62);
+  --line: rgba(255, 255, 255, .085);
+  --line-strong: rgba(255, 255, 255, .16);
+
+  /* text */
+  --text: #f7f4ee;
+  --text-2: #e2ddd3;
+  --muted: #bfb8ad;
+  --dim: #979086;
+
+  /* brand + status */
+  --gold: #e4b648;
+  --gold-2: #f2cb63;
+  --gold-ink: #1d1504;
+  --gold-text: #edc560;
+  --gold-tint: rgba(228, 182, 72, .14);
+  --gold-line: rgba(228, 182, 72, .4);
+  --teal: #56c3b6;
+  --teal-ink: #05221e;
+  --teal-text: #82d9ce;
+  --teal-tint: rgba(86, 195, 182, .14);
+  --ok: #56c3b6;
+  --ok-text: #86dccf;
+  --ok-tint: rgba(86, 195, 182, .15);
+  --warn: #efa940;
+  --warn-text: #f7c876;
+  --warn-tint: rgba(239, 169, 64, .15);
+  --bad: #ef6b5f;
+  --bad-text: #ffa198;
+  --bad-tint: rgba(239, 107, 95, .15);
+  --info: #7db8ff;
+  --info-tint: rgba(125, 184, 255, .14);
+  --violet: #a99dff;
+  --violet-tint: rgba(169, 157, 255, .15);
+  --lamp: #153b46;
+
+  /* shape + depth */
+  --radius: 18px;
+  --radius-sm: 13px;
+  --radius-xs: 10px;
+  --shadow: 0 18px 40px -22px rgba(0, 0, 0, .9);
+  --shadow-sm: 0 6px 18px -10px rgba(0, 0, 0, .7);
+  --tap: rgba(255, 255, 255, .07);
+  --ring: 0 0 0 3px rgba(228, 182, 72, .35);
+
+  /* app chrome */
+  --sat: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --sab: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --appbar: 60px;
+  --tabbar: 70px;
+  --gutter: 16px;
+
+  /* type scale (px so Android's text zoom scales it) */
+  --fs-display: 30px;
+  --fs-h1: 26px;
+  --fs-h2: 21px;
+  --fs-h3: 18.5px;
+  --fs-body: 17px;
+  --fs-body-2: 16px;
+  --fs-label: 15.5px;
+  --fs-small: 14.5px;
+  --fs-caption: 13.5px;
+
+  color-scheme: dark;
+}
+
+html.app-mode[data-theme="light"] {
+  --bg: #f5f3ee;
+  --bg-2: #eeebe4;
+  --surface: #ffffff;
+  --surface-2: #f3f0ea;
+  --surface-3: #e8e4db;
+  --scrim: rgba(20, 16, 8, .45);
+  --line: rgba(33, 27, 16, .1);
+  --line-strong: rgba(33, 27, 16, .2);
+
+  --text: #1a1712;
+  --text-2: #36312a;
+  --muted: #575146;
+  --dim: #777064;
+
+  --gold: #c8971f;
+  --gold-2: #d6a632;
+  --gold-ink: #1d1504;
+  --gold-text: #876209;
+  --gold-tint: rgba(200, 151, 31, .13);
+  --gold-line: rgba(200, 151, 31, .5);
+  --teal: #1d8c80;
+  --teal-ink: #ffffff;
+  --teal-text: #136b61;
+  --teal-tint: rgba(29, 140, 128, .11);
+  --ok: #1d8c80;
+  --ok-text: #12685e;
+  --ok-tint: rgba(29, 140, 128, .12);
+  --warn: #c2760a;
+  --warn-text: #8a5300;
+  --warn-tint: rgba(194, 118, 10, .13);
+  --bad: #cc3d31;
+  --bad-text: #a3271c;
+  --bad-tint: rgba(204, 61, 49, .1);
+  --info: #2f73c8;
+  --info-tint: rgba(47, 115, 200, .1);
+  --violet: #6a58d6;
+  --violet-tint: rgba(106, 88, 214, .1);
+  --lamp: #dff1ee;
+
+  --shadow: 0 14px 34px -20px rgba(60, 45, 15, .35);
+  --shadow-sm: 0 4px 14px -8px rgba(60, 45, 15, .3);
+  --tap: rgba(0, 0, 0, .05);
+  --ring: 0 0 0 3px rgba(200, 151, 31, .3);
+
+  color-scheme: light;
+}

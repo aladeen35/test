@@ -1,0 +1,86 @@
+/* Toolkit UI kit — shared by every tool on the website and in the app (TOOLS.h.ui + recordTool).
+   Colours come from the theme tokens, so the same markup works in dark and light themes. */
+
+/* tabs: new record | records */
+.tk-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 5px; margin: 18px 0 16px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
+.tk-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 46px; border: 0; border-radius: 12px; background: none; color: var(--muted); font-weight: 600; font-size: 15px; cursor: pointer; }
+.tk-tabs button svg { width: 19px; height: 19px; flex-shrink: 0; }
+.tk-tabs button[aria-selected="true"] { background: var(--gold); color: var(--gold-ink); }
+.tk-tabs .tk-count { min-width: 26px; height: 24px; padding: 0 7px; border-radius: 999px; display: inline-grid; place-items: center; font-size: 13px; font-family: var(--font-en); background: rgba(0,0,0,.18); font-variant-numeric: tabular-nums; }
+.tk-tabs button:not([aria-selected="true"]) .tk-count { background: var(--line-strong); color: var(--text); }
+.tk-panel[hidden] { display: none; }
+
+/* the record form */
+.tk-fh { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.tk-fh h2 { font-size: 19px; margin: 0; flex: 1; min-width: 0; }
+.tk-ferr:empty { display: none; }
+.tk-ferr { margin: 14px 0 0; }
+.tk-intro { margin-top: 16px; }
+
+/* primary actions row (sticky bar in the app) */
+.tk-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 18px; }
+.tk-actions .btn { flex: 0 0 auto; }
+
+/* records */
+.tk-lt { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.tk-lt .tk-search { flex: 1 1 240px; height: 50px; }
+.tk-lt select { width: auto; min-width: 150px; flex: 0 0 auto; }
+.tk-lx { margin: 12px 0 4px; }
+.tk-shown:empty { display: none; }
+.tk-shown { margin: 8px 0 10px; }
+.tk-below { margin: 14px 0; }
+.tk-recs { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.tk-rec { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.tk-rec-h { display: flex; align-items: baseline; gap: 10px; }
+.tk-rec-h b { flex: 1; min-width: 0; font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; }
+.tk-rec-h time { color: var(--dim); font-size: 13px; white-space: nowrap; font-family: var(--font-en); }
+.tk-rec-b { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; margin: 0; }
+.tk-rec-b > div { min-width: 0; }
+.tk-rec-b dt { color: var(--dim); font-size: 12.5px; font-weight: 600; margin-bottom: 2px; }
+.tk-rec-b dd { margin: 0; font-size: 14.5px; color: var(--text); overflow-wrap: anywhere; }
+.tk-rec-b dd .note { font-size: 12.5px; }
+.tk-rec-a { display: flex; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 10px; margin-top: auto; }
+.tk-rec-a .tk-del { margin-inline-start: auto; padding: 0 12px; }
+.tk-rec-a .tk-del svg { color: var(--bad); }
+
+/* sections, results, figures */
+.tk-sec { margin-top: 16px; }
+.tk-sh { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+.tk-si { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: rgba(221,176,63,.12); color: var(--gold); flex-shrink: 0; }
+.tk-si svg { width: 21px; height: 21px; }
+.tk-st { flex: 1; min-width: 0; }
+.tk-st h2 { font-size: 18px; margin: 0; line-height: 1.4; }
+.tk-st p { color: var(--muted); font-size: 14px; margin: 4px 0 0; }
+.tk-res { display: grid; gap: 4px; padding: 16px 18px; border-radius: 16px; background: var(--surface-2, rgba(255,255,255,.05)); border: 1px solid var(--line-strong); border-inline-start: 4px solid var(--gold); }
+.tk-rl { color: var(--muted); font-size: 14px; font-weight: 600; }
+.tk-rv { font-size: 34px; line-height: 1.15; font-weight: 700; font-family: var(--font-en); font-variant-numeric: tabular-nums; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.tk-rv small { font-size: 16px; font-weight: 600; color: var(--muted); }
+.tk-rn { color: var(--muted); font-size: 14px; line-height: 1.6; }
+.tk-res.is-ok { border-inline-start-color: var(--ok); } .tk-res.is-ok .tk-rv { color: var(--ok); }
+.tk-res.is-warn { border-inline-start-color: var(--warn); } .tk-res.is-warn .tk-rv { color: var(--warn); }
+.tk-res.is-bad { border-inline-start-color: var(--bad); } .tk-res.is-bad .tk-rv { color: var(--bad); }
+.tk-res.is-teal { border-inline-start-color: var(--teal); } .tk-res.is-teal .tk-rv { color: var(--teal); }
+.tk-res.is-gold .tk-rv { color: var(--gold); }
+.tk-res.is-info { border-inline-start-color: #7cb7ff; }
+.tk-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 0; }
+.tk-stats > div { padding: 12px 14px; border-radius: 14px; background: var(--surface-2, rgba(255,255,255,.05)); border: 1px solid var(--line); }
+.tk-stats dt { color: var(--dim); font-size: 13px; font-weight: 600; }
+.tk-stats dd { margin: 4px 0 0; font-size: 20px; font-weight: 700; font-family: var(--font-en); font-variant-numeric: tabular-nums; }
+.tk-stats .is-ok dd { color: var(--ok); } .tk-stats .is-warn dd { color: var(--warn); } .tk-stats .is-bad dd { color: var(--bad); } .tk-stats .is-gold dd { color: var(--gold); }
+.tk-formula { font-family: var(--font-en); font-size: 14.5px; line-height: 1.7; padding: 12px 14px; border-radius: 12px; background: var(--surface-2, rgba(255,255,255,.04)); border: 1px dashed var(--line-strong); color: var(--text); overflow-x: auto; text-align: left; }
+.tk-empty { display: grid; justify-items: center; gap: 10px; padding: 34px 18px; }
+.tk-empty svg { width: 34px; height: 34px; color: var(--dim); }
+
+/* collapsible disclaimer (app) */
+details.tk-note { display: block; padding: 0; }
+details.tk-note > summary { display: flex; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; list-style: none; font-weight: 600; }
+details.tk-note > summary::-webkit-details-marker { display: none; }
+details.tk-note > summary::after { content: ""; margin-inline-start: auto; width: 9px; height: 9px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); transition: transform .2s; opacity: .7; }
+details.tk-note[open] > summary::after { transform: rotate(-135deg); }
+details.tk-note > div { padding: 0 14px 14px; }
+
+@media (max-width: 560px) {
+  .tk-recs { grid-template-columns: 1fr; }
+  .tk-rv { font-size: 30px; }
+}
+@media print { .tk-tabs, .tk-lt, .tk-lx, .tk-actions, .tk-rec-a { display: none !important; } .tk-panel[hidden] { display: block !important; } }

@@ -21,12 +21,29 @@ import com.getcapacitor.BridgeActivity;
  */
 public class MainActivity extends BridgeActivity {
 
+    private int userTextZoom = 100; // the size chosen inside the app, in percent
     private WebView printView; // kept alive until its print job is done
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getBridge().getWebView().addJavascriptInterface(new PrintBridge(), "AndroidPrint");
+        getBridge().getWebView().addJavascriptInterface(new AppBridge(), "AndroidApp");
+        applyTextZoom();
+    }
+
+    /** Text follows the phone's own font size, multiplied by the size chosen in the app's settings. */
+    private void applyTextZoom() {
+        float system = getResources().getConfiguration().fontScale;
+        int zoom = Math.round(userTextZoom * system);
+        getBridge().getWebView().getSettings().setTextZoom(Math.max(80, Math.min(200, zoom)));
+    }
+
+    private class AppBridge {
+        @JavascriptInterface
+        public void setTextZoom(final int percent) {
+            runOnUiThread(() -> { userTextZoom = percent; applyTextZoom(); });
+        }
     }
 
     private void startPrint(WebView source, String title, boolean notifyPage) {
