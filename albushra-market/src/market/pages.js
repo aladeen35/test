@@ -237,6 +237,22 @@ async function categoryPage(c) {
   return html(layout(c, { title: `${cat.name_ar} — ${TYPE_TITLE[cat.type]}`, body, canonical: `/category/${cat.slug}`, tab: path }));
 }
 
+// Join a Google Play closed test in order: group → become a tester → install from Play.
+function playBox(it, primary) {
+  const pl = it.play;
+  const steps = [
+    ...(pl.group ? [["group", pl.group, "انضم لقروب المختبرين", "بنفس حساب Gmail الذي في هاتفك"]] : []),
+    ...(pl.testing ? [["testing", pl.testing, "أصبح مختبِراً", "افتح رابط الاختبار واضغط «أصبح مختبِراً»"]] : []),
+    ["store", pl.store, "ثبّت من Google Play", pl.testing ? "قد يستغرق ظهور التطبيق دقائق بعد الانضمام" : "يفتح صفحة التطبيق في Google Play"],
+  ];
+  return `<section class="playbox${primary ? " primary" : ""}" data-play="${esc(it.packageName || "")}" data-steps="${steps.length}">
+    ${primary ? "" : `<h2>${ICON.play} متاح أيضاً على Google Play${pl.mode === "testing" ? " (اختبار مغلق)" : ""}</h2>`}
+    ${primary ? `<button class="btn install" type="button" data-joinplay>${pl.mode === "testing" ? "الانضمام للتجربة" : "التثبيت من Google Play"}</button>` : ""}
+    ${pl.mode === "testing" ? '<p class="fine">التطبيق في مرحلة الاختبار المغلق على Google Play. الخطوات بالترتيب:</p>' : ""}
+    <ol class="psteps">${steps.map(([k, href, t, sub], n) => `<li data-k="${k}"><a href="${esc(href)}" target="_blank" rel="noopener" data-step="${n}"><span class="pn">${ar(n + 1)}</span><span><b>${t}</b><small>${sub}</small></span></a></li>`).join("")}</ol>
+  </section>`;
+}
+
 function empty(type) {
   return `<div class="empty"><p>لا توجد أعمال منشورة هنا بعد.</p><a class="btn" href="/publisher">كن أول من ينشر ${type === "book" ? "كتاباً" : type === "game" ? "لعبة" : "تطبيقاً"}</a></div>`;
 }
@@ -270,12 +286,13 @@ async function itemPage(c, type) {
       <div class="imeta">
         <h1>${esc(it.title)}</h1>
         <span class="srow"><a class="istore" href="/store/${esc(it.store.slug)}">${esc(it.store.name)}${it.store.verified ? ICON.verified : ""}</a><button class="follow" type="button" data-follow="${esc(it.publisherId)}" aria-pressed="false">متابعة</button></span>
-        <a class="checks" href="#trust">${it.store.verified ? `<span>${ICON.check}ناشر موثّق</span>` : ""}<span class="${riskCls}">${ICON.check}فحص آلي</span>${t.av && t.av.engines ? `<span>${ICON.check}فحص الفيروسات</span>` : ""}${t.reviewedAt ? `<span>${ICON.check}مراجعة بشرية</span>` : ""}</a>
+        ${it.external ? `<span class="checks">${it.store.verified ? `<span>${ICON.check}ناشر موثّق</span>` : ""}<span>${ICON.play}على Google Play${it.play.mode === "testing" ? " — اختبار مغلق" : ""}</span></span>` : `<a class="checks" href="#trust">${it.store.verified ? `<span>${ICON.check}ناشر موثّق</span>` : ""}<span class="${riskCls}">${ICON.check}فحص آلي</span>${t.av && t.av.engines ? `<span>${ICON.check}فحص الفيروسات</span>` : ""}${t.reviewedAt ? `<span>${ICON.check}مراجعة بشرية</span>` : ""}</a>`}
       </div>
     </header>
-    <div class="iact2">${it.soon
+    ${it.external ? playBox(it, true) : `<div class="iact2">${it.soon
       ? `<button class="btn install" data-prereg aria-pressed="false">${ICON.bell} سجّل مسبقاً</button>`
-      : `<button class="btn install" data-get>${owns ? `في مكتبتك — ${isBook ? "تنزيل الكتاب" : "تنزيل"}` : it.price ? `شراء بـ ${money(it.price)}` : isBook ? "تنزيل الكتاب" : "تنزيل"}</button>`}<button class="wish" type="button" data-wish aria-pressed="false" aria-label="قائمة الأمنيات">${ICON.heart}</button></div>
+      : `<button class="btn install" data-get>${owns ? `في مكتبتك — ${isBook ? "تنزيل الكتاب" : "تنزيل"}` : it.price ? `شراء بـ ${money(it.price)}` : isBook ? "تنزيل الكتاب" : "تنزيل"}</button>`}<button class="wish" type="button" data-wish aria-pressed="false" aria-label="قائمة الأمنيات">${ICON.heart}</button></div>`}
+    ${!it.external && it.play ? playBox(it, false) : ""}
     ${readBtn ? `<div class="iact3">${readBtn}</div>` : ""}
     <div class="iact4"><button type="button" class="chipbtn" data-share data-title="${esc(it.title)}">${ICON.share}<span>مشاركة</span></button><button type="button" class="chipbtn" data-addlist="${esc(it.id)}">${ICON.list}<span>أضف لقائمة</span></button>${it.price > 0 && !it.soon ? `<button type="button" class="chipbtn" data-giftbuy>${ICON.gift}<span>أهدِه لشخص</span></button>` : ""}</div>
     ${it.soon ? `<p class="fine">قريباً: ${it.preregs ? `${ar(it.preregs)} شخص سجّلوا مسبقاً. ` : ""}نرسل لك إشعاراً لحظة نشره بعد اكتمال الفحص والمراجعة.</p>` : ""}
@@ -283,9 +300,9 @@ async function itemPage(c, type) {
     ${it.price ? '<p class="fine">السعر نهائي بلا رسوم مخفية. الدفع داخل المنصة فقط. <a href="/policies/refunds">الاسترداد خلال 7 أيام</a> إن لم يعمل أو اختلف عن وصفه.</p>' : ""}
     <dl class="stats2">
       <div><dd>${it.rating ? `${ar(it.rating)} ${ICON.star}` : "جديد"}</dd><dt>${it.ratings ? `${ar(it.ratings)} تقييم` : "لا تقييمات بعد"}</dt></div>
-      <div><dd>${compact(it.downloads)}</dd><dt>مرات التنزيل</dt></div>
+      <div><dd>${it.external ? "—" : compact(it.downloads)}</dd><dt>مرات التنزيل</dt></div>
       <div><dd>${esc(it.age || "4+")}</dd><dt>الفئة العمرية</dt></div>
-      <div><dd>${it.audio ? (t.audio?.minutes ? ar(t.audio.minutes) : "—") : isBook ? (bk.pages ? ar(bk.pages) : t.pdf?.pages ? ar(t.pdf.pages) : "—") : size(v.size)}</dd><dt>${it.audio ? "دقيقة" : isBook ? "صفحة" : "الحجم"}</dt></div>
+      <div><dd>${it.external ? "Play" : it.audio ? (t.audio?.minutes ? ar(t.audio.minutes) : "—") : isBook ? (bk.pages ? ar(bk.pages) : t.pdf?.pages ? ar(t.pdf.pages) : "—") : size(v.size)}</dd><dt>${it.external ? "يُثبَّت من" : it.audio ? "دقيقة" : isBook ? "صفحة" : "الحجم"}</dt></div>
     </dl>
     ${it.summary ? `<p class="isum2">${esc(it.summary)}</p>` : ""}
     ${it.video ? `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${esc(it.video)}" title="فيديو تعريفي" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>` : ""}
@@ -296,8 +313,9 @@ async function itemPage(c, type) {
     </section>
     ${v.notes ? `<section class="box"><h2>ما الجديد</h2><p class="muted">${esc(v.name || "")} • ${date(v.publishedAt)}</p><div class="desc">${para(v.notes)}</div></section>` : ""}
 
+    ${it.external ? `<section class="box"><h2>${ICON.shield} عن التثبيت</h2><p class="muted">هذا التطبيق من البشرى للتكنولوجيا ويُثبَّت من Google Play مباشرة؛ لا نستضيف ملفه هنا، والفحص والتوقيع والتحديثات تتولاها Google Play. لن تجد زر تنزيل في هذه الصفحة.</p><dl class="kv"><div><dt>اسم الحزمة</dt><dd dir="ltr" class="code">${esc(it.packageName || "")}</dd></div></dl></section>` : ""}
     ${it.soon ? `<section class="box"><h2>${ICON.shield} قبل النشر</h2><p class="muted">صفحة «قريباً» اعتمدها فريق السوق. الملف نفسه سيمر بالفحص الآلي والمراجعة البشرية قبل أن يُتاح للتنزيل، وتظهر بطاقة الثقة كاملة عند النشر.</p></section>` : ""}
-    ${it.soon ? "" : `<section class="box trust" id="trust" aria-labelledby="trust-h">
+    ${it.soon || it.external ? "" : `<section class="box trust" id="trust" aria-labelledby="trust-h">
       <h2 id="trust-h">${ICON.shield} بطاقة الثقة</h2>
       <p class="muted">ما فحصناه في هذا ${isBook ? "الكتاب" : "الإصدار"} قبل نشره. البيانات مستخرجة من الملف نفسه، لا من كلام الناشر.</p>
       <div class="tgrid">
@@ -332,7 +350,7 @@ async function itemPage(c, type) {
       <div><dt>السعر</dt><dd>${money(it.price)}</dd></div>
     </dl>${it.history.length > 1 ? `<details><summary>سجل الإصدارات (${ar(it.history.length)})</summary><ul class="hist">${it.history.map((h) => `<li><b>${esc(h.version_name || "")}</b> — ${date(h.published_at)}${h.release_notes ? `<br><span class="muted">${esc(h.release_notes.slice(0, 200))}</span>` : ""}</li>`).join("")}</ul></details>` : ""}</section>
 
-    <section class="box" id="reviews"><h2>التقييمات والمراجعات</h2>
+    ${it.external ? `<section class="box" id="reviews"><h2>التقييمات</h2><p class="muted">التقييمات والمراجعات لهذا التطبيق على Google Play.</p></section>` : `    <section class="box" id="reviews"><h2>التقييمات والمراجعات</h2>
       <div class="rsum"><div class="rbig"><b>${it.rating ? ar(it.rating) : "—"}</b><span class="stars">${"★".repeat(Math.round(it.rating || 0))}${"☆".repeat(5 - Math.round(it.rating || 0))}</span><small>${ar(it.ratings || 0)} تقييم</small></div>
         <ul class="rdist">${it.dist.map((d) => `<li><span>${ar(d.stars)}★</span><i><b style="width:${it.ratings ? Math.round((d.n / it.ratings) * 100) : 0}%"></b></i></li>`).join("")}</ul></div>
       <p class="muted small">التقييم متاح فقط لمن نزّل العمل أو اشتراه فعلاً.</p>
@@ -340,7 +358,7 @@ async function itemPage(c, type) {
       ${it.reviews.length ? `<ul class="reviews">${it.reviews.map((rv) => `<li data-rid="${esc(rv.id)}"><header><b>${esc(rv.name)}</b><span class="stars" aria-label="${rv.rating} من 5">${"★".repeat(rv.rating)}${"☆".repeat(5 - rv.rating)}</span><time>${date(rv.created_at)}</time></header>${rv.body ? `<p>${esc(rv.body)}</p>` : ""}
         ${rv.reply ? `<div class="reply"><b>ردّ الناشر</b> <span class="rname">${esc(it.store.name)}</span><time>${date(rv.reply_at)}</time><p>${esc(rv.reply)}</p></div>` : ""}
         <button class="helpful" type="button" data-helpful="${esc(rv.id)}" aria-pressed="false">${ICON.thumb}<span>مفيد</span>${rv.helpful ? `<b>${ar(rv.helpful)}</b>` : "<b></b>"}</button></li>`).join("")}</ul>` : '<p class="muted">لا تقييمات بعد.</p>'}
-    </section>
+    </section>`}
     <p class="report-line"><button class="link" data-report="item" data-target="${esc(it.id)}">${ICON.flag} إبلاغ عن هذا العمل</button> · <button class="link" data-report="copyright" data-target="${esc(it.id)}">هذا العمل ينتهك حقوقي</button></p>
   </article>
   ${rail("أعمال مشابهة", similar, `/category/${it.category}`)}`;
