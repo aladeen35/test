@@ -249,6 +249,33 @@ if (item) {
   }));
 }
 
+// ------------------------------------------------------------ Google Play pages: join the test step by step
+$$("[data-play]").forEach((box) => {
+  const key = `bm_play_${box.dataset.play}`, links = $$("[data-step]", box), btn = $("[data-joinplay]", box);
+  const LBL = { group: "الخطوة ١: انضم لقروب المختبرين", testing: "الخطوة ٢: أصبح مختبِراً", store: "الخطوة الأخيرة: ثبّت من Google Play" };
+  const paint = () => {
+    const done = Number(localStorage.getItem(key) || 0);
+    links.forEach((a, n) => a.closest("li").classList.toggle("done", n < done));
+    if (btn) {
+      const next = links[Math.min(done, links.length - 1)];
+      btn.textContent = links.length > 1 ? LBL[next.closest("li").dataset.k] : btn.textContent;
+    }
+  };
+  const open = (n) => {
+    localStorage.setItem(key, String(Math.max(Number(localStorage.getItem(key) || 0), Math.min(n + 1, links.length))));
+    haptic();
+    paint();
+  };
+  links.forEach((a, n) => a.addEventListener("click", () => open(n)));
+  btn?.addEventListener("click", () => {
+    const n = Math.min(Number(localStorage.getItem(key) || 0), links.length - 1);
+    const url = links[n].href;
+    open(n);
+    if (NATIVE) location.href = url; else window.open(url, "_blank", "noopener");
+  });
+  paint();
+});
+
 // ------------------------------------------------------------ search suggestions
 {
   const inp = $("header.top input[name=q]");

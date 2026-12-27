@@ -16,6 +16,7 @@ import { readerRoutes } from "./api/reader.js";
 import { walletRoutes, walletAdminRoutes, autoPayouts } from "./api/wallet.js";
 import { contentRoutes, contentAdminRoutes } from "./api/content.js";
 import { trustRoutes, trustAdminRoutes } from "./api/trust.js";
+import { playRoutes } from "./api/play.js";
 import { scanVersion } from "./scan/pipeline.js";
 import { notifyStaff } from "./lib/notify.js";
 import { makeTranslator, translateHtml } from "../public/assets/i18n/engine.js";
@@ -32,6 +33,7 @@ readerRoutes(market);
 walletRoutes(market);
 contentRoutes(market);
 trustRoutes(market);
+playRoutes(market);
 pageRoutes(market);
 
 const admin = new Router();

@@ -132,7 +132,7 @@ export const TOKEN_ROUTES = [
   ["GET", /^\/api\/publisher\/versions\/[\w]+$/], ["PUT", /^\/api\/publisher\/versions\/[\w]+$/],
   ["POST", /^\/api\/publisher\/versions\/[\w]+\/(upload|submit)$/],
   ["GET", /^\/api\/publisher\/uploads\/[\w]+$/], ["PUT", /^\/api\/publisher\/uploads\/[\w]+\/\d+$/], ["POST", /^\/api\/publisher\/uploads\/[\w]+\/complete$/],
-  ["POST", /^\/api\/upload$/],
+  ["POST", /^\/api\/upload$/], ["POST", /^\/api\/publisher\/external$/],
 ];
 export async function tokenSession(env, request, url) {
   const h = request.headers.get("authorization") || "";

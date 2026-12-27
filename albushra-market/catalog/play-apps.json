@@ -1,0 +1,63 @@
+{
+  "_note": "Al-Bushra Technology's apps on Google Play (closed testing). Published to the market by scripts/publish-play.mjs (GitHub Actions: albushra-market-play) with the house store's publisher token. Apps already in the market with an APK only gain the Play links; the others get a links-only page (no APK, no price). Only play.google.com links for the app's own package and groups.google.com are accepted by the server.",
+  "group": "https://groups.google.com/g/albushratc",
+  "joinText": "التطبيق في مرحلة الاختبار المغلق على Google Play. للانضمام: افتح رابط قروب التجربة واضغط «انضمام» بنفس حساب Gmail في هاتفك، ثم افتح رابط الاختبار واضغط «أصبح مختبِراً»، ثم ثبّت التطبيق من Google Play.",
+  "apps": [
+    { "package": "sa.mushaf.albushra", "existing": true },
+    { "package": "tech.albushra.khulood", "existing": true },
+    { "package": "com.jinan.colors", "existing": true },
+    { "package": "com.atheer.games", "existing": true },
+    { "package": "sd.abujanan.games", "existing": true },
+    { "package": "com.abujinan.keyboard", "existing": true },
+    { "package": "com.rugempire.game", "existing": true },
+    {
+      "package": "sa.albushra.news", "slug": "albushra-news", "type": "app", "category": "news", "age": "13+",
+      "title": "البشرى للأخبار",
+      "summary": "أخبار موثّقة المصدر ولوحة أرقام إنسانية، تتحدّث كل ساعة",
+      "description": "منصة إخبارية بالعربية والإنجليزية تتحدّث تلقائيًا من أكثر من ١٨ مصدرًا موثوقًا، مع لوحة أرقام إنسانية توضّح مصدر كل رقم وفترته، والطقس وأسعار الصرف والزلازل ومواقيت الصلاة، ونشر تلقائي في قنوات تلجرام.",
+      "icon": "../albushra-app/site/icons/albushra-news.webp", "shots": ["../albushra-app/site/shots/news-1.webp"]
+    },
+    {
+      "package": "com.albushra.player", "slug": "albushra-player", "type": "app", "category": "entertainment", "age": "4+",
+      "title": "البشرى — مشغل الفيديو",
+      "summary": "غرفة مشاهدة عائلية للجوال والتلفاز: بث مباشر وقوائم IPTV ورقابة أبوية",
+      "description": "غرفة مشاهدة عربية تجمع البث المباشر والأفلام والمسلسلات ودليل البرامج وفيديوهات جوالك: قوائم M3U وحسابات Xtream، تذكير بالبرامج، ترجمة، ورقابة أبوية، ونسخة لشاشات التلفاز. لا يوفّر التطبيق محتوى بنفسه؛ يشغّل ما تضيفه أنت من مصادر تملك حق مشاهدتها.",
+      "icon": "../albushra-app/site/icons/bushra-player.webp", "shots": ["../albushra-app/site/shots/video-1.webp"]
+    },
+    {
+      "package": "com.aladeen35.qualitytools", "slug": "quality-tools", "type": "app", "category": "business", "age": "4+",
+      "title": "أدوات الجودة وسلامة الغذاء",
+      "summary": "أدوات الجودة وسلامة الغذاء والقاموس في جيبك — م. علاء الدين",
+      "description": "أدوات عملية لمسؤولي الجودة وسلامة الغذاء من منصة «مصباح الجودة»: أدوات التحليل والمتابعة، وقاموس مصطلحات الجودة، ومواد تعليمية بالعربية والإنجليزية.",
+      "icon": "../albushra-app/site/icons/quality.webp", "shots": ["../albushra-app/site/shots/quality-1.webp"]
+    },
+    {
+      "package": "app.albushra.rihla", "slug": "rihla", "type": "game", "category": "puzzle", "age": "4+",
+      "title": "لعبة الرحلة: الأحاجي السودانية",
+      "summary": "أحاجٍ وألغاز بطابع سوداني في رحلة ممتعة للعائلة",
+      "description": "لعبة أحاجٍ وألغاز بطابع سوداني: انطلق في رحلة عبر مدن وحكايات السودان، وحُلّ الألغاز مرحلة بعد مرحلة.",
+      "icon": "catalog/media/rihla/icon.webp", "shots": []
+    },
+    {
+      "package": "com.albushra.nile", "slug": "nile-adventure", "type": "game", "category": "adventure", "age": "4+",
+      "title": "مغامرة النيل: ألعاب سودانية",
+      "summary": "خمس ألعاب سودانية في تطبيق واحد، دون إنترنت",
+      "description": "رافق «النور» وصديقه الفنك في رحلة على درب النيل، من ملتقى النهرين في الخرطوم إلى سوق الحكايات في أم درمان، والبحر الأحمر، وجبال التاكا، ودنقلا، ومروي، وجبال النوبة: أربع وعشرون مدينة لكل منها آلية لعب جديدة، وزعماء، وكنوز سرية، وتحديات سرعة، وفصل «ليالي النيل» الليلي. ومعها أربع ألعاب أخرى: «خرزات النيل» و«قطار عطبرة» ثلاثي الأبعاد و«طوب الدفوفة» و«قافلة الجمال».",
+      "icon": "../albushra-app/site/icons/nile.webp", "shots": ["../albushra-app/site/shots/nile-1.webp", "../albushra-app/site/shots/nile-2.webp", "../albushra-app/site/shots/nile-3.webp", "../albushra-app/site/shots/nile-4.webp"]
+    },
+    {
+      "package": "com.albushra.fullmark", "slug": "fullmark", "type": "game", "category": "puzzle", "age": "4+",
+      "title": "فول مارك",
+      "summary": "لعبة أسئلة وأجوبة وتحدي معلومات عائلية",
+      "description": "لعبة تحدّي معلومات عائلية بنظام ١٠٠ نقطة، بأسئلة بطابع سوداني: محليًا، أو ضد الجهاز، أو أونلاين، أو بالبلوتوث، أو حفلة عائلية.",
+      "icon": "../albushra-app/site/icons/fullmark.webp", "shots": ["../albushra-app/site/shots/fullmark-1.webp"]
+    },
+    {
+      "package": "com.albushra.amir_tools", "slug": "amir-tools", "type": "app", "category": "tools", "age": "4+",
+      "title": "أدوات أمير",
+      "summary": "أدوات متكاملة لكل سوداني",
+      "description": "أدوات متكاملة لكل سوداني: حساب الطاقة الشمسية، والمواريث، وطلبات البيت، وتتبع أنبوبة الغاز، وسعر الدولار والذهب والزكاة، ومواقيت الصلاة والقبلة، والطقس وتنبيه الهبوب، ومحوّل الوحدات والتواريخ.",
+      "icon": "../albushra-app/site/icons/amir-tools.webp", "shots": []
+    }
+  ]
+}
