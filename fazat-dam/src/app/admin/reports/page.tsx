@@ -17,12 +17,15 @@ export default async function AdminReports() {
   await requireAdmin();
   const supabase = await createClient();
   const { data } = await supabase.from("reports").select("*").order("status").order("created_at", { ascending: false }).limit(100);
+  // child-safety reports that still need action come first
+  const urgent = (r: { reason: string; status: string }) => r.reason === "child_safety" && (r.status === "open" || r.status === "reviewing");
+  const reports = [...(data ?? [])].sort((a, b) => Number(urgent(b)) - Number(urgent(a)));
   return (
     <div>
       <PageHeader title={t.admin.reports} />
-      {(data ?? []).length === 0 ? <Empty>{t.admin.noData}</Empty> : (
+      {reports.length === 0 ? <Empty>{t.admin.noData}</Empty> : (
         <ul className="flex flex-col gap-2">
-          {data!.map((r) => (
+          {reports.map((r) => (
             <li key={r.id} className="card flex flex-col gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <Chip tone="red">{t.report[r.reason as "fraud"]}</Chip>

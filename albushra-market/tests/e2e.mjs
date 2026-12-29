@@ -559,5 +559,27 @@ assert.ok(sbytes < file(`${FX}/talk.mp3`).length * 0.2 && sbytes > 1000, `sample
 assert.equal(tooFar.headers.get("content-range").split("/")[1], String(sbytes));
 ok(`audiobook: MP3 scanned (${va.findings.find((f) => f.code === "audio_ok") ? "valid frames, duration read" : "?"}), approved, listen page with a ${Math.round(sbytes / 1024)} KB sample that never streams past the cut`);
 
+// ---------------------------------------------------------------- Google Play pages (house store only)
+await admin.put("/api/admin/settings", { house_store: "atheer-studio" });
+const pmk = await pub.upload("media", `${FX}/icon.png`, "image/png");
+const extBody = { package: "app.albushra.rihla", slug: "rihla", type: "game", category: "puzzle", title: "لعبة الرحلة: الأحاجي السودانية", summary: "أحاجٍ سودانية", description: "لعبة أحاجٍ وألغاز بطابع سوداني للعائلة.", icon: pmk, shots: [], mode: "testing", group: "https://groups.google.com/g/albushratc" };
+await pub2.post("/api/publisher/external", { ...extBody, package: "com.example.other" }, { expect: 403 });
+await pub.post("/api/publisher/external", { ...extBody, group: "https://evil.example/join" }, { expect: 400 });
+const ext = (await pub.post("/api/publisher/external", extBody)).data;
+assert.equal(ext.kind, "created");
+const extPage = await (await anon(`/game/${ext.slug}`)).text();
+assert.ok(extPage.includes("data-joinplay") && !extPage.includes("data-get") && !extPage.includes("بطاقة الثقة"));
+const gi = extPage.indexOf("https://groups.google.com/g/albushratc"), ti = extPage.indexOf("https://play.google.com/apps/testing/app.albushra.rihla"), si = extPage.indexOf("https://play.google.com/store/apps/details?id=app.albushra.rihla");
+assert.ok(gi > 0 && gi < ti && ti < si, "group → testing → store, in order");
+assert.ok((await (await anon("/games")).text()).includes("لعبة الرحلة"));
+assert.equal((await anon(`/api/items/${ext.id}/download`, { method: "POST", headers: { "x-bushra": "1" } })).status, 404);
+assert.ok(!(await (await anon("/api/v1/packages")).json()).packages.includes("app.albushra.rihla"));
+assert.equal((await pub.post("/api/publisher/external", { ...extBody, summary: "أحاجٍ وألغاز سودانية" })).data.kind, "updated");
+const lk = (await pub.post("/api/publisher/external", { package: pkg1, mode: "testing", group: "https://groups.google.com/g/albushratc" })).data;
+assert.equal(lk.kind, "links_added");
+const apkPage = await (await anon(`/game/${rv.item.slug}`)).text();
+assert.ok(apkPage.includes("data-get") && apkPage.includes("متاح أيضاً على Google Play") && apkPage.includes(`apps/testing/${pkg1}`));
+ok("Google Play pages: house store only, Google links only; links-only game page (join steps in order, no download button, not in the updates API) and Play links added to an APK page");
+
 if (process.env.SECRETS_OUT) (await import("node:fs")).writeFileSync(process.env.SECRETS_OUT, JSON.stringify({ admin: adminSecret, pub: pubSecret }));
 console.log(`\nall ${step} steps passed`);

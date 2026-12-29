@@ -632,6 +632,7 @@ export function adminRoutes(r) {
     }
     if (b.bank) changes.bank_json = JSON.stringify({ name: str(b.bank.name, { max: 80 }), holder: str(b.bank.holder, { max: 120 }), account: str(b.bank.account, { max: 40 }), note: str(b.bank.note, { max: 300 }) });
     for (const k of ["support_email", "security_email"]) if (b[k] !== undefined) changes[k] = str(b[k], { max: 160, pattern: /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/ });
+    if (b.house_store !== undefined && b.house_store !== s.house_store) changes.house_store = str(b.house_store, { min: 3, max: 40, pattern: /^[a-z0-9-]+$/, name: "متجر البشرى" });
     for (const [k, v] of Object.entries(changes)) await setSetting(c.env, k, v);
     await auditNow(c.env, u.id, "settings.changed", "system", changes, c.ip);
     if (changes.bank_json) await notifyStaff(c.env, c, "system", "⚠️ تغيّر حساب استلام المدفوعات", `بواسطة ${u.name}. تأكد أن التغيير مقصود`, "/settings");

@@ -86,6 +86,7 @@ export default async function ProfilePage() {
         <p className="text-sm text-muted">{t.profile.privacyText}</p>
         <p className="text-sm"><strong>{t.profile.blocked}:</strong> <span className="latin">{blocked ?? 0}</span></p>
         <Link href="/privacy" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-600">{t.nav.privacy}</Link>
+        <Link href="/child-safety" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-600">{t.nav.childSafety}</Link>
       </section>
 
       <InstallCard />

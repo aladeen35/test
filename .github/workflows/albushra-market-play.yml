@@ -1,0 +1,40 @@
+# Google Play pages for Al-Bushra's apps in the market (albushra-market/catalog/play-apps.json):
+# links-only pages for apps not hosted here, Play links on apps already published with an APK.
+# Run from the phone: Actions → albushra-market-play → Run workflow. Uses MARKET_PUBLISHER_TOKEN
+# of the house store (البشرى تكنلوجي); other stores are refused by the server.
+name: albushra-market-play
+
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Only these packages (comma separated, empty = all)"
+        required: false
+        default: ""
+      dry:
+        description: "Dry run: check the data and images only"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: production
+    defaults:
+      run:
+        working-directory: albushra-market
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Publish
+        env:
+          MARKET_PUBLISHER_TOKEN: ${{ secrets.MARKET_PUBLISHER_TOKEN }}
+          MARKET_ONLY: ${{ inputs.only }}
+        run: |
+          if [ "${{ inputs.dry }}" = "true" ]; then node scripts/publish-play.mjs --dry; exit 0; fi
+          node scripts/publish-play.mjs

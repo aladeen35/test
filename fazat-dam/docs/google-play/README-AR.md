@@ -39,12 +39,13 @@
    - Content rating: املأ الاستبيان حسب `data-safety-ar.md`.
    - Target audience: 18+.
    - Data safety: انسخ الإجابات من `data-safety-ar.md`.
-   - Health apps: اختر «Blood donation / Health & wellness coordination»، وأكّد أنه ليس جهازاً طبياً.
+   - Health apps: تذكر Google التبرع بالدم بالنص ضمن «Diseases and Conditions Management»، فلا تختر «لا توجد ميزات صحية». وليس التطبيق جهازاً طبياً.
+   - Child safety standards (لفئة Social): الرابط `https://fazatdam.albushra.app/child-safety`. الإبلاغ داخل التطبيق: «إبلاغ / حظر» في بطاقات الطلبات وصفحة الرسائل.
 4. **بطاقة المتجر (Main store listing):**
    - انسخ النصوص من `listing-ar.md`.
    - أضف ترجمة English من `listing-en.md`.
    - ارفع الأيقونة وصورة العرض واللقطات.
-   - الفئة: **Medical**. البريد: بريد الدعم الرسمي للبشري.
+   - الفئة: **Social** حالياً. تشترط Google حساب مؤسسة لتطبيقات الصحة، وتغيير الفئة وحده قد لا يكفي. البريد: بريد الدعم الرسمي للبشري.
 5. **رفع الإصدار:**
    - Testing ← Internal testing (أو Closed) ← Create release.
    - وافق على **Play App Signing** (موصى به).

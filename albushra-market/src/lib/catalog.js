@@ -1,12 +1,13 @@
 // Public shapes of items and stores (never leaks private fields).
 import { all, one, parse } from "./db.js";
 import { mediaUrl } from "./files.js";
+import { playLinks } from "../api/play.js";
 
 export const TYPE_AR = { app: "تطبيق", game: "لعبة", book: "كتاب" };
 export const TYPE_PATH = { app: "app", game: "game", book: "book" };
 
 export const CARD_SQL = `SELECT i.id, i.slug, i.type, i.title, i.summary, i.price, i.category, i.icon_key, i.downloads, i.rating_sum, i.rating_count,
-  i.featured, i.pinned, i.published_at, i.status, i.prereg_count, i.publisher_id, i.age_rating AS age, i.format, p.store_name, p.slug AS store_slug, p.verified_at, v.size, v.version_name, v.risk, c.name_ar AS category_ar
+  i.featured, i.pinned, i.published_at, i.status, i.prereg_count, i.publisher_id, i.age_rating AS age, i.format, i.listing, i.ext_json, p.store_name, p.slug AS store_slug, p.verified_at, v.size, v.version_name, v.risk, c.name_ar AS category_ar
   FROM items i JOIN publishers p ON p.user_id = i.publisher_id LEFT JOIN versions v ON v.id = i.current_version_id
   LEFT JOIN categories c ON c.slug = i.category`;
 
@@ -16,7 +17,7 @@ export function card(r) {
     icon: mediaUrl(r.icon_key), downloads: r.downloads, rating: r.rating_count ? Math.round((r.rating_sum / r.rating_count) * 10) / 10 : null,
     ratings: r.rating_count, size: r.size, version: r.version_name, risk: r.risk, isNew: r.published_at && Date.now() - r.published_at < 14 * 86400e3,
     store: { name: r.store_name, slug: r.store_slug, verified: !!r.verified_at }, url: `/${TYPE_PATH[r.type]}/${r.slug}`, pinned: !!r.pinned,
-    soon: r.status === "coming_soon", preregs: r.prereg_count || 0, publisherId: r.publisher_id, age: r.age || "4+", audio: r.format === "audio",
+    soon: r.status === "coming_soon", preregs: r.prereg_count || 0, publisherId: r.publisher_id, age: r.age || "4+", audio: r.format === "audio", external: r.listing === "external", onPlay: !!r.ext_json,
   };
 }
 
@@ -67,7 +68,7 @@ export async function itemDetail(env, slug, { viewer } = {}) {
       pdf: scan.kind === "pdf" ? { pages: scan.pages, version: scan.version } : null, audio: scan.kind === "audio" ? { minutes: scan.minutes, bitrate: scan.bitrate } : null, reviewedAt: v.decided_at,
       findings: (scan.findings || []).filter((f) => f.level === "ok" || f.code === "trackers" || f.code === "cleartext"),
     },
-    history, reviews, dist, bundles,
+    history, reviews, dist, bundles, play: playLinks(r.package_name, parse(r.ext_json, null)), packageName: r.package_name,
   };
 }
 

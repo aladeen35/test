@@ -12,7 +12,7 @@ export function trustRoutes(r) {
     const apps = (Array.isArray(b.apps) ? b.apps : []).slice(0, 400).filter((a) => a && /^[\w.]{3,200}$/.test(a.package || ""));
     if (!apps.length) return json({ ok: true, checked: 0, issues: [], ok_count: 0 });
     const rows = await all(c.env, `SELECT i.id, i.slug, i.type, i.title, i.status, i.package_name, i.cert_sha256, v.version_code, v.version_name FROM items i
-      LEFT JOIN versions v ON v.id = i.current_version_id WHERE i.package_name IN (${apps.map(() => "?").join(",")})`, ...apps.map((a) => a.package));
+      LEFT JOIN versions v ON v.id = i.current_version_id WHERE i.listing IS NULL AND i.package_name IN (${apps.map(() => "?").join(",")})`, ...apps.map((a) => a.package));
     const issues = [];
     let okCount = 0;
     for (const x of rows) {

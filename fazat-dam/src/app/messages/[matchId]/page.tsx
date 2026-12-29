@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { fmtDateTime } from "@/lib/format";
 import { sendMessage } from "@/app/actions/requests";
 import { ActionForm, SubmitButton } from "@/components/forms";
+import { SafetyMenu } from "@/components/match-controls";
 import { Notice, PageHeader } from "@/components/ui";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -46,6 +47,7 @@ export default async function MessagesPage({ params }: PageProps<"/messages/[mat
           <SubmitButton>{t.match.send}</SubmitButton>
         </ActionForm>
       ) : <Notice>{t.match.contactHidden}</Notice>}
+      <SafetyMenu matchId={matchId} />
     </div>
   );
 }

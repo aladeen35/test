@@ -24,7 +24,7 @@ export const INITIATIVE_CATEGORIES = [
   "blood_drive", "medical_support", "hospital_assistance", "volunteer", "awareness", "partnership",
 ] as const;
 export const SPONSOR_TYPES = ["corporate", "community", "hospital", "blood_bank", "humanitarian_org"] as const;
-export const REPORT_REASONS = ["fraud", "spam", "abuse", "privacy", "medical_misinformation", "other"] as const;
+export const REPORT_REASONS = ["fraud", "spam", "abuse", "privacy", "medical_misinformation", "child_safety", "other"] as const;
 export const ROLES = ["donor", "requester", "institution_staff", "organizer", "admin"] as const;
 export type Role = (typeof ROLES)[number];
 

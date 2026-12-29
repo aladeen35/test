@@ -70,8 +70,8 @@ export function gcard(it) {
     <span class="gic">${it.icon ? `<img src="${esc(it.icon)}" alt="" loading="lazy" decoding="async">` : `<span class="ph">${esc(it.title.slice(0, 1))}</span>`}</span>
     <b class="ti">${esc(it.title)}</b>
     <span class="pb">${it.sponsored ? '<span class="adtag">إعلان</span>' : ""}${esc(it.store.name)}</span>
-    <span class="gfoot">${it.soon ? `<span class="soon">قريباً</span>${it.preregs ? `<span class="sz">${compact(it.preregs)} مسجّل</span>` : ""}` : it.rating ? `<span class="rt">${ICON.star}${ar(it.rating)}</span>` : it.isNew ? '<span class="new">جديد</span>' : `<span class="sz">${size(it.size)}</span>`}
-      ${it.soon ? "" : it.price ? `<span class="gprice">${money(it.price)}</span>` : `<span class="gget" aria-label="تنزيل مجاني">${ICON.dl}</span>`}</span></a>`;
+    <span class="gfoot">${it.external ? `<span class="playtag">${ICON.play}Google Play</span>` : it.soon ? `<span class="soon">قريباً</span>${it.preregs ? `<span class="sz">${compact(it.preregs)} مسجّل</span>` : ""}` : it.rating ? `<span class="rt">${ICON.star}${ar(it.rating)}</span>` : it.isNew ? '<span class="new">جديد</span>' : `<span class="sz">${size(it.size)}</span>`}
+      ${it.soon || it.external ? "" : it.price ? `<span class="gprice">${money(it.price)}</span>` : `<span class="gget" aria-label="تنزيل مجاني">${ICON.dl}</span>`}</span></a>`;
 }
 
 // Ranked row (Top charts): rank, icon, name, publisher · category, rating, action pill.
@@ -80,7 +80,7 @@ export function rankRow(it, n) {
     <span class="ric">${it.icon ? `<img src="${esc(it.icon)}" alt="" loading="lazy">` : `<span class="ph">${esc(it.title.slice(0, 1))}</span>`}</span>
     <span class="rtx"><b class="ti">${esc(it.title)}</b><span class="pb">${it.sponsored ? '<span class="adtag">إعلان</span>' : ""}${esc(it.store.name)}${it.store.verified ? ICON.verified : ""}</span>
       <span class="rmeta">${it.rating ? `<span class="rt">${ICON.star}${ar(it.rating)}</span>` : ""}<span>${esc(it.category_ar || "")}</span>${it.size ? `<span>${size(it.size)}</span>` : ""}</span></span>
-    <span class="rbtn${it.price ? " paid" : ""}">${it.price ? money(it.price) : "تنزيل"}</span></a>`;
+    <span class="rbtn${it.price ? " paid" : ""}${it.external ? " play" : ""}">${it.external ? "Google Play" : it.price ? money(it.price) : "تنزيل"}</span></a>`;
 }
 
 // Pill tabs under the header (Galaxy Store "Featured | Top charts").

@@ -72,7 +72,7 @@ export async function SiteFooter() {
           <p className="font-semibold text-navy">{t.meta.slogan}</p>
           <p>{t.legal.medical}</p>
           <nav className="flex flex-wrap gap-2">
-            {[["/about", t.nav.about], ["/privacy", t.nav.privacy], ["/terms", t.nav.terms], ["/sponsors", t.nav.sponsors], ["/institution", t.nav.institution]].map(([href, label]) => (
+            {[["/about", t.nav.about], ["/privacy", t.nav.privacy], ["/terms", t.nav.terms], ["/child-safety", t.nav.childSafety], ["/sponsors", t.nav.sponsors], ["/institution", t.nav.institution]].map(([href, label]) => (
               <Link key={href} href={href} className="pill min-h-9 bg-surface-2 shadow-none hover:text-navy">{label}</Link>
             ))}
           </nav>

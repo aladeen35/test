@@ -259,7 +259,7 @@ export function engageRoutes(r) {
   // The catalogue's package names: the phone keeps its installed list to itself and only
   // asks about apps that exist here.
   r.on("GET", "/api/v1/packages", async (c) => {
-    const rows = await all(c.env, "SELECT package_name, status FROM items WHERE status IN ('published','suspended','removed') AND package_name IS NOT NULL");
+    const rows = await all(c.env, "SELECT package_name, status FROM items WHERE status IN ('published','suspended','removed') AND package_name IS NOT NULL AND listing IS NULL");
     return json({ ok: true, packages: rows.filter((x) => x.status === "published").map((x) => x.package_name), watch: rows.filter((x) => x.status !== "published").map((x) => x.package_name) }, 200, { "cache-control": "public, max-age=900" });
   });
   r.on("POST", "/api/v1/updates", updates);

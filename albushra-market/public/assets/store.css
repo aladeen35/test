@@ -259,3 +259,16 @@ a,button,.btn,.gcard,.rrow,.li,.chip,.chipbtn{-webkit-tap-highlight-color:transp
 .bars{list-style:none;padding:0;display:grid;gap:8px}.bars li{display:grid;grid-template-columns:90px 1fr 50px;gap:10px;align-items:center;font-size:13.5px}
 .bars i{display:block;height:10px;border-radius:99px;background:var(--panel2);overflow:hidden}.bars b{display:block;height:100%;background:var(--install);border-radius:99px}.bars em{font-style:normal;color:var(--mute);text-align:end}
 .spk{width:100%;height:44px;margin-top:6px}
+/* ---- Google Play pages (house apps) ---- */
+.playtag{display:inline-flex;gap:4px;align-items:center;font-size:11.5px;font-weight:800;color:#0f9d58;background:#0f9d5814;padding:2px 8px;border-radius:999px}
+.playtag svg{width:11px;height:11px;fill:currentColor}
+.rbtn.play{border-color:#0f9d58;color:#0f9d58}
+.playbox{margin:14px 0;padding:14px;border-radius:20px;background:var(--panel);border:1px solid var(--line)}
+.playbox.primary{background:transparent;border:0;padding:0}
+.playbox h2{display:flex;gap:6px;align-items:center;font-size:16px;margin:0 0 6px}.playbox h2 svg{width:16px;height:16px;fill:#0f9d58}
+.playbox .btn.install{width:100%}
+.psteps{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:8px;counter-reset:s}
+.psteps a{display:grid;grid-template-columns:36px 1fr;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--text);text-decoration:none!important;min-height:52px}
+.psteps .pn{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--panel2);font-weight:800}
+.psteps small{display:block;color:var(--mute);font-size:12.5px}
+.psteps li.done .pn{background:#16a34a;color:#fff}.psteps li.done .pn{font-size:0}.psteps li.done .pn::after{content:"✓";font-size:15px}
