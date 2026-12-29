@@ -1594,8 +1594,8 @@
         "en": "An Arabic typing race with a Sudanese flavour"
       },
       "description": {
-        "ar": "اختر الفئة ونوع النص واكتب أسرع من منافسيك — منفردًا ضد منافسين آليين، أو أونلاين مع أصحابك، أو بالبلوتوث بلا إنترنت.",
-        "en": "Pick a category and text type and type faster than your rivals — solo against bots, online with friends, or over Bluetooth without internet."
+        "ar": "سباق كتابة ثلاثي الأبعاد: اختر الفئة وطول النص واكتب أسرع من منافسيك، منفردًا ضد منافسين آليين أو مع أصحابك بالبلوتوث بلا إنترنت. ولوحة الصدارة والإنجازات اختيارية عبر Google Play Games.",
+        "en": "A 3D typing race: pick a category and text length and type faster than your rivals, solo against bots or with friends over Bluetooth without internet. The Google Play Games leaderboard and achievements are optional."
       },
       "category": "games",
       "status": "live",
@@ -1605,10 +1605,18 @@
       "icon": "keyboard.webp",
       "color": "#2e9bff",
       "version": {
-        "current": "2.1"
+        "current": "3.1.0"
       },
       "links": {
-        "apk": "https://aladeen35.github.io/Games/bushra-tech/files/AbuJinanKeyboard-2.1.apk"
+        "extra": [
+          {
+            "label": {
+              "ar": "تنزيل APK (الإصدار السابق 2.1)",
+              "en": "Download APK (previous version 2.1)"
+            },
+            "url": "https://aladeen35.github.io/Games/bushra-tech/files/AbuJinanKeyboard-2.1.apk"
+          }
+        ]
       },
       "hosting": {
         "provider": "Android APK (hosted on GitHub Pages)",
@@ -1619,14 +1627,12 @@
         "target": "https://albushra.app/apps/keyboard/",
         "keepPath": false
       },
-      "backend": "Node server for online play (not deployed)",
-      "envVars": [
-        "KB_SERVER_URL (build)"
-      ],
+      "backend": "None (device storage); optional Google Play Games Services",
+      "envVars": [],
       "android": "com.abujinan.keyboard",
       "notes": {
-        "ar": "الإصدار 2.2 جاهز في فرع claude/new-session-leujen بينما المنشور 2.1.",
-        "en": "2.2 is ready on branch claude/new-session-leujen; 2.1 is the published APK."
+        "ar": "الإصدار 3.1.0 للاختبار المغلق على Google Play، ومصدره keyboard-3d في فرع claude/new-session-leujen. ملف APK المنشور على الموقع ما زال 2.1.",
+        "en": "3.1.0 is for Google Play closed testing; its source is keyboard-3d on branch claude/new-session-leujen. The APK published on the site is still 2.1."
       }
     },
     {
