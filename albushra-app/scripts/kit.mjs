@@ -263,7 +263,7 @@ ${
     } else if (app && p) {
       inner = `<section class="card app">
   <img src="https://${APEX}/icons/${esc(app.icon || "albushra-news.webp")}" width="60" height="60" alt="" data-fallback="1">
-  <div><h4>${bi(app.name)}</h4><p>${bi({ ar: `آخر تحديث: ${updated}`, en: `Last updated: ${updated}` })}</p></div>
+  <div><h4>${bi(app.name)}</h4><p>${bi({ ar: `آخر تحديث: ${p.updated || updated}`, en: `Last updated: ${p.updated || updated}` })}</p></div>
 </section>
 <section class="sec prose">
   <h3>${bi({ ar: "البيانات التي يتعامل معها التطبيق", en: "What data the app handles" })}</h3>
