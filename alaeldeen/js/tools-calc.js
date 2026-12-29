@@ -113,7 +113,7 @@
   const ST = { pass: ["مطابق", "Pass", "ok"], fail: ["غير مطابق", "Fail", "bad"], open: ["غير مكتمل — أضف قراءات", "Incomplete — add readings", "warn"] };
   const stChip = (s) => `<span class="chip ${ST[s][2]}">${esc(W(ST[s][0], ST[s][1]))}</span>`;
   function coolChart(pts, res) {
-    const Wd = 640, H = 260, pl = 44, pr = 16, pt = 14, pb = 36;
+    const Wd = Math.min(640, Math.max(320, window.innerWidth - 68)), H = 260, pl = 44, pr = 16, pt = 14, pb = 36;
     const temps = pts.map((p) => p.T).concat(res.stages.flatMap((s) => [+s.from, +s.to]));
     const lo = Math.floor((Math.min(...temps) - 3) / 10) * 10, hi = Math.ceil((Math.max(...temps) + 3) / 10) * 10;
     const maxM = Math.max(pts[pts.length - 1].m, ...res.stages.map((s) => (s.t0 || 0) + s.lim).filter(isFinite), 60);

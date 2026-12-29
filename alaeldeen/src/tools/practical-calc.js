@@ -368,7 +368,7 @@ function histSvg(r, s) {
   const lo = lo0 - span * 0.05, hi = hi0 + span * 0.05, bins = Math.max(5, Math.min(20, Math.ceil(Math.log2(s.n) + 1)));
   const bw = (s.max - s.min) / bins || span / bins, b0 = s.min - (s.max === s.min ? bw / 2 : 0);
   const cnt = Array(bins).fill(0); s.net.forEach((x) => { cnt[Math.min(bins - 1, Math.floor((x - b0) / bw))]++; });
-  const Wd = 620, H = 230, L0 = 36, R0 = 12, T0 = 24, B0 = 40, X = (v) => L0 + ((v - lo) / (hi - lo)) * (Wd - L0 - R0), mx = Math.max(...cnt), Y = (c) => H - B0 - (c / mx) * (H - B0 - T0);
+  const Wd = Math.min(620, Math.max(320, window.innerWidth - 68)), H = 230, L0 = 36, R0 = 12, T0 = 24, B0 = 40, X = (v) => L0 + ((v - lo) / (hi - lo)) * (Wd - L0 - R0), mx = Math.max(...cnt), Y = (c) => H - B0 - (c / mx) * (H - B0 - T0);
   const ticks = Array.from({ length: 5 }, (_, i) => lo + ((hi - lo) * i) / 4);
   const vline = (v, col, lab, dash, dy) => `<line x1="${X(v)}" x2="${X(v)}" y1="${T0 - 6}" y2="${H - B0}" stroke="${col}" stroke-width="2" ${dash ? 'stroke-dasharray="5 4"' : ""}/><text x="${X(v)}" y="${T0 - 10 + (dy || 0)}" text-anchor="middle" font-size="11" fill="${col}">${lab}</text>`;
   return `<svg class="pc-hist" viewBox="0 0 ${Wd} ${H}" role="img" aria-label="${esc(W(`مدرج تكراري لـ ${s.n} عينة`, `Histogram of ${s.n} samples`))}" dir="ltr" font-family="Inter,Arial,sans-serif">

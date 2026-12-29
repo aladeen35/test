@@ -156,7 +156,7 @@
       const lim = pts[pts.length - 1] || {};
       const vals = pts.map((p) => p.result).concat([lim.passMax, lim.warnMax].filter(has));
       let lo = Math.min(...vals), hi = Math.max(...vals); const span = hi - lo || Math.abs(hi) || 1; lo -= span * 0.12; hi += span * 0.12;
-      const Wd = 640, H = 220, pad = 48;
+      const Wd = Math.min(640, Math.max(320, window.innerWidth - 68)), H = 220, pad = 48;
       const x = (i) => pad + (pts.length < 2 ? (Wd - pad * 2) / 2 : (i * (Wd - pad * 2)) / (pts.length - 1));
       const y = (v) => H - 24 - ((v - lo) / (hi - lo || 1)) * (H - 44);
       const ticks = [lo + span * 0.12, (lo + hi) / 2, hi - span * 0.12].map((v) => +v.toPrecision(3));

@@ -45,9 +45,10 @@
         title: L(tool.t),
         html: `${pageHead(L(tool.t), L(tool.d), crumbsFor(tool))}<section class="sec"><div class="wrap">${disclaimer()}
           ${cfg.intro ? `<div class="card" style="margin-top:18px;padding:16px 18px">${cfg.intro()}</div>` : ""}
-          <div class="card" style="margin-top:18px"><div class="row"><button type="button" class="btn btn-gold btn-sm" id="bSave">${I.check}<span>${esc(cfg.versioned ? W("حفظ نسخة", "Save version") : t("save"))}</span></button><button type="button" class="btn btn-ghost btn-sm" id="bPrint">${I.printer}<span>${esc(t("print"))}</span></button>${cfg.csv ? `<button type="button" class="btn btn-ghost btn-sm" id="bCsv">${I.download}<span>${esc(t("exportCsv"))}</span></button>` : ""}<button type="button" class="btn btn-ghost btn-sm" id="bJson">${I.download}<span>JSON</span></button><span class="spacer"></span><button type="button" class="btn btn-ghost btn-sm" id="bNew">${I.plus}<span>${esc(W("بدء جديد", "Start new"))}</span></button></div>
-            <p class="note" style="margin-bottom:0">${esc(W("تُحفظ المسودة تلقائيًا على هذا الجهاز أثناء الكتابة.", "The draft autosaves on this device as you type."))} <span class="err" id="bErr" role="alert"></span></p></div>
-          <div id="bBody" style="margin-top:18px"></div>
+          <p class="note" style="margin-top:14px">${esc(W("تُحفظ المسودة تلقائيًا على هذا الجهاز أثناء الكتابة.", "The draft autosaves on this device as you type."))}</p>
+          <div id="bBody" style="margin-top:14px"></div>
+          <p class="err tk-ferr" id="bErr" role="alert"></p>
+          <div class="row tk-actions no-print"><button type="button" class="btn btn-gold" id="bSave">${I.check}<span>${esc(cfg.versioned ? W("حفظ نسخة", "Save version") : t("save"))}</span></button><button type="button" class="btn btn-ghost" id="bPrint">${I.printer}<span>${esc(t("print"))}</span></button>${cfg.csv ? `<button type="button" class="btn btn-ghost" id="bCsv">${I.download}<span>${esc(t("exportCsv"))}</span></button>` : ""}<button type="button" class="btn btn-ghost" id="bJson">${I.download}<span>JSON</span></button><button type="button" class="btn btn-ghost" id="bNew">${I.plus}<span>${esc(W("بدء جديد", "Start new"))}</span></button></div>
           <h2 style="font-size:22px;margin:34px 0 12px">${esc(cfg.versioned ? W("النسخ المحفوظة", "Saved versions") : W("السجلات المحفوظة", "Saved records"))}</h2><div id="bList"></div></div></section>`,
         after() {
           const body = $("#bBody");

@@ -3,13 +3,13 @@
   "appName": "أدوات الجودة",
   "webDir": "dist-app",
   "android": {
-    "backgroundColor": "#121212",
+    "backgroundColor": "#0F1013",
     "allowMixedContent": false,
     "captureInput": true,
     "webContentsDebuggingEnabled": false
   },
   "plugins": {
-    "SplashScreen": { "launchAutoHide": false, "backgroundColor": "#121212", "showSpinner": false, "androidScaleType": "CENTER_INSIDE" },
+    "SplashScreen": { "launchAutoHide": false, "backgroundColor": "#0F1013", "showSpinner": false, "androidScaleType": "CENTER_INSIDE" },
     "SystemBars": { "style": "DARK", "insetsHandling": "css" }
   }
 }

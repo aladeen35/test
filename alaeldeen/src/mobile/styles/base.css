@@ -120,9 +120,9 @@ html.app-mode input::placeholder, html.app-mode textarea::placeholder { color: v
 html.app-mode input:focus, html.app-mode select:focus, html.app-mode textarea:focus { border-color: var(--gold); background: var(--surface); box-shadow: var(--ring); outline: none; }
 html.app-mode input[aria-invalid="true"], html.app-mode select[aria-invalid="true"], html.app-mode textarea[aria-invalid="true"] { border-color: var(--bad); background: var(--bad-tint); }
 html.app-mode input[type="number"] { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
-html.app-mode select { padding-inline-end: 42px; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-size: 6px 6px; background-repeat: no-repeat; }
-html.app-mode[dir="rtl"] select { background-position: 22px 50%, 16px 50%; }
-html.app-mode[dir="ltr"] select { background-position: calc(100% - 22px) 50%, calc(100% - 16px) 50%; }
+html.app-mode select { -webkit-appearance: none; appearance: none; background-repeat: no-repeat; background-size: 20px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23938b80' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+html.app-mode[dir="rtl"] select { background-position: 14px 50%; padding-left: 42px; }
+html.app-mode[dir="ltr"] select { background-position: calc(100% - 14px) 50%; padding-right: 42px; }
 html.app-mode input[type="checkbox"], html.app-mode input[type="radio"] { width: 22px; height: 22px; accent-color: var(--gold); flex-shrink: 0; }
 html.app-mode input[type="range"] { accent-color: var(--gold); width: 100%; height: 30px; }
 html.app-mode input[type="color"] { width: 54px; height: 54px; border-radius: 14px; border: 1.5px solid var(--line-strong); background: var(--surface-2); padding: 4px; }
@@ -211,3 +211,27 @@ html.app-mode[data-theme="light"] .lsec p, html.app-mode[data-theme="light"] .ls
 html.app-mode[data-theme="light"] .lv-low, html.app-mode[data-theme="light"] .lv-med, html.app-mode[data-theme="light"] .lv-high, html.app-mode[data-theme="light"] .lv-crit { color: #111; }
 
 @media (prefers-reduced-motion: reduce) { html.app-mode .btn:active, html.app-mode .card.hover:active { transform: none; } }
+
+/* ---------- tools: finishing ---------- */
+html.app-mode .form .seg, html.app-mode .ck-item .seg, html.app-mode .field .seg { display: flex; flex: 1; flex-wrap: nowrap; }
+html.app-mode .form .seg button, html.app-mode .ck-item .seg button { flex: 1; min-height: 46px; height: auto; padding: 4px 8px; line-height: 1.3; }
+html.app-mode .ck-item { display: grid; gap: 10px; }
+html.app-mode .ck-item .row { width: 100%; }
+html.app-mode .ck-item .txt { font-size: 16.5px; line-height: 1.6; }
+html.app-mode .ck-item .note-btn { flex: 0 0 48px !important; }
+html.app-mode .thumbs label.btn { width: 96px !important; height: 96px !important; border-radius: 16px !important; }
+html.app-mode #plates .row { flex-wrap: nowrap; }
+html.app-mode #plates select { width: 104px !important; height: 54px !important; flex-shrink: 0; }
+html.app-mode #plates input { min-width: 0 !important; flex: 1; }
+html.app-mode .tk-actions .err { flex: 1 0 100%; order: -1; margin: 0 4px; }
+html.app-mode .tk-actions:has(.err:not(:empty)) { flex-wrap: wrap; }
+html.app-mode .hb-track, html.app-mode .pc-bar { background: var(--surface-3); }
+html.app-mode .kchart .grid-l { stroke: var(--line-strong); }
+html.app-mode .matrix .c { min-height: 46px; font-size: 16px; }
+html.app-mode .matrix .c.sel { border-color: var(--text); }
+html.app-mode h1, html.app-mode h2 { text-wrap: balance; }
+html.app-mode .field .seg { width: 100%; flex: none; }
+html.app-mode .field .seg button { white-space: nowrap; }
+html.app-mode svg text { font-family: var(--font-num); }
+html.app-mode [tabindex="-1"]:focus, html.app-mode [tabindex="-1"]:focus-visible { outline: none; box-shadow: none; }
+html.app-mode .tk-more { margin-top: 12px; gap: 8px; }

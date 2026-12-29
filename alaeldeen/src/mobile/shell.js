@@ -113,7 +113,9 @@ A.navigate = (render) => {
   if (!document.startViewTransition || reduce()) { render(); done(); return; }
   root.classList.toggle("vt-back", kind === "back"); root.classList.toggle("vt-tab", kind === "tab");
   const vt = document.startViewTransition(() => { render(); done(); });
-  vt.finished.finally(() => root.classList.remove("vt-back", "vt-tab"));
+  const end = () => root.classList.remove("vt-back", "vt-tab");
+  vt.ready.catch(() => {}); // skipped (e.g. the keyboard resized the screen): the new screen is already there
+  vt.finished.then(end, end);
 };
 
 /* ---------- typing mode: hide the bottom bar while the keyboard is up ---------- */

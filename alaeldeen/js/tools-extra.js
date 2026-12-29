@@ -182,7 +182,7 @@
 
     const lineChart = (pts) => {
       if (pts.length < 2) return `<div class="empty">${esc(W("يلزم تفتيشان محفوظان على الأقل.", "Needs at least two saved inspections."))}</div>`;
-      const Wd = 640, H = 230, pl = 40, pr = 16, pt = 16, pb = 34, lo = Math.max(0, Math.floor((Math.min(...pts.map((p) => p.v)) - 5) / 10) * 10), hi = 100;
+      const Wd = Math.min(640, Math.max(320, window.innerWidth - 68)), H = 230, pl = 40, pr = 16, pt = 16, pb = 34, lo = Math.max(0, Math.floor((Math.min(...pts.map((p) => p.v)) - 5) / 10) * 10), hi = 100;
       const x = (i) => pl + (i * (Wd - pl - pr)) / (pts.length - 1), y = (v) => pt + (1 - (v - lo) / (hi - lo)) * (H - pt - pb);
       const ticks = []; for (let v = lo; v <= hi; v += lo <= 40 ? 20 : 10) ticks.push(v);
       const last = pts[pts.length - 1];

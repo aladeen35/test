@@ -64,14 +64,17 @@
   function recordTool(cfg) {
     const key = "tool:" + cfg.id;
     const recs = () => store.get(key, []);
+    // suggestions from your own earlier records (names, departments, devices…)
+    const known = (f) => (f.type && f.type !== "text") || f.list ? [] : [...new Set(recs().slice(-300).reverse().map((r) => r[f.k]).filter((x) => typeof x === "string" && x && x.length <= 60))].slice(0, 25);
     const field = (f, v) => {
+      const sug = known(f);
       const id = "f-" + f.k, lab = `<label for="${id}" class="${f.req ? "req" : ""}">${esc(L(f.label))}</label>`;
       const hint = f.hint ? `<span class="hint">${esc(L(f.hint))}</span>` : "";
       let inp;
       if (f.type === "textarea") inp = `<textarea id="${id}" rows="${f.rows || 3}">${esc(v || "")}</textarea>`;
       else if (f.type === "select") inp = `<select id="${id}"><option value="">—</option>${f.opts.map((o) => `<option value="${esc(o.v)}" ${String(v) === String(o.v) ? "selected" : ""}>${esc(L(o.l))}</option>`).join("")}</select>`;
       else if (f.type === "custom") return `<div class="field ${f.full ? "full" : ""}" data-custom="${f.k}"></div>`;
-      else inp = `<input type="${f.type || "text"}" id="${id}" value="${esc(v == null ? "" : v)}" ${f.step ? `step="${f.step}"` : ""} ${f.list ? `list="${f.list}"` : ""} ${f.type === "number" ? 'inputmode="decimal"' : ""}>`;
+      else inp = `<input type="${f.type || "text"}" id="${id}" value="${esc(v == null ? "" : v)}" ${f.step ? `step="${f.step}"` : ""} ${f.list ? `list="${f.list}"` : sug.length ? `list="${id}-dl"` : ""} ${f.type === "number" ? 'inputmode="decimal"' : ""}>${sug.length ? `<datalist id="${id}-dl">${sug.map((x) => `<option value="${esc(x)}">`).join("")}</datalist>` : ""}`;
       return `<div class="field ${f.full ? "full" : ""}">${lab}${inp}${hint}<span class="err" id="${id}-e"></span></div>`;
     };
     let editing = null;
@@ -91,6 +94,7 @@
           <div class="tk-panel" id="panForm" role="tabpanel" aria-labelledby="tabForm">
             <form class="card tk-form" id="rform" novalidate>
               <div class="tk-fh"><h2 id="formTitle"></h2><button type="button" class="btn btn-ghost btn-sm" id="rNew" hidden>${I.plus}<span>${esc(t("newRec"))}</span></button></div>
+              <div class="tk-draft" id="rDraft" hidden>${I.note}<span>${esc(W("استُعيدت مسودة لم تُحفظ.", "Restored an unsaved draft."))}</span><button type="button" class="btn btn-ghost btn-sm" id="rDrop">${esc(W("تجاهل", "Discard"))}</button></div>
               <div class="form" id="rfields"></div>
               <p class="err tk-ferr" id="rErr" role="alert"></p>
               ${ui.actions(`<button class="btn btn-gold" type="submit">${I.check}<span>${esc(t("save"))}</span></button><button type="button" class="btn btn-ghost" id="rPrintCur">${I.printer}<span>${esc(t("print"))}</span></button>`)}
@@ -123,8 +127,10 @@
       };
       $("#tabForm").addEventListener("click", () => showTab("form"));
       $("#tabList").addEventListener("click", () => { showTab("list"); drawList(); });
-      const fill = (rec) => {
-        editing = rec ? rec.id : null; const r = rec || cfg.defaults();
+      const dk = key + ":draft";
+      const dropDraft = () => { store.del(dk); $("#rDraft").hidden = true; };
+      const fill = (rec, seed) => {
+        editing = rec ? rec.id : null; const r = rec || { ...cfg.defaults(), ...(seed || {}) };
         $("#formTitle").textContent = rec ? `${t("edit")} — ${cfg.label(rec)}` : t("newRec");
         $("#tabFormT").textContent = rec ? t("edit") : t("newRec");
         $("#rNew").hidden = !rec;
@@ -140,10 +146,16 @@
         if (cfg.extraValid && !cfg.extraValid(r)) ok = false;
         return ok;
       };
+      // unsaved work survives leaving the screen (new records only; photos stay out of the draft)
+      let dtm = 0;
+      const saveDraft = () => { dtm = 0; if (editing || !form.isConnected) return; const r = read(); cfg.compute && cfg.compute(r); Object.keys(r).forEach((k) => { if (JSON.stringify(r[k] ?? "").includes("data:image")) delete r[k]; }); store.set(dk, r); };
+      const onEdit = () => { clearTimeout(dtm); dtm = setTimeout(saveDraft, 350); };
+      form.addEventListener("input", onEdit); form.addEventListener("change", onEdit);
+      form.addEventListener("click", (e) => { if (e.target.closest("#rfields button")) onEdit(); });
       const recCard = (r) => `<article class="tk-rec card">
           <header class="tk-rec-h"><b>${esc(cfg.label(r))}</b><time>${esc(fmtWhen(r))}</time></header>
           <dl class="tk-rec-b">${cfg.columns.map((c) => `<div><dt>${esc(L(c.l))}</dt><dd>${c.f(r) || "—"}</dd></div>`).join("")}</dl>
-          <footer class="tk-rec-a"><button type="button" class="btn btn-ghost btn-sm" data-ed="${r.id}">${I.note}<span>${esc(t("edit"))}</span></button><button type="button" class="btn btn-ghost btn-sm" data-pr="${r.id}">${I.printer}<span>${esc(t("print"))}</span></button><button type="button" class="btn btn-ghost btn-sm tk-del" data-del="${r.id}" aria-label="${esc(t("del"))}">${I.trash}</button></footer>
+          <footer class="tk-rec-a"><button type="button" class="btn btn-ghost btn-sm" data-ed="${r.id}">${I.note}<span>${esc(t("edit"))}</span></button><button type="button" class="btn btn-ghost btn-sm" data-dup="${r.id}">${I.plus}<span>${esc(W("تكرار", "Duplicate"))}</span></button><button type="button" class="btn btn-ghost btn-sm" data-pr="${r.id}" aria-label="${esc(t("print"))}">${I.printer}</button><button type="button" class="btn btn-ghost btn-sm tk-del" data-del="${r.id}" aria-label="${esc(t("del"))}">${I.trash}</button></footer>
         </article>`;
       const drawList = () => {
         const all = recs(); $("#rCount").textContent = all.length;
@@ -161,13 +173,21 @@
         const all = recs(); cfg.compute && cfg.compute(r);
         if (editing) { const i = all.findIndex((x) => x.id === editing); r.id = editing; r.created = all[i] ? all[i].created : Date.now(); r.updated = Date.now(); all[i] = r; }
         else { r.id = uid(); r.created = Date.now(); all.push(r); }
-        if (store.set(key, all)) { toast(t("saved")); fill(null); drawList(); A.haptic && A.haptic("success"); }
+        if (store.set(key, all)) { toast(t("saved")); clearTimeout(dtm); if (!editing) dropDraft(); fill(null); drawList(); A.haptic && A.haptic("success"); }
       });
       $("#rNew").addEventListener("click", () => fill(null));
+      $("#rDrop").addEventListener("click", () => { clearTimeout(dtm); dropDraft(); fill(null); });
       $("#rPrintCur").addEventListener("click", () => { const r = read(); cfg.compute && cfg.compute(r); doPrint(r); });
       $("#rList").addEventListener("click", (e) => {
         const ed = e.target.closest("[data-ed]"), pr = e.target.closest("[data-pr]"), del = e.target.closest("[data-del]");
         if (ed) { fill(recs().find((r) => r.id === ed.dataset.ed)); showTab("form"); A.scrollTo(form, true); }
+        const du = e.target.closest("[data-dup]");
+        if (du) {
+          const src = { ...recs().find((r) => r.id === du.dataset.dup) }, d0 = cfg.defaults();
+          ["id", "created", "updated"].forEach((k) => delete src[k]);
+          cfg.fields.forEach((f) => { if (/^(date|datetime-local|time)$/.test(f.type || "") || f.k in d0 || f.k === "reading" || f.k === "result") src[f.k] = d0[f.k] ?? ""; if (JSON.stringify(src[f.k] ?? "").includes("data:image")) src[f.k] = []; });
+          dropDraft(); fill(null, src); showTab("form"); A.scrollTo(form, true); toast(W("نسخة جديدة — أكمل التواريخ والقراءات", "New copy — fill in the dates and readings"));
+        }
         if (pr) doPrint(recs().find((r) => r.id === pr.dataset.pr));
         if (del && confirm(t("confirmDel"))) { store.set(key, recs().filter((r) => r.id !== del.dataset.del)); if (editing === del.dataset.del) fill(null); drawList(); toast(t("deleted")); }
       });
@@ -176,7 +196,8 @@
       $("#rCsv").addEventListener("click", () => { const all = recs(); const keys = cfg.csvKeys || cfg.fields.filter((f) => f.type !== "custom" || f.csv).map((f) => f.k); download(`${cfg.id}-${new Date().toISOString().slice(0, 10)}.csv`, csv([keys, ...all.map((r) => keys.map((k) => (cfg.csvVal ? cfg.csvVal(k, r) : r[k])))]), "text/csv;charset=utf-8"); });
       $("#rJson").addEventListener("click", () => download(`${cfg.id}-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ tool: cfg.id, exported: new Date().toISOString(), records: recs() }, null, 2), "application/json"));
       $("#rImp").addEventListener("change", (e) => { const f = e.target.files[0]; if (!f) return; const fr = new FileReader(); fr.onload = () => { try { const d = JSON.parse(fr.result); const incoming = Array.isArray(d) ? d : d.records; if (!Array.isArray(incoming)) throw 0; const all = recs(); const ids = new Set(all.map((r) => r.id)); incoming.forEach((r) => { if (r && typeof r === "object") { if (!r.id || ids.has(r.id)) r.id = uid(); all.push(r); } }); if (store.set(key, all)) { drawList(); toast(t("imported")); } } catch (_) { toast(t("importFail"), "bad"); } }; fr.readAsText(f); e.target.value = ""; });
-      fill(null); drawList();
+      const dr = store.get(dk, null);
+      fill(null, dr); $("#rDraft").hidden = !dr; drawList();
     }
     return { page, recs, cfg };
   }
@@ -339,7 +360,7 @@
   const temp = recordTool({
     id: "temp",
     defaults: () => ({ at: nowLocal() }),
-    label: (r) => `${r.equip || ""} · ${r.reading ?? ""}°C`,
+    label: (r) => `${r.equip || ""} · \u2066${r.reading ?? ""}°C\u2069`,
     intro: () => `<datalist id="equipList">${[...new Set(temp.recs().map((r) => r.equip))].map((e) => `<option value="${esc(e)}">`).join("")}</datalist>`,
     onFill: () => { const eq = $("#f-equip"); eq && eq.addEventListener("change", () => { const last = temp.recs().filter((r) => r.equip === eq.value).pop(); if (last) { ["type", "min", "max"].forEach((k) => { const el = $("#f-" + k); if (el && el.value === "") el.value = last[k] ?? ""; }); } }); const rd = $("#f-reading"); const flag = () => { const r = { reading: rd.value === "" ? "" : +rd.value, min: $("#f-min").value === "" ? "" : +$("#f-min").value, max: $("#f-max").value === "" ? "" : +$("#f-max").value }; $("#devFlag").innerHTML = rd.value === "" ? "" : isDev(r) ? `<span class="chip bad">${I.warn.replace("<svg", '<svg width="14" height="14"')} ${esc(W("انحراف — سجّل الإجراء المتخذ", "Deviation — record the action taken"))}</span>` : `<span class="chip ok">${esc(W("ضمن الحدود", "Within limits"))}</span>`; }; ["f-reading", "f-min", "f-max"].forEach((id) => $("#" + id).addEventListener("input", flag)); flag(); },
     fields: [
@@ -371,7 +392,7 @@
       const pts = all.filter((r) => r.equip === cur && r.at).sort((a, b) => (a.at < b.at ? -1 : 1)).slice(-30);
       const vals = pts.map((p) => p.reading); const lim = pts[pts.length - 1] || {};
       const lo = Math.min(...vals, lim.min !== "" && lim.min != null ? lim.min : Infinity) - 2, hi = Math.max(...vals, lim.max !== "" && lim.max != null ? lim.max : -Infinity) + 2;
-      const Wd = 640, H = 220, pad = 34; const x = (i) => pad + (pts.length < 2 ? (Wd - pad * 2) / 2 : (i * (Wd - pad * 2)) / (pts.length - 1)); const y = (v) => H - pad + 10 - ((v - lo) / (hi - lo || 1)) * (H - pad * 1.6);
+      const Wd = Math.min(640, Math.max(320, window.innerWidth - 68)), H = 220, pad = 34; const x = (i) => pad + (pts.length < 2 ? (Wd - pad * 2) / 2 : (i * (Wd - pad * 2)) / (pts.length - 1)); const y = (v) => H - pad + 10 - ((v - lo) / (hi - lo || 1)) * (H - pad * 1.6);
       const ticks = [lo + 2, (lo + hi) / 2, hi - 2].map((v) => Math.round(v * 10) / 10);
       el.innerHTML = `<div class="card" style="margin-bottom:16px"><div class="row"><h3 style="margin:0;font-size:16px">${esc(W("اتجاه القراءات", "Reading trend"))}</h3><span class="spacer"></span><select id="eqSel" style="width:auto;height:38px" aria-label="unit">${eqs.map((e) => `<option ${e === cur ? "selected" : ""}>${esc(e)}</option>`).join("")}</select></div>
         <svg class="chart" viewBox="0 0 ${Wd} ${H}" role="img" aria-label="${esc(cur)}" style="direction:ltr">
@@ -414,15 +435,18 @@
           <div class="field"><label for="i-by" class="req">${esc(W("المفتش", "Inspector"))}</label><input id="i-by" type="text"><span class="err" id="i-by-e"></span></div>
           <div class="field"><span class="lbl">${esc(W("النتيجة الإجمالية", "Overall result"))}</span><div class="gauge" id="gTotal"></div></div>
         </div><p class="note">${esc(W("نسبة الامتثال = مطابق ÷ (مطابق + غير مطابق) × 100. البنود «لا ينطبق» لا تُحتسب.", "Compliance % = Yes ÷ (Yes + No) × 100. \"N/A\" items are excluded."))}</p></div>
-        <div id="secs" style="margin-top:18px"></div>
-        <div class="row" style="margin-top:18px"><button class="btn btn-gold" id="iSave">${I.check}<span>${esc(W("حفظ التفتيش", "Save inspection"))}</span></button><button class="btn btn-ghost" id="iPrint">${I.printer}<span>${esc(t("print"))}</span></button><button class="btn btn-ghost" id="iNcr">${I.alert}<span>${esc(W("تحويل الملاحظات إلى NCR", "Raise NCRs from findings"))}</span></button><span class="spacer"></span><button class="btn btn-danger btn-sm" id="iClear">${I.trash}<span>${esc(W("مسح المسودة", "Clear draft"))}</span></button></div>
+        <div class="ck-prog" id="iProg" aria-live="polite"></div>
+        <div id="secs"></div>
+        <div class="row tk-actions no-print"><button class="btn btn-gold" id="iSave">${I.check}<span>${esc(W("حفظ التفتيش", "Save inspection"))}</span></button><button class="btn btn-ghost" id="iPrint">${I.printer}<span>${esc(t("print"))}</span></button><button class="btn btn-ghost" id="iNcr">${I.alert}<span>${esc(W("تحويل الملاحظات إلى NCR", "Raise NCRs from findings"))}</span></button><span class="spacer"></span><button class="btn btn-danger btn-sm" id="iClear">${I.trash}<span>${esc(W("مسح المسودة", "Clear draft"))}</span></button></div>
         <h2 style="font-size:22px;margin:34px 0 12px">${esc(W("التفتيشات المحفوظة", "Saved inspections"))}</h2><div id="iList"></div>
       </div></section>`,
       after() {
         const head = () => { $("#i-site").value = d.site; $("#i-date").value = d.date; $("#i-by").value = d.by; };
         ["site", "date", "by"].forEach((k) => $("#i-" + k).addEventListener("input", (e) => { d[k] = e.target.value; save(); }));
         const draw = () => {
-          const tot = score(SECTIONS);
+          const tot = score(SECTIONS), every = SECTIONS.flatMap(items), done = every.filter((it) => d.ans[it.id]).length;
+          $("#iProg").innerHTML = `<div><span>${esc(W(`أُجيب عن ${done} من ${every.length} بندًا`, `${done} of ${every.length} items answered`))}</span>${done && done < every.length ? `<button type="button" class="btn btn-ghost btn-sm" id="iNext">${esc(W("البند التالي", "Next item"))}</button>` : ""}</div><div class="progress"><i style="width:${every.length ? (done / every.length) * 100 : 0}%"></i></div>`;
+          const nx = $("#iNext"); nx && nx.addEventListener("click", () => { const it = every.find((x) => !d.ans[x.id]); const el = it && $(`[data-it="${it.id}"]`); el && el.closest(".ck-item").scrollIntoView({ block: "center", behavior: "smooth" }); });
           $("#gTotal").innerHTML = `${ring(tot.pct)}<div><b>${tot.pct == null ? "—" : tot.pct + "%"}</b><div class="note" style="margin:0">${tot.y} ✓ · ${tot.n} ✗</div></div>`;
           $("#secs").innerHTML = SECTIONS.map((s) => { const sc = score([s]); return `<div class="card ck-sec"><h3><span>${esc(W(s[1], s[2]))}</span><span class="chip ${sc.pct == null ? "" : sc.pct >= 90 ? "ok" : sc.pct >= 75 ? "warn" : "bad"}">${sc.pct == null ? "—" : sc.pct + "%"}</span></h3>
             ${items(s).map((it) => `<div class="ck-item ${d.notes[it.id] != null ? "has-note" : ""}"><span class="txt">${esc(it.txt)}</span><div class="row" style="gap:6px"><div class="seg" role="group" aria-label="${esc(it.txt)}">${[["y", W("نعم", "Yes")], ["n", W("لا", "No")], ["na", W("لا ينطبق", "N/A")]].map(([v, l]) => `<button type="button" data-it="${it.id}" data-v="${v}" aria-pressed="${d.ans[it.id] === v}">${l}</button>`).join("")}<button type="button" class="note-btn" data-note="${it.id}" aria-label="${esc(W("ملاحظة", "Note"))}" title="${esc(W("ملاحظة", "Note"))}">${I.note.replace("<svg", '<svg width="15" height="15"')}</button></div>${it.custom != null ? `<button type="button" class="icon-btn" style="width:34px;height:34px" data-rmc="${s[0]}:${it.custom}" aria-label="${esc(t("del"))}">${I.trash}</button>` : ""}</div><textarea data-nt="${it.id}" placeholder="${esc(W("الملاحظة أو الدليل…", "Finding or evidence…"))}" aria-label="${esc(W("ملاحظة", "Note"))}">${esc(d.notes[it.id] || "")}</textarea></div>`).join("")}
@@ -480,16 +504,18 @@
           </div></div></div></section>`,
       after() {
         const toPpm = (v, u) => (u === "pct" ? v * 10000 : v);
-        $("#dform").addEventListener("submit", (e) => {
-          e.preventDefault(); const vals = {}; let ok = true;
-          ["c1", "c2", "v2"].forEach((k) => { const el = $("#d-" + k), v = parseFloat(el.value); const bad = !(v > 0); el.setAttribute("aria-invalid", bad); $("#d-" + k + "-e").textContent = bad ? W("أدخل رقمًا أكبر من صفر.", "Enter a number above zero.") : ""; if (bad) ok = false; vals[k] = v; });
+        const run = (quiet) => {
+          const vals = {}; let ok = true;
+          ["c1", "c2", "v2"].forEach((k) => { const el = $("#d-" + k), v = parseFloat(el.value); const bad = !(v > 0), show = bad && !(quiet && el.value === ""); el.setAttribute("aria-invalid", show); $("#d-" + k + "-e").textContent = show ? W("أدخل رقمًا أكبر من صفر.", "Enter a number above zero.") : ""; if (bad) ok = false; vals[k] = v; });
           if (!ok) { $("#dres").innerHTML = ""; return; }
           const c1 = toPpm(vals.c1, $("#d-u1").value), c2 = toPpm(vals.c2, $("#d-u2").value);
           if (c2 >= c1) { $("#dres").innerHTML = `<div class="disclaimer">${I.warn}<div>${esc(W("التركيز المطلوب يساوي أو يتجاوز تركيز المنتج — لا يمكن التخفيف.", "Target is equal to or above the concentrate — it can't be diluted to that."))}</div></div>`; return; }
           const v1L = (c2 * vals.v2) / c1, v1 = v1L * 1000, water = vals.v2 - v1L;
           const f = (n, d) => n.toLocaleString(A.lang === "ar" ? "ar-SA-u-nu-latn" : "en-GB", { maximumFractionDigits: d });
-          $("#dres").innerHTML = `<div class="score" style="background:rgba(221,176,63,.08);border-color:rgba(221,176,63,.3)"><div><span class="note" style="margin:0">${esc(W("المنتج المركّز", "Concentrate"))}</span><br><b style="color:var(--gold)">${f(v1, v1 < 10 ? 2 : 1)} mL</b></div><div><span class="note" style="margin:0">${esc(W("الماء", "Water"))}</span><br><b style="color:var(--gold)">${f(water, 3)} L</b></div></div><p class="note" dir="ltr" style="text-align:start">V₁ = (${f(c2, 2)} ppm × ${f(vals.v2, 3)} L) ÷ ${f(c1, 2)} ppm = ${f(v1L, 5)} L</p><p class="note">${esc(W("تحقق من التركيز الفعلي بشرائط الاختبار أو الطريقة المعتمدة من المورد.", "Verify the actual strength with test strips or the supplier's approved method."))}</p>`;
-        });
+          $("#dres").innerHTML = `<div class="grid tk-2">${ui.result({ label: W("المنتج المركّز", "Concentrate"), value: f(v1, v1 < 10 ? 2 : 1), unit: "mL", tone: "gold" })}${ui.result({ label: W("الماء", "Water"), value: f(water, 3), unit: "L", tone: "teal" })}</div><p class="note" dir="ltr" style="text-align:start">V₁ = (${f(c2, 2)} ppm × ${f(vals.v2, 3)} L) ÷ ${f(c1, 2)} ppm = ${f(v1L, 5)} L</p><p class="note">${esc(W("تحقق من التركيز الفعلي بشرائط الاختبار أو الطريقة المعتمدة من المورد.", "Verify the actual strength with test strips or the supplier's approved method."))}</p>`;
+        };
+        $("#dform").addEventListener("submit", (e) => { e.preventDefault(); run(false); $("#dres").scrollIntoView({ block: "nearest", behavior: "smooth" }); });
+        ["input", "change"].forEach((ev) => $("#dform").addEventListener(ev, () => run(true)));
         const ppm = $("#cv-ppm"), pct = $("#cv-pct");
         ppm.addEventListener("input", () => (pct.value = ppm.value === "" ? "" : +(ppm.value / 10000).toPrecision(6)));
         pct.addEventListener("input", () => (ppm.value = pct.value === "" ? "" : +(pct.value * 10000).toPrecision(8)));
