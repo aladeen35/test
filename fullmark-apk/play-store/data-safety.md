@@ -157,3 +157,30 @@ Email address, User IDs, Address, Phone number, Race and ethnicity, Political or
 - [ ] لا توجد صلاحيات جهات اتصال أو موقع أو BLUETOOTH_SCAN (إن أضفت BLUETOOTH_SCAN مستقبلًا فاستخدم `android:usesPermissionFlags="neverForLocation"`).
 - [ ] إجابات النموذج تطابق `PRIVACY.md` ورابط سياسة الخصوصية مُدخل في Play Console.
 - [ ] راجع شروط Puter.com وسياسة Anthropic بخصوص الاحتفاظ بالبيانات والأعمار قبل النشر.
+
+---
+
+## تحديث 1.2 — خدمات ألعاب Google Play (Play Games Services v2)
+
+من الإصدار 1.2 يحتوي التطبيق مكتبة Play Games Services. عند تسجيل دخول اللاعب (تلقائي واختياري)، تجمع **Google** عبر المكتبة: **معرّف اللاعب في ألعاب Play**، و**النقاط المرسلة للوحة الصدارة**، و**الإنجازات المفتوحة**، وقد تجمع المكتبة نفسها **بيانات تشخيص وأعطال** لخدماتها. سياسة Google تعتبر ما تجمعه مكتبة داخل تطبيقك «جمعاً من تطبيقك»، فيجب إعلانه.
+
+> ⚠️ قبل الحفظ، طابق الأنواع مع صفحة Google الرسمية «Data safety: Play Games Services» في مركز مساعدة Play Console، لأن Google تحدّث قائمتها أحياناً. القائمة أدناه هي الإعلان المحافظ المقترح.
+
+### الخطوات في Play Console
+1. افتح **Policy and programs → App content → Data safety** واضغط **Manage** (أو Start).
+2. الصفحة الأولى تبقى كما هي: يجمع/يشارك بيانات = **Yes**، مشفّرة أثناء النقل = **Yes**، يمكن طلب الحذف = كما اخترت سابقاً.
+3. في صفحة **Data types** فعّل (إضافة إلى ما هو مفعّل من قبل):
+   - **Device or other IDs** — لمعرّف اللاعب في ألعاب Play.
+   - **App activity → Other actions** — للنقاط المرسلة للوحة الصدارة والإنجازات.
+   - **App info and performance → Crash logs** و **Diagnostics** — ⚠️ فقط إن ذكرتها صفحة Google الرسمية لمكتبة Play Games.
+4. لكل نوع من الأنواع الجديدة اختر:
+   | السؤال | الإجابة |
+   |---|---|
+   | Collected / Shared | **Collected** فقط (ليس Shared: Google هنا مزوّد الخدمة نفسه) |
+   | Is this data processed ephemerally? | **No** |
+   | Is this data collection required or optional? | **Optional** (اللعبة تعمل كاملة بلا تسجيل دخول) |
+   | Why is this user data collected? | **App functionality** (لوحة الصدارة والإنجازات) — وأضف **Analytics** لبيانات التشخيص إن أعلنتها |
+5. اضغط **Next** حتى صفحة المعاينة ثم **Save** وأرسل التغيير للمراجعة مع الإصدار.
+
+### ملاحظة عن الحذف
+بيانات ألعاب Play محفوظة في حساب Google للاعب، ويحذفها اللاعب من **تطبيق Google Play Games → الإعدادات → حذف حساب ألعاب Play وبياناته**، أو من myaccount.google.com. هذا مذكور في سياسة الخصوصية (القسم 4ب).

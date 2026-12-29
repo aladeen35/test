@@ -327,7 +327,15 @@ function renderRemote(s){
     });
     // الحكم
     const v=$('rmVerdict');
-    if(s.verdict){ v.className=s.verdict.cls; v.textContent=s.verdict.text; }
+    if(s.verdict){
+      v.className=s.verdict.cls; v.textContent=s.verdict.text;
+      if(rmState.pgsFor!==key){
+        rmState.pgsFor=key;
+        if(rmState.pgsGame!==s.gid){ rmState.pgsGame=s.gid; PGS.roundStart(); }
+        if(/\bgood\b/.test(s.verdict.cls)) PGS.answer(true);
+        else if(/\bbad\b/.test(s.verdict.cls)) PGS.answer(false);
+      }
+    }
     else { v.className='verdict'; v.textContent=''; }
     // المساعد الذكي: المحادثة تجري على جهاز اللاعب
     $('rmHint').style.display='none';
@@ -382,6 +390,7 @@ function renderRemote(s){
     // حفظ النتيجة في سجل جهاز اللاعب أيضاً (مرة واحدة لكل جولة)
     if(remote.savedGame!==s.gid){
       remote.savedGame=s.gid;
+      PGS.roundEnd(s.total);
       addRecord({t:Date.now(), player:s.player||remote.myName, host:s.host, mode:'remotePlayer',
         easy:s.scores.easy, medium:s.scores.medium, bonus:s.scores.bonus, hard:s.scores.hard, total:s.total});
       celebrate('final');

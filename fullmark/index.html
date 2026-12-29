@@ -651,6 +651,10 @@ table.records{width:100%;border-collapse:collapse;min-width:620px;font-size:.92r
 .maker-links a,.maker-links button{color:var(--text-dim);text-decoration:underline;font-weight:800;min-height:32px;padding:0 2px}
 a.btn{text-decoration:none}
 
+/* ============ Play Games ============ */
+.pgs-row{margin-top:12px}
+.pgs-row .btn{min-height:48px}
+
 /* ============ Toast ============ */
 .toast{
   position:fixed;bottom:24px;inset-inline:0;margin-inline:auto;width:fit-content;max-width:90vw;
@@ -810,6 +814,16 @@ a.btn{text-decoration:none}
       <button class="btn btn-ghost" id="recordsBtn">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M6 3h12v6a6 6 0 0 1-12 0V3z"/><path d="M6 5H4a2 2 0 0 0-2 2c0 2 1.5 3.5 4 4"/><path d="M18 5h2a2 2 0 0 1 2 2c0 2-1.5 3.5-4 4"/></svg>
         النتائج والإحصائيات
+      </button>
+    </div>
+    <div class="action-row pgs-row" id="pgsRow" hidden>
+      <button class="btn btn-ghost" id="pgsBoardBtn" type="button">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21V11"/><path d="M16 21V7"/><path d="M12 21V3"/><path d="M4 21h16"/></svg>
+        لوحة الصدارة
+      </button>
+      <button class="btn btn-ghost" id="pgsAchBtn" type="button">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="9" r="6"/><path d="m8.5 14 -1.5 8 5-3 5 3-1.5-8"/><path d="m12 6 1 2 2 .3-1.5 1.4.4 2.1-1.9-1-1.9 1 .4-2.1L9 8.3l2-.3z"/></svg>
+        الإنجازات
       </button>
     </div>
 
@@ -1424,6 +1438,7 @@ a.btn{text-decoration:none}
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="mascot-float" id="mascotFloat" aria-live="polite"><div class="bubble" id="mascotBubble"></div><div id="mascotFig"></div></div>
 
+<script src="pgs.js"></script>
 <script src="mascot.js"></script>
 <script src="config.js"></script>
 <script src="ai.js"></script>
@@ -1656,6 +1671,14 @@ $('themeToggle').addEventListener('click',()=>{
   toast(neon ? 'السمة النيونية' : 'السمة الدافئة');
   if($('screen-records').classList.contains('active')) renderRecords();
 });
+/* Play Games: الجولة تُحتسب لحساب هذا الجهاز فقط حين يكون صاحبه هو اللاعب
+   (جهاز واحد أو ضد الجهاز). تحدي العائلة والمضيف في اللعب عن بُعد لا يرسلون نقاط غيرهم. */
+function pgsPlayerMode(){ return state.mode==='local' || state.mode==='cpu'; }
+if(PGS.available()){
+  $('pgsRow').hidden=false;
+  $('pgsBoardBtn').addEventListener('click',()=>PGS.board());
+  $('pgsAchBtn').addEventListener('click',()=>PGS.achievements());
+}
 $('aboutBtn').addEventListener('click',()=>$('aboutModal').classList.add('show'));
 $('aboutClose').addEventListener('click',()=>$('aboutModal').classList.remove('show'));
 $('soundToggle').addEventListener('click',()=>{
@@ -1861,6 +1884,7 @@ function startGame(){
   state.cpu={easy:0,medium:0,bonus:0,hard:0};
   state.speed=0;
   state.gameId=Date.now();
+  if(pgsPlayerMode()) PGS.roundStart();
   state.questions.easy   = draw('easy',5).map(prepMcq);
   state.questions.medium = draw('medium',5).map(prepMcq);
   state.questions.bonus  = draw('bonus',BONUS_COUNT);
@@ -2047,6 +2071,7 @@ function settle(chosenIdx){
     v.className='verdict good show';
     v.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> إجابة صحيحة! +'+L.per+' نقاط'+(sp?'<span class="speed-tag">⚡+'+sp+'</span>':'');
     sfx.good(); celebrate('correct');
+    if(pgsPlayerMode()) PGS.answer(true);
   }else{
     state.results[state.qIndex]='bad';
     if(chosenIdx!==null){
@@ -2058,6 +2083,7 @@ function settle(chosenIdx){
       v.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9 2h6"/></svg> انتهى الوقت! الإجابة: '+item.c[item.a];
     }
     sfx.bad(); celebrate('wrong');
+    if(pgsPlayerMode()) PGS.answer(false);
   }
   const note=cpuNote();
   if(note){ v.style.flexDirection='column'; v.insertAdjacentHTML('beforeend', note); }
@@ -2359,6 +2385,7 @@ function showFinal(){
   showScreen('screen-final');
   const won = total===100 || (state.mode==='cpu' && total>cpuTotal()) || total>=90;
   celebrate(won ? 'big' : 'final');
+  if(pgsPlayerMode()) PGS.roundEnd(total);
   requestAnimationFrame(()=>{
     setTimeout(()=>{
       $('barEasy').style.width=(s.easy/15*100)+'%';
@@ -2728,6 +2755,7 @@ $('restartBtn').addEventListener('click',()=>{
     else{
       const ranks=fam.results.slice().sort((a,b)=>b.total-a.total||b.speed-a.speed);
       showPodium(ranks,'بطل العائلة 🏆','ترتيب الجلسة حسب المجموع ثم نقاط السرعة','family');
+      PGS.familyStar();
     }
     return;
   }

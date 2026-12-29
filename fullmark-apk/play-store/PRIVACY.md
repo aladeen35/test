@@ -2,7 +2,7 @@
 
 **التطبيق:** فول مارك (Full Mark) — `com.albushra.fullmark`
 **الناشر:** البشرى للتكنولوجيا (Al-Bushra Technology)
-**تاريخ السريان:** 1 أكتوبر 2026
+**تاريخ السريان:** 29 ديسمبر 2026
 **للتواصل:** Aladeen35@gmail.com
 
 > [English version below](#privacy-policy--full-mark)
@@ -62,6 +62,15 @@
 
 يُستخدم البلوتوث فقط لربط جوالين قريبين للعب بدون إنترنت، ويتبادلان الاسم المستعار وإجابات اللعبة وحالتها. لا نستخدم البلوتوث لتحديد موقعك ولا لأي غرض آخر.
 
+## 4ب. خدمات ألعاب Google Play (اختياري)
+
+داخل تطبيق أندرويد، يدعم فول مارك **خدمات ألعاب Google Play** للوحة الصدارة «أعلى نقاط» والإنجازات. عند تسجيل دخولك إلى ألعاب Play (تلقائي إن كان مفعّلاً على جهازك، واختياري تماماً)، تجمع **Google** وتحفظ في حسابك: **معرّف اللاعب واسمه المستعار في ألعاب Play، ونقاط الجولات المرسلة للوحة الصدارة، والإنجازات المفتوحة**.
+
+- اللعبة تعمل كاملة بدون تسجيل الدخول، ولا يُرسل شيء إن لم تكن مسجّلاً.
+- تُدار هذه البيانات من **حسابك في Google** (تطبيق ألعاب Google Play أو myaccount.google.com)، ويمكنك فيه إخفاء ملفك أو حذف بيانات الألعاب.
+- تخضع لسياسة خصوصية Google: https://policies.google.com/privacy
+- نحن لا نستلم هذه البيانات ولا نخزّنها على أي خادم لدينا.
+
 ## 5. الصلاحيات ولماذا نحتاجها
 
 | الصلاحية | الاستخدام |
@@ -111,7 +120,7 @@
 
 **App:** Full Mark (فول مارك) — `com.albushra.fullmark`
 **Publisher:** Al-Bushra Technology (البشرى للتكنولوجيا)
-**Effective date:** October 1, 2026
+**Effective date:** December 29, 2026
 **Contact:** Aladeen35@gmail.com
 
 ---
@@ -166,6 +175,15 @@ When you play online between two devices with a 5-digit room code, or in a famil
 ## 4. Bluetooth (optional)
 
 Bluetooth is used only to connect two nearby phones for offline play; they exchange nicknames, game answers and game state. We do not use Bluetooth to determine your location or for any other purpose.
+
+## 4b. Google Play Games Services (optional)
+
+In the Android app, Full Mark supports **Google Play Games Services** for the "Top score" leaderboard and achievements. When you are signed in to Play Games (automatic if enabled on your device, and entirely optional), **Google** collects and keeps in your account: **your Play Games player ID and gamer name, the round scores sent to the leaderboard, and the achievements you unlock**.
+
+- The game works fully without signing in, and nothing is sent if you are not signed in.
+- This data is managed from **your Google Account** (the Google Play Games app or myaccount.google.com), where you can hide your profile or delete your games data.
+- It is governed by Google's privacy policy: https://policies.google.com/privacy
+- We do not receive this data and do not store it on any server of ours.
 
 ## 5. Permissions and why we need them
 

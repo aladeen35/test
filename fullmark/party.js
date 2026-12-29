@@ -371,7 +371,7 @@ Party.render = function(s){
     });
     const v=$('ppVerdict');
     if(s.revealed){
-      if(PP.verdictFor!==key){ PP.verdictFor=key; if(me.ok){ sfx.good(); celebrate('correct'); } else { sfx.bad(); celebrate('wrong'); } }
+      if(PP.verdictFor!==key){ PP.verdictFor=key; if(PP.pgsGame!==s.gid){ PP.pgsGame=s.gid; PGS.roundStart(); } PGS.answer(!!me.ok); if(me.ok){ sfx.good(); celebrate('correct'); } else { sfx.bad(); celebrate('wrong'); } }
       v.className='verdict show '+(me.ok?'good':'bad');
       v.textContent = me.ok ? 'إجابة صحيحة! '+(me.sp?'⚡+'+me.sp:'')+(me.fast?' — أنت الأسرع!':'') : me.ans===null ? 'لم تُجب في الوقت' : 'إجابة غير صحيحة';
     }else{ v.className='verdict'; v.textContent=''; }
@@ -405,6 +405,8 @@ Party.render = function(s){
     renderRankList($('ppRankList'), s.ranks, me.id);
     if(PP.saved!==s.gid){
       PP.saved=s.gid;
+      PGS.roundEnd(me.total);
+      if(me.rank===1) PGS.familyStar();
       addRecord({t:Date.now(), player:me.name, host:s.host, mode:'room', ...me.score, total:me.total, speed:me.speed});
       celebrate(me.rank===1 ? 'big' : 'final');
     }

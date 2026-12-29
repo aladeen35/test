@@ -1,10 +1,11 @@
 /* فول مارك — Service Worker: عمل كامل بدون إنترنت بعد أول زيارة */
-const CACHE = 'fullmark-v6';
+const CACHE = 'fullmark-v7';
 const ASSETS = [
   './',
   './index.html',
   './logo.webp',
   './questions.js',
+  './pgs.js',
   './config.js',
   './ai.js',
   './mascot.js',
