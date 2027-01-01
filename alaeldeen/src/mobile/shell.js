@@ -91,7 +91,7 @@ function tabBar() {
 
 function nav() {
   const h = location.hash, p = parts(h), root = isRoot(h);
-  const key = root ? ROOTS[p[0] || ""] : ({ books: "library", about: "more", settings: "more" }[p[0]] || ROOTS[p[0]] || "more");
+  const key = root ? ROOTS[p[0] || ""] : ({ books: "library", about: "more", settings: "more", pro: "more" }[p[0]] || ROOTS[p[0]] || "more");
   $$("#tabbar [data-tab]").forEach((a) => { const on = a.dataset.tab === key; a.classList.toggle("on", on); on ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); });
   document.documentElement.classList.toggle("app-detail", !root);
   appBar();

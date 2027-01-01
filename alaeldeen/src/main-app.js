@@ -22,6 +22,7 @@ import "./mobile/styles/base.css";
 import "./mobile/styles/shell.css";
 import "./mobile/styles/screens.css";
 import "./mobile/styles/screens2.css";
+import "./mobile/styles/pro.css";
 
 import "./mobile/prefs.js"; // theme before the first paint
 
@@ -45,6 +46,7 @@ import "./pages/book.js";
 import "./pages/share.js";
 import "./pages/cloud.js";
 import "./mobile/screens/home.js";
+import "./mobile/screens/pro.js";
 import "./mobile/screens/more.js";
 import "./mobile/screens/settings.js";
 import "./mobile/screens/about.js";

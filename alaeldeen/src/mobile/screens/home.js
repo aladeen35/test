@@ -1,5 +1,7 @@
 /* App home = the tools hub (built for the phone): greeting, instant search, four categories,
    favourites, recently used and every tool grouped by category. Also the category screens. */
+import { lockBadge, lockedPage } from "./pro.js";
+import { isPro, lockOf } from "../store.js";
 const A = window.APP, I = window.ICONS, T = window.TOOLS;
 const { esc, L, $, $$, store } = A;
 const W = (a, e) => (A.lang === "ar" ? a : e);
@@ -14,10 +16,10 @@ const recCount = (x) => { const v = store.get("tool:" + x.id, null); return Arra
 
 const row = (x) => { const f = favs().includes(x.id), n = recCount(x); return `<article class="m-tool" data-tool="${x.id}" data-g="${groupOf(x)}">
     <a class="m-tool-link" href="#/tools/${x.id}"><span class="m-ic cat-${groupOf(x)}">${I[x.icon] || I.tools}</span>
-      <span class="m-tx"><b>${esc(L(x.t))}</b><small>${esc(L(x.d))}</small>${n ? `<span class="m-badge">${n} ${esc(W("سجل", n === 1 ? "record" : "records"))}</span>` : ""}</span></a>
+      <span class="m-tx"><b>${esc(L(x.t))}</b><small>${esc(L(x.d))}</small>${lockBadge(x.id)}${n ? `<span class="m-badge">${n} ${esc(W("سجل", n === 1 ? "record" : "records"))}</span>` : ""}</span></a>
     <button type="button" class="m-fav" data-fav="${x.id}" aria-pressed="${f}" aria-label="${esc(f ? W("إزالة من المفضلة", "Remove from favourites") : W("أضف للمفضلة", "Add to favourites"))}">${f ? I.starF : I.star}</button>
   </article>`; };
-const tile = (x) => `<a class="m-tile" href="#/tools/${x.id}"><span class="m-ic cat-${groupOf(x)}">${I[x.icon] || I.tools}</span><b>${esc(L(x.t))}</b></a>`;
+const tile = (x) => `<a class="m-tile" href="#/tools/${x.id}"><span class="m-ic cat-${groupOf(x)}">${I[x.icon] || I.tools}</span><b>${esc(L(x.t))}</b>${lockBadge(x.id)}</a>`;
 
 function greeting() {
   const h = new Date().getHours();
@@ -46,10 +48,11 @@ function home() {
       <div class="searchbar mh-search">${I.search}<input type="search" id="hq" placeholder="${esc(W(`ابحث بين ${T.list.length} أداة…`, `Search ${T.list.length} tools…`))}" aria-label="${esc(W("بحث في الأدوات", "Search tools"))}" autocomplete="off" enterkeyhint="search"></div>
       <div id="hRes" class="m-list" hidden></div>
       <div id="hMain">
-        ${welcome ? `<div class="m-welcome card"><div class="mw-top"><img src="assets/ab-logo.svg" alt="" width="54" height="42"><div><b>${esc(W("أهلًا بك في أدوات الجودة", "Welcome to Quality Tools"))}</b><p>${esc(W(`${T.list.length} أداة عملية تعمل على جهازك حتى بدون إنترنت. احفظ سجلاتك، واطبعها PDF، وثبّت أدواتك المفضلة بالنجمة.`, `${T.list.length} practical tools that run on your device, even offline. Save records, print them as PDF, and pin favourites with the star.`))}</p></div></div>
+        ${welcome ? `<div class="m-welcome card"><div class="mw-top"><img src="assets/ab-logo.svg" alt="" width="54" height="42"><div><b>${esc(W("أهلًا بك في أدوات الجودة", "Welcome to Quality Tools"))}</b><p>${esc(W(`${T.list.filter((x) => !lockOf(x.id)).length} أداة مفتوحة تعمل على جهازك حتى بدون إنترنت. احفظ سجلاتك، واطبعها PDF، وثبّت أدواتك المفضلة بالنجمة.`, `${T.list.filter((x) => !lockOf(x.id)).length} unlocked tools that run on your device, even offline. Save records, print them as PDF, and pin favourites with the star.`))}</p></div></div>
           <div class="row"><a class="btn btn-ghost btn-sm" href="#/settings">${I.gear}<span>${esc(W("الوضع الفاتح وحجم الخط", "Light mode & text size"))}</span></a><button type="button" class="btn btn-gold btn-sm" id="hWel">${I.check}<span>${esc(W("ابدأ", "Get started"))}</span></button></div></div>` : ""}
         <h2 class="m-h">${esc(W("الأقسام", "Categories"))}</h2>
         <div class="m-cats">${cats}</div>
+        ${isPro() ? "" : `<a class="m-proban" href="#/pro"><span class="m-ic">${I.trophy}</span><span><b>${esc(W("افتح المزيد مع Pro", "Unlock more with Pro"))}</b><small>${esc(W("حزم وأدوات إضافية وشعارك على التقارير", "Extra tools and packs, your logo on reports"))}</small></span>${I.arrow}</a>`}
         <div id="hFav"></div>
         <div id="hRec"></div>
         <h2 class="m-h">${esc(W("كل الأدوات", "All tools"))}</h2>
@@ -92,6 +95,7 @@ function category(k) {
 }
 
 A.pages.tools = (sub) => {
+  const locked = lockedPage(sub); if (locked) return locked;
   if (!sub) return home();
   if (sub.startsWith("c/")) return category(sub.slice(2));
   return T.page(sub);

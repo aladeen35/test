@@ -40,8 +40,8 @@
 
   /* ---------- print helper ---------- */
   function printHtml(title, inner) {
-    const pa = $("#printArea");
-    pa.innerHTML = `<div class="print-head" style="display:flex"><div><b style="font-size:18pt">${esc(title)}</b><div style="font-size:10pt;color:#555">Eng. Alaeldeen | Quality &amp; Safety · ${esc(t("reportDate"))}: ${esc(fmtDate(new Date().toISOString()))}</div></div><img src="assets/logo-mark.png" alt=""></div>${inner}<p style="font-size:9pt;color:#666;margin-top:18px;border-top:1px solid #ccc;padding-top:8px">${esc(t("disclaimer"))}</p>`;
+    const pa = $("#printArea"), br = A.reportBrand ? A.reportBrand() : null; // app Pro: the company's own identity
+    pa.innerHTML = `<div class="print-head" style="display:flex"><div><b style="font-size:18pt">${esc(title)}</b><div style="font-size:10pt;color:#555">${br ? esc(br.name || "") + (br.name ? " · " : "") : "Eng. Alaeldeen | Quality &amp; Safety · "}${esc(t("reportDate"))}: ${esc(fmtDate(new Date().toISOString()))}</div></div>${br ? (br.logo ? `<img class="own" src="${br.logo}" alt="">` : "") : '<img src="assets/logo-mark.png" alt="">'}</div>${inner}<p style="font-size:9pt;color:#666;margin-top:18px;border-top:1px solid #ccc;padding-top:8px">${esc(t("disclaimer"))}</p>`;
     document.body.classList.add("print-rec");
     const done = () => { document.body.classList.remove("print-rec"); window.removeEventListener("afterprint", done); };
     window.addEventListener("afterprint", done);

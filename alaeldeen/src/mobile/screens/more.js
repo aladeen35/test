@@ -1,8 +1,9 @@
 /* "More" tab: the profile card (opens About), everything that isn't a main tab, and the app section. */
+import { isPro } from "../store.js";
 const A = window.APP, I = window.ICONS, S = window.SITE;
 const { esc, L, $ } = A;
 const W = (a, e) => (A.lang === "ar" ? a : e);
-export const APP_VERSION = "2.0.0";
+export const APP_VERSION = "2.1.0";
 export const PLAY_URL = "https://play.google.com/store/apps/details?id=com.aladeen35.qualitytools";
 export const SITE_URL = "https://aladeen35.github.io/test/alaeldeen/";
 
@@ -26,6 +27,11 @@ A.pages.more = () => {
     title: W("المزيد", "More"),
     html: `<section class="sec m-more"><div class="wrap">
       <a class="card m-me" href="#/about"><img src="assets/headshot.webp" alt="" width="68" height="68"><span><b>${esc(L(pr.name))}</b><small>${esc(L(pr.title))}</small><span class="more">${esc(W("عني والسيرة الذاتية", "About me & CV"))}${I.arrow}</span></span></a>
+      ${mSection("Pro", [
+        mRow("#/pro", "trophy", isPro() ? W("لديك Pro", "You have Pro") : W("الترقية والحزم", "Upgrade & packs"), W("المشتريات واستعادتها", "Purchases and restore")),
+        mRow("#/monthly", "chart", W("التقرير الشهري", "Monthly report"), isPro() ? "" : "Pro", { ic: "cat-plans" }),
+        mRow("#/brand", "tag", W("هوية التقارير", "Report identity"), isPro() ? W("شعارك واسم منشأتك", "Your logo and company name") : "Pro", { ic: "cat-logs" }),
+      ].join(""))}
       ${mSection(W("تعلّم واقرأ", "Learn & read"), [
         mRow("#/knowledge", "stack", W("مركز المعرفة", "Knowledge center"), W("مقالات وأدلة عملية وأسئلة شائعة", "Articles, practical guides and FAQs"), { ic: "cat-logs" }),
         mRow("#/news", "globe", W("أخبار الجودة والغذاء", "Quality & food news"), W("عالمية وعربية، تُحدّث تلقائيًا", "Global and Arabic, updated automatically"), { ic: "cat-calc" }),

@@ -5,12 +5,13 @@
 | البند | القيمة |
 | :--- | :--- |
 | اسم الحزمة (لا يتغير بعد الرفع) | `com.aladeen35.qualitytools` |
-| الإصدار | versionName `1.0.0` · versionCode `1` |
-| الملف المطلوب رفعه | `app-release.aab` (Android App Bundle موقّع) |
+| الإصدار | versionName `2.1.0` · versionCode `4` |
+| الملف المطلوب رفعه | `quality-tools-2.1.0.aab` (Android App Bundle موقّع) |
 | أقل إصدار أندرويد | Android 7.0 (API 24) |
 | الإصدار المستهدف | Android 16 (API 36) — يحقق شرط Google Play الحالي |
-| الصلاحيات | الإنترنت فقط |
+| الصلاحيات | الإنترنت وحالة الشبكة، والاهتزاز، والشراء عبر Google Play (`com.android.vending.BILLING`) |
 | الإعلانات | لا يوجد |
+| المشتريات داخل التطبيق | 3 منتجات بدفعة واحدة (القسم 2ب) |
 | الحجم | نحو 10 ميجابايت |
 | التقنية | Capacitor 8 (نسخة من الموقع تعمل داخل التطبيق ومحفوظة عليه بالكامل) |
 
@@ -22,11 +23,29 @@
 
 ## 2) خطوات الرفع
 
-1. أنشئ حساب مطوّر على https://play.google.com/console (رسوم لمرة واحدة 25 دولار، وتوثيق الهوية).
-2. **Create app** ← الاسم: `أدوات الجودة وسلامة الغذاء` ← اللغة الافتراضية: العربية ← App ← Free.
-3. **حساب شخصي جديد؟** Google تشترط اختباراً مغلقاً مع **12 مختبِراً على الأقل لمدة 14 يوماً** قبل طلب النشر للعامة. ارفع الملف أولاً في **Testing ← Closed testing**، أضف 12 بريداً (زملاء/أصدقاء)، ثم بعد 14 يوماً اطلب **Production access**.
-4. ارفع `app-release.aab` في الإصدار، واكتب ملاحظات الإصدار (القسم 5).
-5. أكمل **App content** و **Store listing** بالبيانات أدناه، ثم **Send for review**.
+1. أنشئ حساب مطوّر على https://play.google.com/console : رسوم 25 دولارًا لمرة واحدة (بطاقة غير مسبقة الدفع)، وتوثيق الهوية، ثم تأكيد جهاز أندرويد من تطبيق Play Console (للحساب الشخصي).
+2. **Create app**: الاسم `أدوات الجودة وسلامة الغذاء`، الحزمة `com.aladeen35.qualitytools`، اللغة العربية، App، Free.
+3. أكمل **App content** (القسم 4) و**Store listing** (القسم 3) من لوحة Dashboard.
+4. **Test and release ← Testing ← Internal testing**: ارفع `quality-tools-2.1.0.aab` وجرّبه على جوالك.
+5. الحساب الشخصي المنشأ بعد 13 نوفمبر 2023: **Closed testing** مع 12 مختبِرًا على الأقل، مشتركين 14 يومًا متصلة. من يخرج ويعود يبدأ العدّ من جديد.
+6. **Dashboard ← Apply for production**: أجب عن أسئلة الاختبار. المراجعة عادة 7 أيام أو أقل.
+7. **Production ← Create new release**: اختر الملف نفسه، والدول، ثم أرسل للمراجعة.
+
+## 2ب) تفعيل الدفع
+
+1. **ملف المدفوعات:** أنشئه واربطه بحساب المطوّر. لا يمكن تغييره بعد الربط. السعودية مدعومة. في الحساب الشخصي الذي يبيع، تعرض Google عنوانك الكامل للجميع.
+2. **ارفع `quality-tools-2.1.0.aab` إلى Internal testing أولًا**: لا تظهر إعدادات المنتجات قبل نشر نسخة فيها نظام الدفع على أي مسار.
+3. **Monetize with Play ← Products ← One-time products ← Create product**، وأنشئ الثلاثة بهذه المعرّفات حرفيًا (لا يمكن تغييرها ولا إعادة استخدامها):
+
+| Product ID | الاسم عربي | Title (English) | الوصف |
+| :--- | :--- | :--- | :--- |
+| `labels_pack` | حزمة الملصقات والرموز | Labels & codes pack | 5 أدوات: بطاقة المنتج، رمز التشغيلة، ملصقات التحضير، باركود EAN-13، بطاقة QR |
+| `plans_pack` | حزمة الخطط | Plans pack | 6 أدوات: HACCP، مسببات الحساسية، الاستدعاء، أخذ العينات، الموردون، التنظيف |
+| `pro_all` | Pro — كل شيء | Pro — everything | الحزمتان، وشعارك على التقارير، والتقرير الشهري، وKPI، والزيارات، والتدريب، والعمر التخزيني |
+
+4. حدّد السعر لكل منتج، ثم **Save changes** و**Activate**. السعر يظهر في التطبيق من Google Play مباشرة، وتستطيع تغييره دون تحديث التطبيق. لا تفعّل Multi-quantity.
+5. **التجربة بلا دفع:** Manage account ← Play apps settings ← Monetization settings ← License testing، وأضف بريد المختبِرين، ثم ثبّت التطبيق من رابط Internal testing واشترِ كل منتج.
+6. جرّب أيضًا: إلغاء الشراء، وإعادة التثبيت ثم «استعادة المشتريات»، وفتح أداة مشتراة بلا إنترنت.
 
 ## 3) صفحة المتجر (Store listing)
 
@@ -35,14 +54,19 @@
 - English: `Food Quality & Safety Tools`
 
 **الوصف القصير (80 حرفاً)**
-- عربي: `37 أداة عملية للجودة وسلامة الغذاء: ملصقات، HACCP، سجلات، حاسبات وقاموس`
-- English: `37 practical food quality & safety tools: labels, HACCP, logs, calculators`
+- عربي: `22 أداة مجانية للجودة وسلامة الغذاء، مع حزم إضافية للملصقات وخطط HACCP`
+- English: `22 free food quality & safety tools, plus optional labels and HACCP packs`
 
 **الوصف الكامل — عربي**
 ```
 «أدوات الجودة» تطبيق عملي لأخصائيي الجودة وسلامة الغذاء والمشرفين في المطابخ المركزية ومطابخ المستشفيات والمصانع والمقاهي، من إعداد م. علاء الدين عمر.
 
-الأدوات هي الشاشة الرئيسية: 37 أداة تعمل على جهازك حتى بدون إنترنت، مع بحث سريع والمفضلة وآخر ما استخدمت.
+الأدوات هي الشاشة الرئيسية: 37 أداة تعمل على جهازك حتى بدون إنترنت، منها 22 أداة مجانية دائمًا، والباقي يُفتح بدفعة واحدة بلا اشتراك.
+
+المشتريات الاختيارية
+• حزمة الملصقات والرموز: 5 أدوات
+• حزمة الخطط: 6 أدوات، منها خطة HACCP ومصفوفة الحساسية والاستدعاء
+• Pro: كل ما سبق، مع شعار منشأتك على التقارير، والتقرير الشهري، ولوحة KPI، ومخطط الزيارات، ومصفوفة التدريب، ودراسة العمر التخزيني
 
 الأدوات العملية
 • مولّد بطاقة المنتج بمقاسات حرارية وA4، مع مسببات الحساسية والباركود وQR
@@ -75,7 +99,12 @@
 ```
 Quality Tools is a practical app for food quality and safety professionals and supervisors in central kitchens, hospital kitchens, factories and cafés, by Eng. Alaeldeen Omer.
 
-The tools are the home screen: 37 tools that run on your device, even offline, with quick search, favourites and recently used.
+The tools are the home screen: 37 tools that run on your device, even offline. 22 are always free; the rest unlock with a one-time payment, no subscription.
+
+Optional purchases
+• Labels & codes pack: 5 tools
+• Plans pack: 6 tools, including the HACCP plan, allergen matrix and mock recall
+• Pro: all of the above, plus your company logo on reports, the monthly report, KPI dashboard, visit planner, training matrix and shelf-life study
 
 Practical tools
 • Product label generator for thermal rolls and A4, with allergens, barcode and QR
@@ -107,7 +136,7 @@ Note: the tools are educational and supportive; they don't replace regulations, 
 **التصنيف:** Productivity (الإنتاجية) — أو Education.
 **البريد:** aladeen35@gmail.com · **الموقع:** https://aladeen35.github.io/test/alaeldeen/
 
-**الصور (في مجلد `store/`):**
+**الصور (في هذا الملف المضغوط):**
 - أيقونة 512×512: `graphics/icon-512.png`
 - صورة العرض 1024×500: `graphics/feature-graphic-1024x500.png`
 - لقطات الهاتف 1080×1920: `screenshots/ar-*.png` للعربية و `screenshots/en-*.png` للإنجليزية (ارفع من 4 إلى 8 لكل لغة)
@@ -118,7 +147,7 @@ Note: the tools are educational and supportive; they don't replace regulations, 
 | :--- | :--- |
 | Privacy policy | https://aladeen35.github.io/test/alaeldeen/privacy.html |
 | Ads | No, my app does not contain ads |
-| App access | All functionality is available without special access (الأدوات لا تحتاج تسجيل دخول) |
+| App access | لا يوجد تسجيل دخول، لكن بعض الأدوات مدفوعة: اختر أن جزءًا من التطبيق مقيّد، واكتب: "No login. Some tools unlock through Google Play one-time purchases: labels_pack, plans_pack, pro_all." |
 | Target audience | 18+ (مهنيون وطلاب) — ليس موجهاً للأطفال |
 | News app | No (الأخبار جزء ثانوي تعرض روابط لمصادرها) |
 | Health apps | ليس تطبيقاً صحياً؛ إن سُئلت: Nutrition & weight management غير مطبقة كخدمة طبية → اختر None |
@@ -138,13 +167,13 @@ Note: the tools are educational and supportive; they don't replace regulations, 
 - بيانات الأدوات لا تُجمع (تبقى على الجهاز) فلا تُذكر.
 - **AI assistant:** يرسل نص السؤال لمزود خدمة الذكاء الاصطناعي عند استخدامه فقط → App activity → Other user-generated content: Shared · Optional · App functionality.
 
-## 5) ملاحظات الإصدار 1.0.0
+## 5) ملاحظات الإصدار 2.1.0
 ```
 <ar-SA>
-الإصدار الأول: 37 أداة عملية للجودة وسلامة الغذاء، قاموس 500 مصطلح، مكتبة مراجع، ودروس مصباح الجودة.
+22 أداة مجانية للجودة وسلامة الغذاء. جديد: حزمة الملصقات، وحزمة الخطط، وPro مع شعار منشأتك على التقارير وتقرير شهري مجمّع. دفعة واحدة بلا اشتراك.
 </ar-SA>
 <en-US>
-First release: 37 practical food quality & safety tools, a 500-term dictionary, a reference library and Quality Lamp lessons.
+22 free food quality & safety tools. New: a Labels pack, a Plans pack, and Pro with your company logo on reports and a combined monthly report. One payment, no subscription.
 </en-US>
 ```
 
